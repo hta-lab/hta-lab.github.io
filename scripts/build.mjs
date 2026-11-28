@@ -912,6 +912,38 @@ if (CLUTCH) {
 ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & after timeouts', lede: 'Who wins the close ones, who delivers in the last five minutes, and who draws up the best plays out of a timeout.' }));
 }
 
+// ---- Leaderboards (leaders.html + leaders.json): every game line, so any filter (rounds, home/away, wins/losses, last N, opponent, starters/bench) recomputes every stat ----
+{
+  const LK = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'oreb', 'dreb', 'ast', 'stl', 'tov', 'blk', 'blka', 'pf', 'fd', 'pir'];
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const tIdx = new Map(teams.map((t, i) => [t.code, i]));
+  const gl = games.slice().sort((a, b) => a.date.localeCompare(b.date) || a.gameCode - b.gameCode);
+  const pIdx = new Map(), P = [];
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const tg = [], pg = [];
+  gl.forEach((g, gi) => {
+    [[g.home, 0], [g.away, 1]].forEach(([s, side]) => {
+      const tmin = s.players.reduce((a, p) => a + (p.min || 0), 0);
+      tg.push([gi, side, ...LK.map((k) => s.totals[k] || 0), r2(tmin)]);
+      for (const p of s.players) {
+        if (!(p.min > 0)) continue;
+        if (!pIdx.has(p.id)) { const pr = players.find((q) => q.id === p.id); const pe = pr ? findPerson(peopleIndex, pr) : null; pIdx.set(p.id, P.length); P.push([p.id, p.name, playerHref(p.id), pe?.position || '', pe?.birthDate ? ageOn(pe.birthDate, todayISO) : null, pe?.height || null, pe?.country || '', String(p.number || pe?.dorsal || '')]); }
+        pg.push([pIdx.get(p.id), gi, side, p.starter ? 1 : 0, r2(p.min), p.pm || 0, ...LK.map((k) => p[k] || 0)]);
+      }
+    });
+  });
+  writeFileSync(join(OUT, 'leaders.json'), JSON.stringify({
+    league: cfg.shortName || (IS_EL ? 'EuroLeague' : cfg.LEAGUE), keys: LK, hap: HAP_GAME_CODE || cfg.hapoelCode || 'HTA',
+    teams: teams.map((t) => [t.code, titleCase(t.name), t.tv, crests.get(t.code) || '', teamHref(t.code)]),
+    games: gl.map((g) => [g.gameCode, g.date, g.round || null, tIdx.get(g.home.code), tIdx.get(g.away.code), g.home.score, g.away.score, gameHref(g.gameCode)]),
+    tg, p: P, pg
+  }));
+  writePage('leaders.html', 'Leaderboards', `<div id="leaders-app"><p class="muted">Loading the leaderboards…</p></div>`, 'leaders.html',
+    cover({ kicker: esc(roundLine), title: 'Leaderboards', lede: 'Players and teams, every stat — traditional, shooting, advanced, defense, opponents and four factors. Filter by rounds, home or away, wins or losses, the last N games, opponent, starters or bench, team, position, age, height and nationality: every number is recalculated. Per game, totals, per 40 minutes or per 100 possessions; table or top-10 boards; download as CSV.' }),
+    { scripts: `<script src="leaders.js?v=${assetVersion()}" defer></script>` });
+  copyFileSync('static/leaders.js', join(OUT, 'leaders.js'));
+  console.log(`✓ Leaderboards: ${P.length} players, ${pg.length} player-games, ${tg.length} team-games`);
+}
 // ---- Player stats tool data (player-stats.json): everything we have for every player ----
 {
   const logsAll = playerGameLogs(games);

@@ -25,7 +25,7 @@
     search, reset
   ];
   reset.addEventListener('click', () => { Object.assign(st, { team: '', pos: '', min: 'q', gp: 0, q: '' }); bar.querySelectorAll('select').forEach((s) => { s.selectedIndex = 0; }); search.value = ''; draw(); });
-  bar.replaceChildren(el('h2', {}, 'Filter the leaderboards'), el('p', { class: 'muted' }, 'Pick a team, position, minutes or games: every list below re-ranks instantly. Choosing a team shows all of its players.'), el('div', { class: 'filters' }, controls), summary);
+  bar.replaceChildren(el('h2', {}, 'Filter the leaderboards'), el('p', { class: 'muted' }, 'Pick a team, position, minutes or games: every list below re-ranks instantly. Choosing a team shows all of its players.', ' ', el('a', { href: 'leaders.html' }, 'Full leaderboards — players and teams, every stat, game filters →')), el('div', { class: 'filters' }, controls), summary);
 
   const pass = (p, b) => {
     if (st.team && p.team !== st.team) return false;
