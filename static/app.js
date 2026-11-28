@@ -100,3 +100,42 @@ document.querySelectorAll('.board-more').forEach((b) => b.addEventListener('clic
   b.textContent = open ? 'Show top 10' : `Show all ${b.dataset.n} players`;
   if (!open) card.scrollIntoView({ block: 'nearest' });
 }));
+
+// ---- Share: turn the page's key numbers into a short text for WhatsApp / e-mail ----
+(function () {
+  'use strict';
+  const go = () => {
+    const h1 = document.querySelector('.cover h1, main h1, h1'); if (!h1 || document.getElementById('share-btn')) return;
+    const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+    const lines = () => {
+      const out = [];
+      document.querySelectorAll('.sr-direct, .tiles .tile, .r-grid .rs').forEach((n) => {
+        if (out.length >= 8 || n.closest('[hidden]')) return;
+        if (n.classList.contains('tile')) { const l = clean(n.querySelector('.label')?.textContent), b = clean(n.querySelector('.big')?.textContent), s = clean(n.querySelector('.sub')?.textContent); if (l && b) out.push(`• ${l}: ${b}${s ? ' (' + s + ')' : ''}`); }
+        else if (n.classList.contains('rs')) { const l = clean(n.querySelector('span')?.textContent), b = clean(n.querySelector('b')?.textContent); if (l && b) out.push(`• ${l}: ${b}`); }
+        else out.push('• ' + clean(n.textContent));
+      });
+      return out;
+    };
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'share-btn'; btn.className = 'btn ghost small share-btn no-print'; btn.textContent = 'Share';
+    btn.title = 'Share the key numbers of this page (WhatsApp, e-mail, copy)';
+    btn.addEventListener('click', async () => {
+      const text = `HTA LAB — ${clean(h1.textContent)}\n${lines().join('\n')}\n${location.href}`;
+      if (navigator.share) { try { await navigator.share({ title: 'HTA LAB — ' + clean(h1.textContent), text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+      let box = document.getElementById('share-box');
+      if (!box) { box = document.createElement('div'); box.id = 'share-box'; box.className = 'share-box'; document.body.append(box); }
+      box.innerHTML = '';
+      const ta = document.createElement('textarea'); ta.value = text; ta.rows = Math.min(12, text.split('\n').length + 1);
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn small'; copy.textContent = 'Copy';
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); copy.textContent = 'Copied'; } };
+      const wa = document.createElement('a'); wa.className = 'btn small'; wa.href = 'https://wa.me/?text=' + encodeURIComponent(text); wa.target = '_blank'; wa.rel = 'noopener'; wa.textContent = 'WhatsApp';
+      const close = document.createElement('button'); close.type = 'button'; close.className = 'btn ghost small'; close.textContent = 'Close'; close.onclick = () => box.remove();
+      const row = document.createElement('div'); row.className = 'share-row'; row.append(copy, wa, close);
+      box.append(ta, row);
+    });
+    const host = document.querySelector('.cover .wrap > div') || h1.parentElement;
+    host.append(btn);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();

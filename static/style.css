@@ -1139,3 +1139,9 @@ tr.av-ok td:first-child::after { content: ' ✓'; color: #1a7f37; }
 tr.sr-hl td{background:#fff3c4 !important;font-weight:700}
 .sr-direct{font-size:1.15rem;margin:6px 0 12px}
 .sr-big{font-size:1.6rem;color:#C8102E}
+/* Share */
+.share-btn{margin-top:12px}
+.cover .share-btn{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.6)}
+.share-box{position:fixed;right:16px;bottom:16px;z-index:60;background:#fff;border:1px solid #ddd;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:12px;width:min(420px,calc(100vw - 32px))}
+.share-box textarea{width:100%;box-sizing:border-box;font:13px/1.4 Inter,system-ui,sans-serif;border:1px solid #ddd;border-radius:8px;padding:8px}
+.share-row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
