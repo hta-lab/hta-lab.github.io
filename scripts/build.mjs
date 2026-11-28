@@ -40,7 +40,8 @@ if (!existsSync(dataDir)) { console.error(`No data in ${dataDir}. Run "npm run f
 const files = readdirSync(dataDir).filter((f) => f.endsWith('.json') && !f.startsWith('_')).sort();
 const rawPbp = new Map();
 const rawShots = new Map();
-let games = files.map((f) => { const raw = JSON.parse(readFileSync(join(dataDir, f))); const g = parseGame(raw); if (raw.pbp) rawPbp.set(g.gameCode, raw.pbp); if (Array.isArray(raw.shots) && raw.shots.length) rawShots.set(g.gameCode, raw.shots); return g; });
+const COACHES = new Map(); // gameCode -> { teamCode: coach name }
+let games = files.map((f) => { const raw = JSON.parse(readFileSync(join(dataDir, f))); const g = parseGame(raw); if (raw.pbp) rawPbp.set(g.gameCode, raw.pbp); { const h = raw.header || {}; if (h.CoachA || h.CoachB) COACHES.set(g.gameCode, { [String(h.CodeTeamA || '').trim()]: h.CoachA ? formatName(h.CoachA) : '', [String(h.CodeTeamB || '').trim()]: h.CoachB ? formatName(h.CoachB) : '' }); } if (Array.isArray(raw.shots) && raw.shots.length) rawShots.set(g.gameCode, raw.shots); return g; });
 if (cfg.dropInvalid) {
   // Secondary leagues: a game that fails the checks is left out (and reported) instead of stopping the build.
   games = games.filter((g) => { const e = validateGame(g); if (e.length) console.warn(`Left out game ${g.gameCode}: ${e[0]}`); return !e.length; });
@@ -2759,6 +2760,78 @@ ${filt('zones')}<div class="scroll"><table class="rtab sortable" data-t="zones">
 <script>(() => { const sel = [...document.querySelectorAll('select[data-f]')]; const f = (id) => { const t = document.querySelector('select[data-f="' + id + '"][data-k="team"]').value, m = Number(document.querySelector('select[data-f="' + id + '"][data-k="min"]').value); document.querySelectorAll('table[data-t="' + id + '"] tbody tr').forEach((r) => { r.hidden = (t && r.dataset.team !== t) || Number(r.dataset.min) < m; }); }; sel.forEach((s) => { s.onchange = () => f(s.dataset.f); }); [...new Set(sel.map((s) => s.dataset.f))].forEach(f); })();</script>`, HOME,
     cover({ kicker: esc(roundLine), title: 'Advanced metrics', lede: `PER, win shares, box plus-minus, VORP${pbpGames ? ', net points' : ''}${zHtml ? ', shooting by zone' : ''}${pbpGames ? ', shooting fouls, kills' : ''} and strength of schedule — every player and team.` }));
   console.log(`✓ Advanced metrics: ${M.size} players${pbpGames ? `, ${pbpGames} play-by-play games` : ''}${zHtml ? ', shot zones' : ''}`);
+}
+// ---- Discipline & challenges (EuroLeague): coach's challenges, technical fouls (players, coaches, bench), disruptive and unsportsmanlike fouls ----
+if (IS_EL) {
+  const Q = ['FirstQuarter', 'SecondQuarter', 'ThirdQuarter', 'ForthQuarter', 'ExtraTime'];
+  const T = new Map(teams.map((t) => [t.code, { t, g: 0, cch: 0, cchLate: 0, what: {}, tPl: 0, tCo: 0, tBe: 0, dis: 0, unsp: 0, ej: 0 }]));
+  const P = new Map(), CO = new Map(), LIST = [];
+  const pk = (id) => String(id || '').trim();
+  const pidMap = new Map(players.map((p) => [pk(p.id), p]));
+  const bumpP = (id, k) => { const p = pidMap.get(pk(id)); if (!p) return; const o = P.get(p.id) || { p, tech: 0, dis: 0, unsp: 0, ej: 0 }; o[k]++; P.set(p.id, o); };
+  const coachOf = (g, code) => COACHES.get(g.gameCode)?.[code] || '';
+  const bumpC = (g, code, k) => { const n = coachOf(g, code); if (!n) return; const o = CO.get(n + '|' + code) || { name: n, code, g: new Set(), cch: 0, tech: 0 }; o[k]++; CO.set(n + '|' + code, o); };
+  const WHAT = [['foul', 'Foul on us'], ['ours', 'Foul on them'], ['to', 'Our turnover / out of bounds'], ['basket', 'Their basket'], ['block', 'Block / goaltending'], ['other', 'Other']];
+  for (const g of games) {
+    const raw = rawPbp.get(g.gameCode); if (!raw) continue;
+    for (const code of [g.home.code, g.away.code]) { const o = T.get(code); if (o) o.g++; const n = coachOf(g, code); if (n) { const c = CO.get(n + '|' + code) || { name: n, code, g: new Set(), cch: 0, tech: 0 }; c.g.add(g.gameCode); CO.set(n + '|' + code, c); } }
+    Q.forEach((q, qi) => {
+      const rows = raw[q] || [];
+      rows.forEach((r, i) => {
+        const type = String(r.PLAYTYPE || '').trim(), code = String(r.CODETEAM || '').trim(), o = T.get(code);
+        if (!o) return;
+        if (/^CMT/.test(type) && type !== 'CMTI') { o.tPl++; bumpP(r.PLAYER_ID, 'tech'); }
+        else if (type === 'C') { o.tCo++; bumpC(g, code, 'tech'); }
+        else if (type === 'B') o.tBe++;
+        else if (type === 'CMU_DI') { o.dis++; bumpP(r.PLAYER_ID, 'dis'); }
+        else if (/^CMU/.test(type)) { o.unsp++; bumpP(r.PLAYER_ID, 'unsp'); }
+        else if (/^CMD/.test(type)) { o.ej++; bumpP(r.PLAYER_ID, 'ej'); }
+        else if (type === 'CCH') {
+          o.cch++; bumpC(g, code, 'cch');
+          const [mm, ss] = String(r.MARKERTIME || '0:0').split(':').map(Number), left = mm * 60 + ss, late = qi >= 3 && left <= 120;
+          if (late) o.cchLate++;
+          // what was challenged: the last call at the same moment before the challenge
+          const same = rows.slice(Math.max(0, i - 8), i).filter((x) => x.MARKERTIME === r.MARKERTIME).reverse();
+          const f = (pred) => same.find(pred), tp = (x) => String(x.PLAYTYPE || '').trim(), tc = (x) => String(x.CODETEAM || '').trim();
+          let w = 'other';
+          if (f((x) => tc(x) === code && /^(CM|OF|CMU|CMT|B|C)$|^CM|^OF/.test(tp(x)))) w = 'foul';
+          else if (f((x) => tc(x) === code && tp(x) === 'TO')) w = 'to';
+          else if (f((x) => tc(x) !== code && /^(2FGM|3FGM)$/.test(tp(x)))) w = 'basket';
+          else if (f((x) => /^(FV|AG)$/.test(tp(x)))) w = 'block';
+          else if (f((x) => tc(x) !== code && /^(CM|OF)/.test(tp(x)))) w = 'ours';
+          o.what[w] = (o.what[w] || 0) + 1;
+          const prior = [...Q.slice(0, qi).flatMap((qq) => raw[qq] || []), ...rows.slice(0, i + 1)]; const sc = prior.reverse().find((x) => x.POINTS_A != null);
+          const isA = code === String(raw.CodeTeamA || '').trim();
+          const margin = sc ? (isA ? sc.POINTS_A - sc.POINTS_B : sc.POINTS_B - sc.POINTS_A) : 0;
+          LIST.push({ g, code, coach: coachOf(g, code), q: qi + 1, clock: r.MARKERTIME, margin, w, late });
+        }
+      });
+    });
+  }
+  const sg = (v) => (v == null ? '–' : v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0');
+  const cell = (v, txt = v) => `<td class="num" data-v="${v}">${txt}</td>`;
+  const pg = (v, g) => cell(g ? (v / g).toFixed(3) : 0, g ? (v / g).toFixed(2) : '–');
+  const TL = [...T.values()].filter((o) => o.g);
+  const lgCh = TL.reduce((a, o) => a + o.cch, 0);
+  const teamRows = TL.sort((a, b) => b.cch - a.cch).map((o) => `<tr${o.t.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(titleCase(o.t.name))}"><a href="${teamHref(o.t.code)}">${badge(o.t.code, o.t.tv)} ${esc(titleCase(o.t.name))}</a></td>${cell(o.g)}${cell(o.cch)}${pg(o.cch, o.g)}${cell(o.cchLate)}${WHAT.map(([k]) => cell(o.what[k] || 0)).join('')}${cell(o.tPl)}${cell(o.tCo)}${cell(o.tBe)}${cell(o.tPl + o.tCo + o.tBe, `<strong>${o.tPl + o.tCo + o.tBe}</strong>`)}${cell(o.dis)}${cell(o.unsp)}${cell(o.ej)}</tr>`).join('');
+  const plRows = [...P.values()].sort((a, b) => b.tech + b.dis + b.unsp + b.ej - (a.tech + a.dis + a.unsp + a.ej)).map((o) => `<tr data-team="${esc(o.p.team)}"${o.p.team === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(o.p.name)}"><a href="${playerHref(o.p.id)}">${esc(o.p.name)}</a></td><td data-v="${esc(o.p.tv)}">${esc(o.p.tv)}</td>${cell(o.p.gp)}${cell(o.tech)}${cell(o.dis)}${cell(o.unsp)}${cell(o.ej)}${cell(o.tech + o.dis + o.unsp + o.ej, `<strong>${o.tech + o.dis + o.unsp + o.ej}</strong>`)}</tr>`).join('');
+  const coRows = [...CO.values()].sort((a, b) => b.cch / b.g.size - a.cch / a.g.size).map((c) => { const tm = teams.find((x) => x.code === c.code); return `<tr${c.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(c.name)}">${esc(c.name)}</td><td data-v="${esc(tm?.tv || c.code)}">${esc(tm?.tv || c.code)}</td>${cell(c.g.size)}${cell(c.cch)}${pg(c.cch, c.g.size)}${cell(c.tech)}</tr>`; }).join('');
+  const WL = Object.fromEntries(WHAT);
+  const listRows = LIST.filter((x) => x.code === HAP_GAME_CODE || x.g.home.code === HAP_GAME_CODE || x.g.away.code === HAP_GAME_CODE).sort((a, b) => b.g.date.localeCompare(a.g.date)).map((x) => `<tr${x.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td><a href="${gameHref(x.g.gameCode)}">${esc(fmtDate(x.g.date))} ${esc(x.g.home.tv)}–${esc(x.g.away.tv)}</a></td><td>${esc(teams.find((t) => t.code === x.code)?.tv || x.code)}</td><td>${esc(x.coach)}</td><td>${x.q <= 4 ? 'Q' + x.q : 'OT'} ${esc(x.clock)}${x.late ? ' <span class="chip">last 2 min</span>' : ''}</td><td class="num">${sg(x.margin)}</td><td>${esc(WL[x.w])}</td></tr>`).join('');
+  const tOpts = teams.slice().sort((a, b) => titleCase(a.name).localeCompare(titleCase(b.name))).map((t) => `<option value="${esc(t.code)}">${esc(titleCase(t.name))}</option>`).join('');
+  writePage('discipline.html', 'Challenges & discipline', `<div class="split-page"><nav class="hap-toc"><a href="#teams">Teams</a><a href="#coaches">Coaches</a><a href="#players">Players</a><a href="#hapoel">Hapoel games: every challenge</a></nav>
+<section class="card" id="teams"><h2>Teams: coach’s challenges, technical, disruptive and unsportsmanlike fouls</h2>
+<p class="ft-explain"><strong>Challenges</strong>: every coach’s challenge in the official play-by-play (each team has two per game, one of them to be used before the last 2 minutes), and the call recorded at that moment — usually the call being challenged (“foul on them” is typically a request to upgrade it, e.g. to unsportsmanlike). <strong>Successful or not:</strong> the league’s feed records that a challenge was made but not its result, so it can’t be counted reliably (we tested reading it from changes in the play-by-play: too noisy to trust). <strong>Technical fouls</strong> are split into players, the head coach and the bench. <strong>Disruptive foul</strong> = the EuroLeague’s foul for stopping a fast break or an advantage illegally; <strong>unsportsmanlike</strong> includes flagrant fouls; <strong>ejections</strong> = disqualifying fouls.</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('GP')}${sortTh('Challenges')}${sortTh('Per game')}${sortTh('In last 2 min')}${WHAT.map(([, l]) => sortTh('Call: ' + l, true, 'The call recorded at the moment of the challenge')).join('')}${sortTh('Tech: players')}${sortTh('Tech: coach')}${sortTh('Tech: bench')}${sortTh('Tech: total')}${sortTh('Disruptive')}${sortTh('Unsportsmanlike')}${sortTh('Ejections')}</tr></thead><tbody>${teamRows}</tbody></table></div>
+<p class="muted small">${lgCh} challenges in ${games.length} games (${(lgCh / Math.max(1, games.length * 2)).toFixed(2)} per team per game).</p></section>
+<section class="card" id="coaches"><h2>Coaches</h2><div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Coach', false)}${sortTh('Team', false)}${sortTh('Games')}${sortTh('Challenges')}${sortTh('Per game')}${sortTh('Technical fouls')}</tr></thead><tbody>${coRows}</tbody></table></div><p class="muted small">Head coach as listed in the official game header.</p></section>
+<section class="card" id="players"><h2>Players: technical, disruptive and unsportsmanlike fouls</h2>
+<div class="filters"><label>Team <select id="dc-team"><option value="">All teams</option>${tOpts}</select></label></div>
+<div class="scroll"><table class="rtab sortable" id="dc-pl"><thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('GP')}${sortTh('Technical')}${sortTh('Disruptive')}${sortTh('Unsportsmanlike')}${sortTh('Ejections')}${sortTh('Total')}</tr></thead><tbody>${plRows}</tbody></table></div><p class="muted small">Only players with at least one of these fouls.</p></section>
+<section class="card" id="hapoel"><h2>Hapoel games: every challenge</h2><div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th>Team</th><th>Coach</th><th>When</th><th class="num">Score margin</th><th>Call at that moment</th></tr></thead><tbody>${listRows || '<tr><td colspan="6" class="muted">No challenges yet.</td></tr>'}</tbody></table></div></section></div>
+<script>(() => { const s = document.getElementById('dc-team'); s.onchange = () => document.querySelectorAll('#dc-pl tbody tr').forEach((r) => { r.hidden = s.value && r.dataset.team !== s.value; }); })();</script>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Challenges & discipline', lede: 'Coach’s challenges, technical fouls for players, coaches and benches, disruptive and unsportsmanlike fouls — every team, coach and player.' }));
+  console.log(`✓ Challenges & discipline: ${lgCh} challenges, ${TL.reduce((a, o) => a + o.tPl + o.tCo + o.tBe, 0)} technical fouls, ${TL.reduce((a, o) => a + o.dis, 0)} disruptive`);
 }
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
