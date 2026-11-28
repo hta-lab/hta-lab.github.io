@@ -22,7 +22,7 @@
       const t = Object.fromEntries(TK.map((k, i) => [k, tot[i]]));
       const fgm = t.fgm2 + t.fgm3, fga = t.fga2 + t.fga3, plays = fga + 0.44 * t.fta + t.tov;
       const c = ctx ? { oppPoss: ctx[0], opp2a: ctx[1], drebCh: ctx[2], orebCh: ctx[3], rebCh: ctx[4], teamFgm: ctx[5] } : null;
-      const P = pb ? { onMin: pb[0], onPoss: pb[1], onO: pb[2], onD: pb[3], offO: pb[4], offD: pb[5], rapm: pb[6] } : null;
+      const P = pb ? { onMin: pb[0], onPoss: pb[1], onO: pb[2], onD: pb[3], offO: pb[4], offD: pb[5], rapm: pb[6], apm: pb[7] ?? null, orapm: pb[8] ?? null, drapm: pb[9] ?? null } : null;
       return {
         name, tv, team, href, pos, ht, wt, age, nat, num, gp, gs, min, q, traded,
         ...t, fgm, fga, pm, stocks: t.stl + t.blk, pra: t.pts + t.reb + t.ast,
@@ -38,7 +38,7 @@
         onMin: P?.onMin ?? null, onPoss: P?.onPoss ?? null, onO: P?.onO ?? null, onD: P?.onD ?? null,
         onNet: P && P.onO != null ? P.onO - P.onD : null, offNet: P && P.offO != null ? P.offO - P.offD : null,
         swing: P && P.offO != null && P.onPoss >= 20 ? (P.onO - P.onD) - (P.offO - P.offD) : null,
-        oSwing: P && P.offO != null ? P.onO - P.offO : null, dSwing: P && P.offD != null ? P.offD - P.onD : null, rapm: P?.rapm ?? null,
+        oSwing: P && P.offO != null ? P.onO - P.offO : null, dSwing: P && P.offD != null ? P.offD - P.onD : null, rapm: P?.rapm ?? null, apm: P?.apm ?? null, orapm: P?.orapm ?? null, drapm: P?.drapm ?? null, onPPP: P && P.onO != null ? P.onO / 100 : null, onOPPP: P && P.onD != null ? P.onD / 100 : null,
         chg: of[0], ofc: of[1], chg40: div(40 * of[0], min),
         dd: misc[0], td: misc[1], g20: misc[2], hiPts: misc[3], hiReb: misc[4], hiAst: misc[5], hiPir: misc[6]
       };
@@ -65,7 +65,7 @@
       impact: { label: 'On/off & impact', note: 'From the official play-by-play (games that match the box score exactly). Ratings are points per 100 possessions.', cols: [
         ['onMin', 'MIN ON', 'p', null, 'Minutes on court in play-by-play games'], ['onPoss', 'POSS', 'i', null], ['onO', 'ON ORTG', 'p', 1], ['onD', 'ON DRTG', 'p', 0], ['onNet', 'ON NET', 'r', 1], ['offNet', 'OFF NET', 'r', null, 'Team net rating with him on the bench'],
         ['swing', 'SWING', 'r', 1, 'On net minus off net'], ['oSwing', 'OFF ON/OFF', 'r', 1, 'Team offense with him on minus off'], ['dSwing', 'DEF ON/OFF', 'r', 1, 'Team defense with him on vs off (positive = better)'],
-        ['rapm', 'IMPACT', 'r', 1, 'RAPM: points per 100 possessions he adds, adjusted for teammates and opponents'], ['pm', '+/-', 's', 1]] },
+        ['onPPP', 'TEAM PPP ON', 'p2', 1, 'Team points per possession with him on the court'], ['onOPPP', 'OPP PPP ON', 'p2', 0, 'Opponent points per possession with him on the court'], ['apm', 'APM', 'r', 1, 'Adjusted plus-minus per 100 possessions (almost no shrinkage: noisy early in the season)'], ['rapm', 'RAPM', 'r', 1, 'Regularised adjusted plus-minus: points per 100 possessions he adds, adjusted for teammates and opponents'], ['orapm', 'OFF IMPACT', 'r', 1, 'Offensive RAPM: points per 100 he adds on offense'], ['drapm', 'DEF IMPACT', 'r', 1, 'Defensive RAPM: points per 100 he takes away on defense'], ['pm', '+/-', 's', 1]] },
       misc: { label: 'Highs & misc', cols: [['dd', 'DBL-DBL', 'i', 1], ['td', 'TRP-DBL', 'i', 1], ['g20', '20+ PTS', 'i', 1, 'Games with 20 or more points'], ['hiPts', 'HIGH PTS', 'i', 1], ['hiReb', 'HIGH REB', 'i', 1], ['hiAst', 'HIGH AST', 'i', 1], ['hiPir', 'HIGH PIR', 'i', 1],
         ['fd', 'FD', 'c', 1], ['ofc', 'OFF FOULS', 'c', 0, 'Offensive fouls committed'], ['blka', 'BLKA', 'c', 0]] },
       bio: { label: 'Profile', cols: [['num', '#', 't', null], ['pos', 'POS', 't', null], ['ht', 'HEIGHT', 'i', null], ['wt', 'WEIGHT', 'i', null], ['age', 'AGE', 'i', null], ['nat', 'NATIONALITY', 't', null], ['gp', 'GP', 'i', null], ['gs', 'GS', 'i', null], ['mpg', 'MPG', 'p', null]] }

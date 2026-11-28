@@ -30,7 +30,8 @@
     [/true shooting|ts%|\bts\b/, 'ts'],
     [/field[- ]?goal\s*(percentage|%|pct)|fg\s?%|shooting percentage/, 'pfg'],
     [/points per shot|pts\/shot/, 'pps'],
-    [/points per (play|possession)|pts\/play/, 'ppp'],
+    [/opp(onent)? ppp|ppp allowed|points per possession allowed/, 'toppp', { t: true, low: true }],
+    [/\bppp\b|points per (play|possession)|pts\/play/, 'ppp'],
     [/offensive rebound(ing)?\s*(%|percentage|rate)|orb%|oreb%/, 'orbp'],
     [/defensive rebound(ing)?\s*(%|percentage|rate)|drb%|dreb%/, 'drbp'],
     [/rebound(ing)?\s*(%|percentage|rate)|trb%|reb%/, 'trbp', { p: true }],
@@ -72,10 +73,10 @@
   // which tab each key lives in, per view (must match leaders.js)
   const TAB = {
     players: { trad: 'gp gs min pts fgm2 fga2 p2 fgm3 fga3 p3 ftm fta pft oreb dreb reb ast stl tov blk blka pf fd pir pm', shoot: 'fgm fga pfg efg ts r3 ftr pps ppp pts2 pts3 ptsFt', adv: 'usg astp astTo tovp orbp drbp trbp stlp blkp pir40 pts40 pm40 pra stocks', misc: 'wpct dd td g20 g10r hiPts hiReb hiAst hiPir' },
-    teams: { trad: 'gp wpct pts fgm2 fga2 p2 fgm3 fga3 p3 ftm fta pft oreb dreb reb ast stl tov blk blka pf fd pir', opp: 'opts op2 op3 ofga3 ofta otov', adv: 'ortg drtg net pace margin astRate astTo stlp blkp forcedTov ts', four: 'efg tovp orbp ftr drbp', shoot: 'pfg r3 pps ppp pts2 pts3 ptsFt' }
+    teams: { trad: 'gp wpct pts fgm2 fga2 p2 fgm3 fga3 p3 ftm fta pft oreb dreb reb ast stl tov blk blka pf fd pir', opp: 'opts op2 op3 ofga3 ofta otov', adv: 'tppp toppp ortg drtg net pace margin astRate astTo stlp blkp forcedTov ts', four: 'efg tovp orbp ftr drbp', shoot: 'pfg r3 pps ppp pts2 pts3 ptsFt' }
   };
   const tabOf = (view, key) => Object.entries(TAB[view]).find(([, v]) => v.split(' ').includes(key))?.[0] || null;
-  const TEAM_KEY = { astp: 'astRate', usg: null, pm: null };
+  const TEAM_KEY = { astp: 'astRate', usg: null, pm: null, ppp: 'tppp' };
   const NAT = { israeli: 'Israel', american: 'United States of America', greek: 'Greece', spanish: 'Spain', serbian: 'Serbia', french: 'France', italian: 'Italy', turkish: 'Turkey', lithuanian: 'Lithuania', german: 'Germany', slovenian: 'Slovenia', croatian: 'Croatia', montenegrin: 'Montenegro', latvian: 'Latvia', bosnian: 'Bosnia and Herzegovina', canadian: 'Canada', australian: 'Australia', argentinian: 'Argentina', brazilian: 'Brazil', georgian: 'Georgia', polish: 'Poland', czech: 'Czech Republic' };
   const LEAGUE_ALIAS = { il: ['winner league', 'winner', 'israeli league', 'israel league', 'ligat', 'israeli', 'domestic'], el: ['euroleague', 'euro league'], ec: ['eurocup', 'euro cup'], lba: ['serie a', 'italian league', 'lega', 'lba'], acb: ['acb', 'liga endesa', 'spanish league'], bbl: ['bbl', 'bundesliga', 'german league'], gr: ['greek league', 'gbl', 'greece league'], aba: ['aba', 'adriatic'], nbl: ['nbl'], vtb: ['vtb'], bsl: ['bsl', 'turkish league', 'super lig'], lkl: ['lkl', 'lithuanian league'], fr: ['lnb', 'betclic', 'french league'] };
   const TEAM_ALIAS = { barca: 'barcelona', 'red star': 'zvezda', 'crvena': 'zvezda', fener: 'fenerbahce', efes: 'anadolu efes', pao: 'panathinaikos', pana: 'panathinaikos', oly: 'olympiacos', olympiakos: 'olympiacos', milano: 'milan', armani: 'milan', virtus: 'bologna', bayern: 'munich', zalgiris: 'kaunas', asvel: 'villeurbanne', baskonia: 'vitoria', 'real': 'real madrid' };
@@ -201,6 +202,13 @@
     if (!q || !IDX) { out.replaceChildren(); return; }
     const P = parse(q), T = textResults(q, P);
     const parts = [];
+    if (/\b(rapm|apm|adjusted plus[- ]?minus|impact|o-?rapm|d-?rapm|offensive impact|defensive impact)\b/i.test(q)) {
+      const lgs = IDX.pages.filter((p) => /impact\.html$/.test(p[1]));
+      const best = lgs.find((p) => p[3] === P.lg) || lgs[0];
+      if (best) parts.push(el('section', { class: 'card sr-answer' }, el('div', { class: 'sr-head' }, el('h2', {}, 'Impact ratings'), el('a', { class: 'btn', href: best[1] }, 'Open →')),
+        el('p', {}, 'Adjusted plus-minus (APM), RAPM, offensive and defensive impact for every player, and points per possession for players and teams: ', lgs.map((p, i) => [i ? ' · ' : '', el('a', { href: p[1] }, IDX.leagues.find((l) => l[0] === p[3])?.[1] || p[3])]))));
+      P.found = false;
+    }
     if (P.found) {
       const params = new URLSearchParams(); for (const [k, v] of Object.entries(P.state)) if (v !== '' && v != null) params.set(k, String(v));
       const link = `${P.base}leaders.html?${params}`;

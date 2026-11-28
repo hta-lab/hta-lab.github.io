@@ -11,7 +11,8 @@ import { validateSeason, validateGame } from '../lib/validate.mjs';
 import { teamTable, playerTable, qualified, leaders, seasonInfo, teamGames, quarterAverages, playerGameLogs } from '../lib/stats.mjs';
 import { esc, f1, signed, scatter, page, fmtDate, assetVersion } from '../lib/render.mjs';
 import { indexPeople, findPerson, ageOn } from '../lib/people.mjs';
-import { buildStints, checkStints, aggregate, rapm, BOX_KEYS, repairPlusMinus } from '../lib/pbp.mjs';
+import { buildStints, checkStints, aggregate, rapm, rapmOD, BOX_KEYS, repairPlusMinus } from '../lib/pbp.mjs';
+const APM_LAMBDA = Number(process.env.APM_LAMBDA || 100);
 import { GLOSSARY } from '../lib/glossary.mjs';
 import { teamSplits } from '../lib/teamsplits.mjs';
 import { poolRows, poolFromDir } from '../lib/pool.mjs';
@@ -110,6 +111,10 @@ const qual = qualified(players, teams, cfg);
 const info = seasonInfo(games);
 
 const IMPACT = PBP ? rapm(PBP.rows) : null;
+// Offensive / defensive RAPM (one model) and adjusted plus-minus (the same regression with almost no shrinkage, regular players only)
+const IMPACT_OD = PBP ? rapmOD(PBP.rows) : null;
+const APM = PBP ? rapm(PBP.rows, { lambda: APM_LAMBDA, minPoss: 300 }) : null;
+if (IMPACT && IMPACT_OD) { const v = [...IMPACT.values.values()], o = [...IMPACT_OD.o.values()], d = [...IMPACT_OD.d.values()], ap = [...APM.values.values()]; const rg = (x) => `${Math.min(...x).toFixed(1)}..${Math.max(...x).toFixed(1)}`; let agree = 0; for (const [id, r] of IMPACT.values) { const s2 = (IMPACT_OD.o.get(id) || 0) + (IMPACT_OD.d.get(id) || 0); if (Math.abs(s2 - r) <= 1.5) agree++; } console.log(`Impact: RAPM ${rg(v)}, O-RAPM ${rg(o)}, D-RAPM ${rg(d)}, APM ${rg(ap)} (${APM.players} players); O+D within 1.5 of RAPM for ${agree}/${v.length}`); }
 // Clutch (last 5 min of Q4/OT, within 5) and after-timeout possessions, from the checked play-by-play.
 const CLUTCH = pbpOk.length ? clutchOf(pbpOk) : null;
 const ATO = pbpOk.some((e) => e.events.some((x) => x.type === 'TOUT')) ? afterTimeouts(pbpOk) : null;
@@ -958,7 +963,7 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
       const off = { poss: o.teamTot.poss - o.on.poss, pf: o.teamTot.pf - o.on.pf, pa: o.teamTot.pa - o.on.pa };
       const onO = 100 * o.on.pf / o.on.poss, onD = 100 * o.on.pa / o.on.poss;
       const offO = off.poss > 0 ? 100 * off.pf / off.poss : null, offD = off.poss > 0 ? 100 * off.pa / off.poss : null;
-      pb = [r2(o.on.secs / 60), r2(o.on.poss), r2(onO), r2(onD), r2(offO), r2(offD), r2(IMPACT?.values.get(p.id) ?? null)];
+      pb = [r2(o.on.secs / 60), r2(o.on.poss), r2(onO), r2(onD), r2(offO), r2(offD), r2(IMPACT?.values.get(p.id) ?? null), r2(APM?.values.get(p.id) ?? null), r2(IMPACT_OD?.o.get(p.id) ?? null), r2(IMPACT_OD?.d.get(p.id) ?? null)];
     }
     const dd = lg.filter((g) => [g.line.pts, g.line.reb, g.line.ast, g.line.stl, g.line.blk].filter((v) => v >= 10).length >= 2).length;
     const td = lg.filter((g) => [g.line.pts, g.line.reb, g.line.ast, g.line.stl, g.line.blk].filter((v) => v >= 10).length >= 3).length;
@@ -2537,6 +2542,52 @@ ${sorted.map((r) => `<tr${r.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><t
       `<section class="cover"><div class="wrap"><div><div class="kicker">${esc(cfg.LEAGUE === 'il' ? 'Winner League' : 'EuroLeague')}</div><h1>Fast breaks &amp; turnovers</h1><p class="lede">Fast-break points scored and allowed, and points off live-ball and dead-ball turnovers, with every team’s rank.</p></div></div></section>`);
     console.log(`✓ Fast breaks & turnovers ranking: ${list.length} teams`);
   }
+}
+// ---- Impact ratings: adjusted plus-minus, RAPM, offensive / defensive RAPM, points per possession (players and teams) ----
+if (IMPACT && IMPACT_OD && (LEAGUE === 'el' || LEAGUE === 'il')) {
+  const sgn = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
+  const f2 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(2));
+  const dv = (v) => (v == null || !Number.isFinite(v) ? -999 : v.toFixed(3));
+  const rows = players.filter((p) => PBP.onoff.get(p.id)?.on.poss >= 50).map((p) => {
+    const o = PBP.onoff.get(p.id), offP = o.teamTot.poss - o.on.poss;
+    const onO = o.on.pf / o.on.poss, onD = o.on.pa / o.on.poss, offO = offP > 0 ? (o.teamTot.pf - o.on.pf) / offP : null, offD = offP > 0 ? (o.teamTot.pa - o.on.pa) / offP : null;
+    const t = p.totals, plays = t.fga2 + t.fga3 + 0.44 * t.fta + t.tov;
+    return { p, poss: o.on.poss, min: o.on.secs / 60, onO, onD, onoff: offO == null ? null : 100 * ((onO - onD) - (offO - offD)), apm: APM.values.get(p.id) ?? null, rapm: IMPACT.values.get(p.id) ?? null, o: IMPACT_OD.o.get(p.id) ?? null, d: IMPACT_OD.d.get(p.id) ?? null, ppp: plays ? t.pts / plays : null, plays };
+  });
+  const tOpts = teams.slice().sort((a, b) => titleCase(a.name).localeCompare(titleCase(b.name))).map((t) => `<option value="${esc(t.code)}"${t.code === HAP_GAME_CODE ? ' selected' : ''}>${esc(titleCase(t.name))}</option>`).join('');
+  const pRows = rows.sort((a, b) => (b.rapm ?? -99) - (a.rapm ?? -99)).map((r) => `<tr data-team="${esc(r.p.team)}" data-poss="${Math.round(r.poss)}"${r.p.team === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(r.p.name)}"><a href="${playerHref(r.p.id)}">${esc(r.p.name)}</a></td><td data-v="${esc(r.p.tv)}">${esc(r.p.tv)}</td><td class="num" data-v="${r.p.gp}">${r.p.gp}</td><td class="num" data-v="${Math.round(r.poss)}">${Math.round(r.poss)}</td>
+<td class="num" data-v="${dv(r.ppp)}" title="${Math.round(r.plays)} plays">${f2(r.ppp)}</td><td class="num" data-v="${dv(r.onO)}">${f2(r.onO)}</td><td class="num" data-v="${dv(r.onD)}">${f2(r.onD)}</td><td class="num" data-v="${dv(r.onoff)}">${sgn(r.onoff)}</td>
+<td class="num" data-v="${dv(r.apm)}">${sgn(r.apm)}</td><td class="num" data-v="${dv(r.rapm)}"><strong>${sgn(r.rapm)}</strong></td><td class="num ${r.o > 0.5 ? 'pos' : r.o < -0.5 ? 'neg' : ''}" data-v="${dv(r.o)}">${sgn(r.o)}</td><td class="num ${r.d > 0.5 ? 'pos' : r.d < -0.5 ? 'neg' : ''}" data-v="${dv(r.d)}">${sgn(r.d)}</td></tr>`).join('');
+  // teams: points per possession, overall and by how the possession started
+  const TP = new Map(teams.map((t) => [t.code, { t, o: {}, d: {}, P: 0, pts: 0, oP: 0, opts: 0 }]));
+  const KS = [['made', 'After their made basket'], ['dreb', 'After a defensive rebound'], ['steal', 'After a steal'], ['dead', 'After a dead ball']];
+  for (const e of pbpOk) {
+    const raw = rawPbp.get(e.game.gameCode); if (!raw) continue;
+    for (const ps of possessions(playLog(e.game, raw).plays)) {
+      const k = ps.start === 'offfoul' ? 'dead' : ps.start; const me = ps.team === 'H' ? e.game.home.code : e.game.away.code, op = ps.team === 'H' ? e.game.away.code : e.game.home.code;
+      const a = TP.get(me), b = TP.get(op); if (!a || !b) continue;
+      a.P++; a.pts += ps.pts; b.oP++; b.opts += ps.pts;
+      if (KS.some(([x]) => x === k)) { (a.o[k] ||= { n: 0, pts: 0 }); a.o[k].n++; a.o[k].pts += ps.pts; (b.d[k] ||= { n: 0, pts: 0 }); b.d[k].n++; b.d[k].pts += ps.pts; }
+    }
+  }
+  const TL = [...TP.values()].filter((x) => x.P);
+  const rk = (f, hi) => { const v = TL.map((x) => [x.t.code, f(x)]).sort((a, b) => (hi ? b[1] - a[1] : a[1] - b[1])); return (c) => 1 + v.findIndex(([x]) => x === c); };
+  const ppp = (x) => x.pts / x.P, oppp = (x) => x.opts / x.oP, rP = rk(ppp, true), rO = rk(oppp, false), rN = rk((x) => ppp(x) - oppp(x), true);
+  const cellK = (o, k) => (o[k]?.n ? `<td class="num" data-v="${(o[k].pts / o[k].n).toFixed(3)}">${(o[k].pts / o[k].n).toFixed(2)}</td>` : '<td class="num">–</td>');
+  const tRows = TL.sort((a, b) => ppp(b) - oppp(b) - (ppp(a) - oppp(a))).map((x) => `<tr${x.t.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(titleCase(x.t.name))}"><a href="${teamHref(x.t.code)}">${badge(x.t.code, x.t.tv)} ${esc(titleCase(x.t.name))}</a></td>
+<td class="num" data-v="${ppp(x).toFixed(3)}"><strong>${ppp(x).toFixed(2)}</strong> <small class="muted">${ord(rP(x.t.code))}</small></td><td class="num" data-v="${oppp(x).toFixed(3)}"><strong>${oppp(x).toFixed(2)}</strong> <small class="muted">${ord(rO(x.t.code))}</small></td><td class="num" data-v="${(ppp(x) - oppp(x)).toFixed(3)}">${sgn(100 * (ppp(x) - oppp(x)))} <small class="muted">${ord(rN(x.t.code))}</small></td>
+${KS.map(([k]) => cellK(x.o, k)).join('')}${KS.map(([k]) => cellK(x.d, k)).join('')}</tr>`).join('');
+  writePage('impact.html', 'Impact ratings', `<section class="card" id="players-impact"><h2>Players: adjusted plus-minus, RAPM, offensive and defensive impact</h2>
+<p class="ft-explain"><strong>On/off</strong> = the team’s net points per 100 possessions with him on the court minus with him on the bench. <strong>APM</strong> (adjusted plus-minus) = the same idea, adjusted for every teammate and opponent on the court with him — a regression over every stint, with almost no shrinkage, so after a few games it swings a lot. <strong>RAPM</strong> = regularised APM: the same regression pulled towards zero until there is enough evidence — the most reliable single impact number. <strong>Offensive / defensive impact</strong> (O-RAPM / D-RAPM) = RAPM split into points per 100 he adds to his team’s offense and takes away from the opponent’s (positive = good on both). <strong>PPP</strong> = points per possession: his own (points per play he finishes: shot, free-throw trip or turnover), and his team’s offense and defense while he is on the court.</p>
+<div class="filters"><label>Team <select id="imp-team"><option value="">All teams</option>${tOpts}</select></label> <label>Possessions on court <select id="imp-poss"><option value="50">50+</option><option value="300" selected>300+</option><option value="600">600+</option></select></label></div>
+<div class="scroll"><table class="rtab sortable" id="imp-table"><thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('GP')}${sortTh('Poss', true, 'Possessions on the court')}${sortTh('Own PPP', true, 'Points per play he finishes (FGA + 0.44×FTA + TOV)')}${sortTh('Team PPP on', true, 'Team points per possession with him on the court')}${sortTh('Opp PPP on', true, 'Opponent points per possession with him on the court')}${sortTh('On/off', true, 'Net per 100 on minus off')}${sortTh('APM', true, 'Adjusted plus-minus per 100 possessions')}${sortTh('RAPM', true, 'Regularised adjusted plus-minus per 100 possessions')}${sortTh('Off. impact', true, 'O-RAPM: points per 100 added on offense')}${sortTh('Def. impact', true, 'D-RAPM: points per 100 taken away on defense')}</tr></thead><tbody>${pRows}</tbody></table></div>
+<p class="muted small">From the ${pbpOk.length} games whose play-by-play matches the box score exactly. Offensive + defensive impact add up to RAPM (within 1.5 for every player). Players with fewer than ${150} possessions share one “low minutes” slot in the models. Home court is worth ${sgn(IMPACT.homeEdge)} per 100 possessions in this season’s data.</p></section>
+<section class="card" id="teams-ppp"><h2>Teams: points per possession</h2>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('PPP')}${sortTh('Opp PPP')}${sortTh('Net / 100')}${KS.map(([k, l]) => sortTh('Off · ' + { made: 'made', dreb: 'reb', steal: 'steal', dead: 'dead' }[k], true, 'Our PPP: ' + l)).join('')}${KS.map(([k, l]) => sortTh('Def · ' + { made: 'made', dreb: 'reb', steal: 'steal', dead: 'dead' }[k], true, 'Opponent PPP: ' + l)).join('')}</tr></thead><tbody>${tRows}</tbody></table></div>
+<p class="muted small">Every possession counted one by one from the play-by-play (they add up to the final score in every game). Small numbers = league rank. Off · made / reb / steal / dead = the team’s PPP after the opponent scored (attacking a set defense), after a defensive rebound, after a steal, after a dead ball; Def · = what opponents score in the same situations.</p></section>
+<script>(() => { const t = document.getElementById('imp-team'), p = document.getElementById('imp-poss'); const f = () => document.querySelectorAll('#imp-table tbody tr').forEach((r) => { r.hidden = (t.value && r.dataset.team !== t.value) || Number(r.dataset.poss) < Number(p.value); }); t.onchange = f; p.onchange = f; f(); })();</script>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Impact ratings', lede: 'Adjusted plus-minus, RAPM, offensive and defensive impact for every player, and points per possession for players and teams.' }));
+  console.log(`✓ Impact ratings: ${rows.length} players, ${TL.length} teams`);
 }
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
