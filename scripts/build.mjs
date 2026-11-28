@@ -1905,6 +1905,16 @@ writeFileSync(join(OUT, 'gamelog.json'), JSON.stringify({ league: LEAGUE, name: 
 const STAFF_CFG = JSON.stringify({ salt: cfg.internal?.salt, iterations: cfg.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || cfg.internal?.repo || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: IS_EL ? '' : '../', comp: LEAGUE }).replace(/</g, '\\u003c');
 const STAFF_TAG = `<script>window.HTA_STAFF_CFG = ${STAFF_CFG};</script><script src="${IS_EL ? '' : '../'}staff.js?v=${assetVersion()}" defer></script>`;
 // ---- Insights: inside our games (runs, foul trouble, quarter edges, score situations), coach habits, passing, shot quality, clip list ----
+/** When each player of a team usually plays: a 40-minute strip per player (darker = on the court more often, in the games he played) and the stretches he usually sits. */
+function restStrip(rot) {
+  if (!rot?.players?.length) return '';
+  const top = rot.players.filter((p) => p.gp >= 2).sort((a, b) => b.mpg - a.mpg).slice(0, 10);
+  const sits = (sh) => { const out = []; let a = null; for (let m = 0; m <= 40; m++) { const off = m < 40 && sh[m] < 0.35; if (off && a == null) a = m; if (!off && a != null) { if (m - a >= 2) out.push([a, m]); a = null; } } return out; };
+  const lab = (a, b) => { const q = Math.floor(a / 10) + 1, qb = Math.floor((b - 1) / 10) + 1; return q === qb ? `Q${q} ${a - (q - 1) * 10}–${b - (q - 1) * 10}′` : `Q${q} ${a - (q - 1) * 10}′ – Q${qb} ${b - (qb - 1) * 10}′`; };
+  const rows = top.map((p) => { const sh = p.share.map((v) => Math.min(1, rot.games ? v * rot.games / p.gp : 0)); const s = sits(sh);
+    return `<tr><td>${esc(nameOf.get(p.id) || p.id)}</td><td class="num">${p.mpg.toFixed(1)}</td><td><div class="rest-strip">${sh.map((v, m) => `<span style="opacity:${(0.08 + 0.92 * v).toFixed(2)}" title="Minute ${m + 1}: on the court ${Math.round(100 * v)}% of his games"${m % 10 === 9 && m < 39 ? ' class="q-end"' : ''}></span>`).join('')}</div></td><td class="small">${s.length ? s.map(([a, b]) => lab(a, b)).join(', ') : '<span class="muted">rarely sits</span>'}</td></tr>`; }).join('');
+  return `<div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Min</th><th>Minutes 1–40 (darker = on the court more often)</th><th>Usually sits</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">From the play-by-play of their ${rot.games} games, counting only the games each player played. “Usually sits” = 2+ minutes in a row in which he is on the court less than 35% of the time.</p>`;
+}
 const INS = (() => {
   if (!HAP_GAME_CODE || !pbpOk.length) return null;
   const sgn = (v) => (v == null || !Number.isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1));
@@ -2081,6 +2091,230 @@ ${ftRows ? `<h3>By player</h3><div class="scroll"><table class="rtab ft-t"><thea
 <div class="r-two"><div>${courtSvg(against, { mode: 'zones', league: ALLSHOTS, title: 'Opponents vs Hapoel' })}</div><div><table class="rtab"><thead><tr><th>Zone</th><th class="num">Share of their shots</th><th class="num">League</th><th class="num">They shoot</th><th class="num">League</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="num">${r.share.toFixed(1)}%</td><td class="num muted">${r.lshare == null ? '–' : r.lshare.toFixed(1) + '%'}</td><td class="num"><strong class="${r.pct != null && r.lpct != null && r.pct > r.lpct ? 'neg' : 'pos'}">${r.pct == null ? '–' : r.pct.toFixed(1) + '%'}</strong></td><td class="num muted">${r.lpct == null ? '–' : r.lpct.toFixed(1) + '%'}</td></tr>`).join('')}</tbody></table><p class="muted small">Red on the chart and in the table = opponents shoot better than the league average from there. ${against.length} opponent shots with a location.</p></div></div></section>`; })() : '';
     writePage(`team-${safe(HAP_GAME_CODE)}-weakspots.html`, 'Weak spots', `<div class="split-page"><nav class="hap-toc"><a href="#turnovers">Turnovers</a><a href="#starts">How possessions start</a><a href="#oreb">Offensive rebounds</a>${defHtml ? '<a href="#defshots">Defensive shot chart</a>' : ''}</nav>${tovHtml}${startHtml}${rebHtml}${defHtml}</div>`, HOME,
       cover({ kicker: 'Hapoel', title: 'Weak spots', lede: `Turnovers split into live and dead balls, how our possessions start, who is on the court when we give up offensive rebounds${defHtml ? ', and where opponents score against us' : ''}.` }));
+  }
+  // ======== Transition & tempo  +  Rotation, fatigue & fouls  (Hapoel) ========
+  if (H0 && hapGames.length) {
+    const PPX = new Map(per.map((x) => [x.g.gameCode, possessions(x.plays)]));
+    const nm = (id) => nameOf.get(id) || id;
+    const pl = (id) => `<a href="${playerHref(id)}">${esc(nm(id))}</a>`;
+    const p40 = (pts, secs) => (secs > 0 ? 2400 * pts / secs : null);
+    const fx = (v, d = 1) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(d));
+    const sg = (v) => (v == null || !Number.isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1));
+    const pc = (a, b) => (b ? 100 * a / b : null);
+    const ptsOf = (type) => (type === '2FGM' ? 2 : type === '3FGM' ? 3 : type === 'FTM' ? 1 : 0);
+    const segs = (x) => x.ps.filter((s) => s.start != null && s.secs > 0);
+    const gameSecs = (x) => segs(x).reduce((a, s) => a + s.secs, 0);
+    const sk = (x) => (sideOf(x.g, HAP_GAME_CODE) === 'H' ? 'home' : 'away');
+    const okSk = (x) => (sideOf(x.g, HAP_GAME_CODE) === 'H' ? 'away' : 'home');
+    // official shot rows with their time; only games whose shot data matches the box score
+    const shotRows = (g) => {
+      let rows = null;
+      if (ALLSHOTS.some((s) => s.g === g.gameCode)) { try { rows = JSON.parse(readFileSync(join(dataDir, '_shots', String(g.gameCode).padStart(3, '0') + '.json'), 'utf8')).rows; } catch { rows = null; } }
+      if (!rows && fbPoints(g, g.home.code) != null) rows = rawShots.get(g.gameCode) || null;
+      return rows;
+    };
+    const tOfShot = (r) => { const m = Number(r[8]), per = m <= 40 ? Math.max(1, Math.ceil(m / 10)) : 4 + Math.ceil((m - 40) / 5); const [mm, ss] = String(r[9] || '0:0').split(':').map(Number); const st = per <= 4 ? (per - 1) * 600 : 2400 + (per - 5) * 300, len = per <= 4 ? 600 : 300; return st + len - (mm * 60 + ss); };
+    const CAUSE = { steal: 'Our turnover (stolen)', dreb: 'Our missed shot', made: 'After we scored', offfoul: 'After a dead ball', dead: 'After a dead ball', other: 'Other', period: 'Other' };
+    // ---------- 1. Transition defense / offense: official fast-break points, who was on the floor, what started it ----------
+    const fbD = { pts: 0, secs: 0, cause: {}, on: new Map(), fives: new Map(), games: 0 }, fbO = { pts: 0, on: new Map(), fives: new Map() };
+    const secOn = new Map(), fiveSecs = new Map();
+    for (const x of hapGames) {
+      const rows = shotRows(x.g); if (!rows) continue;
+      fbD.games++; const s = sideOf(x.g, HAP_GAME_CODE), me = s === 'H' ? x.g.home.code : x.g.away.code, osd = s === 'H' ? 'A' : 'H';
+      for (const sgm of segs(x)) { const f = sgm[sk(x)]; if (f.length !== 5) continue; fbD.secs += sgm.secs; for (const id of f) secOn.set(id, (secOn.get(id) || 0) + sgm.secs); const k = f.slice().sort().join(','); fiveSecs.set(k, (fiveSecs.get(k) || 0) + sgm.secs); }
+      const pos = PPX.get(x.g.gameCode);
+      for (const r of rows) {
+        if (!/^[23]FGM$/.test(r[2]) || !r[5]) continue;
+        const pts = r[2][0] === '3' ? 3 : 2, t = tOfShot(r), five = onCourtAt(x.ps, t - 0.5)[sk(x)] || []; if (five.length !== 5) continue;
+        const k = five.slice().sort().join(',');
+        if (r[0] === me) { fbO.pts += pts; for (const id of five) fbO.on.set(id, (fbO.on.get(id) || 0) + pts); fbO.fives.set(k, (fbO.fives.get(k) || 0) + pts); continue; }
+        fbD.pts += pts;
+        const ps = pos.find((q) => q.team === osd && q.t0 <= t + 1 && q.t1 >= t - 1); const c = CAUSE[ps?.start] || 'Other';
+        fbD.cause[c] = (fbD.cause[c] || 0) + pts;
+        for (const id of five) fbD.on.set(id, (fbD.on.get(id) || 0) + pts); fbD.fives.set(k, (fbD.fives.get(k) || 0) + pts);
+      }
+    }
+    let transHtml = '';
+    if (fbD.games) {
+      const rowsP = [...secOn.entries()].filter(([, v]) => v >= 3000).map(([id, son]) => { const soff = fbD.secs - son; const dOn = p40(fbD.on.get(id) || 0, son), dOff = p40(fbD.pts - (fbD.on.get(id) || 0), soff), oOn = p40(fbO.on.get(id) || 0, son), oOff = p40(fbO.pts - (fbO.on.get(id) || 0), soff); return { id, son, dOn, dOff, oOn, oOff }; }).sort((a, b) => b.dOn - b.dOff - (a.dOn - a.dOff));
+      const fivesL = [...fiveSecs.entries()].filter(([, v]) => v >= 1800).map(([k, secs]) => ({ ids: k.split(','), secs, d: p40(fbD.fives.get(k) || 0, secs), o: p40(fbO.fives.get(k) || 0, secs) })).sort((a, b) => b.d - a.d);
+      const allD = p40(fbD.pts, fbD.secs), allO = p40(fbO.pts, fbD.secs);
+      const cl = (v, base, good) => (v == null || base == null || Math.abs(v - base) < 1.5 ? '' : (v < base) === good ? 'pos' : 'neg');
+      const causes = Object.entries(fbD.cause).sort((a, b) => b[1] - a[1]);
+      transHtml = `<section class="card" id="transition"><h2>Transition: who is on the floor</h2>
+<p class="ft-explain">Fast-break points from the league’s official shot data (made shots flagged as fast break), matched to the five players we had on the court at that moment. Per 40 minutes, so players with different minutes compare fairly. <strong>Allowed</strong>: lower is better. <strong>Scored</strong>: higher is better.</p>
+<div class="r-grid"><div class="rs"><span>Fast-break points allowed / 40</span><b>${fx(allD)}</b></div><div class="rs"><span>Fast-break points scored / 40</span><b>${fx(allO)}</b></div>${causes.map(([c, v]) => `<div class="rs"><span>Allowed after: ${esc(c)}</span><b>${(v / fbD.games).toFixed(1)} <small>/ game · ${Math.round(100 * v / (fbD.pts || 1))}%</small></b></div>`).join('')}</div>
+<div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Minutes</th><th class="num">Allowed / 40 with him</th><th class="num">without him</th><th class="num">Difference</th><th class="num">Scored / 40 with him</th><th class="num">without him</th><th class="num">Difference</th></tr></thead><tbody>
+${rowsP.map((r) => `<tr><td>${pl(r.id)}</td><td class="num">${Math.round(r.son / 60)}</td><td class="num ${cl(r.dOn, r.dOff, true)}"><strong>${fx(r.dOn)}</strong></td><td class="num muted">${fx(r.dOff)}</td><td class="num ${cl(r.dOn, r.dOff, true)}">${sg(r.dOn - r.dOff)}</td><td class="num ${cl(r.oOn, r.oOff, false)}"><strong>${fx(r.oOn)}</strong></td><td class="num muted">${fx(r.oOff)}</td><td class="num ${cl(r.oOn, r.oOff, false)}">${sg(r.oOn - r.oOff)}</td></tr>`).join('')}</tbody></table></div>
+${fivesL.length ? `<h3>Fives (30+ minutes together)</h3><div class="scroll"><table class="rtab"><thead><tr><th>Five</th><th class="num">Minutes</th><th class="num">Allowed / 40</th><th class="num">Scored / 40</th><th class="num">Net</th></tr></thead><tbody>${fivesL.map((f) => `<tr><td class="small">${f.ids.map((id) => esc(nm(id))).join(' · ')}</td><td class="num">${Math.round(f.secs / 60)}</td><td class="num ${cl(f.d, allD, true)}"><strong>${fx(f.d)}</strong></td><td class="num ${cl(f.o, allO, false)}">${fx(f.o)}</td><td class="num">${sg(f.o - f.d)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+<p class="muted small">Green / red: clearly better / worse than with him off the court (or than the team average for fives). Players with 50+ minutes. ${fbD.games} games with shot data. “After a dead ball” = out of bounds, offensive foul and other stoppages.</p></section>`;
+    }
+    // ---------- 2. Who pushes: early offense (first shot, free throw or turnover within 8 seconds) ----------
+    const EARLY = 8, KINDS = [['dreb', 'After a defensive rebound'], ['steal', 'After a steal'], ['made', 'After their made basket'], ['dead', 'After a dead ball']];
+    const kOf = (st) => (st === 'offfoul' ? 'dead' : st);
+    const blankK = () => Object.fromEntries(KINDS.map(([k]) => [k, { n: 0, e: 0, pe: 0, ps: 0 }]));
+    const ME = blankK(), LGK = blankK(), onP = new Map(), fin = new Map(), fiveE = new Map();
+    const TEAMK = new Map();
+    for (const x of per) {
+      const s = sideOf(x.g, HAP_GAME_CODE);
+      for (const ps of PPX.get(x.g.gameCode)) {
+        const k = kOf(ps.start); if (!ME[k]) continue;
+        const early = ps.firstT != null && ps.firstT - ps.t0 <= EARLY;
+        const code = ps.team === 'H' ? x.g.home.code : x.g.away.code; if (!TEAMK.has(code)) TEAMK.set(code, { n: 0, e: 0 });
+        if (k === 'dreb' || k === 'steal') { const tk = TEAMK.get(code); tk.n++; if (early) tk.e++; }
+        const L = LGK[k]; L.n++; if (early) { L.e++; L.pe += ps.pts; } else L.ps += ps.pts;
+        if (ps.team !== s) continue;
+        const r = ME[k]; r.n++; if (early) { r.e++; r.pe += ps.pts; } else r.ps += ps.pts;
+        if (k === 'dreb' || k === 'steal') {
+          const five = onCourtAt(x.ps, ps.t0 + 0.5)[s === 'H' ? 'home' : 'away'] || [];
+          for (const id of five) { const o = onP.get(id) || { n: 0, e: 0, pe: 0 }; o.n++; if (early) { o.e++; o.pe += ps.pts; } onP.set(id, o); }
+          if (five.length === 5) { const fk = five.slice().sort().join(','); const o = fiveE.get(fk) || { ids: five, n: 0, e: 0, pe: 0, pts: 0 }; o.n++; o.pts += ps.pts; if (early) { o.e++; o.pe += ps.pts; } fiveE.set(fk, o); }
+          if (early && ps.first) { const o = fin.get(ps.first) || { n: 0, pts: 0 }; o.n++; o.pts += ps.pts; fin.set(ps.first, o); }
+        }
+      }
+    }
+    const TK = [...TEAMK.entries()].filter(([, r]) => r.n).map(([c, r]) => [c, r.e / r.n]).sort((a, b) => b[1] - a[1]);
+    const myRate = TEAMK.get(HAP_GAME_CODE), myRank = 1 + TK.findIndex(([c]) => c === HAP_GAME_CODE);
+    const pushHtml = `<section class="card" id="push"><h2>Who pushes the ball</h2>
+<p class="ft-explain">An <strong>early</strong> possession is one where the first shot, free throw or turnover comes within ${EARLY} seconds of getting the ball. After a defensive rebound or a steal that means we ran; after their basket, that we attacked before the defense set. The play-by-play doesn’t say who dribbled the ball up, so we show who was on the court and who finished the early possessions.</p>
+<div class="r-grid"><div class="rs"><span>We go early after a rebound or steal</span><b>${fx(pc(myRate?.e || 0, myRate?.n || 0))}% <small>${myRank ? ord(myRank) + ' of ' + TK.length : ''} · league ${fx(pc(LGK.dreb.e + LGK.steal.e, LGK.dreb.n + LGK.steal.n))}%</small></b></div></div>
+<div class="scroll"><table class="rtab"><thead><tr><th>Possession starts</th><th class="num">Early</th><th class="num">League</th><th class="num">Points / poss. early</th><th class="num">…not early</th><th class="num">League early</th><th class="num">League not early</th></tr></thead><tbody>
+${KINDS.map(([k, l]) => { const r = ME[k], L = LGK[k]; return `<tr><td>${l}</td><td class="num"><strong>${fx(pc(r.e, r.n), 0)}%</strong></td><td class="num muted">${fx(pc(L.e, L.n), 0)}%</td><td class="num"><strong>${fx(r.e ? r.pe / r.e : null, 2)}</strong></td><td class="num">${fx(r.n - r.e ? r.ps / (r.n - r.e) : null, 2)}</td><td class="num muted">${fx(L.e ? L.pe / L.e : null, 2)}</td><td class="num muted">${fx(L.n - L.e ? L.ps / (L.n - L.e) : null, 2)}</td></tr>`; }).join('')}</tbody></table></div>
+<div class="split-2"><div><h3>On the court after a rebound or steal</h3><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Chances</th><th class="num">We went early</th><th class="num">Pts / early poss.</th></tr></thead><tbody>
+${[...onP.entries()].filter(([, o]) => o.n >= 40).sort((a, b) => b[1].e / b[1].n - a[1].e / a[1].n).map(([id, o]) => `<tr><td>${pl(id)}</td><td class="num">${o.n}</td><td class="num"><strong>${fx(pc(o.e, o.n), 0)}%</strong></td><td class="num">${fx(o.e ? o.pe / o.e : null, 2)}</td></tr>`).join('')}</tbody></table></div></div>
+<div><h3>Who finishes early possessions</h3><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Early possessions he ended</th><th class="num">Points</th><th class="num">Per possession</th></tr></thead><tbody>
+${[...fin.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 10).map(([id, o]) => `<tr><td>${pl(id)}</td><td class="num">${o.n}</td><td class="num">${o.pts}</td><td class="num"><strong>${fx(o.pts / o.n, 2)}</strong></td></tr>`).join('')}</tbody></table></div></div></div>
+${fiveE.size ? `<h3>Fives that run (25+ chances)</h3><div class="scroll"><table class="rtab"><thead><tr><th>Five</th><th class="num">Chances</th><th class="num">Early</th><th class="num">Pts / poss. (all)</th></tr></thead><tbody>${[...fiveE.values()].filter((f) => f.n >= 25).sort((a, b) => b.e / b.n - a.e / a.n).map((f) => `<tr><td class="small">${f.ids.map((id) => esc(nm(id))).join(' · ')}</td><td class="num">${f.n}</td><td class="num"><strong>${fx(pc(f.e, f.n), 0)}%</strong></td><td class="num">${fx(f.pts / f.n, 2)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+<p class="muted small">Players with 40+ chances. “Chances” = our possessions that started with a defensive rebound or a steal while he was on the court.</p></section>`;
+    // ---------- 3. Shot clock: when in the possession we shoot ----------
+    const BK = [['early', '0–7 seconds'], ['mid', '8–15 seconds'], ['late', '16+ seconds']];
+    const bOf = (sec) => (sec < 8 ? 'early' : sec < 16 ? 'mid' : 'late');
+    const blankB = () => Object.fromEntries(BK.map(([k]) => [k, { a: 0, m: 0, m3: 0, pts: 0 }]));
+    const SC = { us: blankB(), them: blankB(), lg: blankB() };
+    for (const x of per) {
+      const s = sideOf(x.g, HAP_GAME_CODE), pos = PPX.get(x.g.gameCode); let lastO = { H: -1, A: -1 }, j = 0;
+      for (const p of x.plays) {
+        const side = p[2], type = p[4], t = p[7]; if (side !== 'H' && side !== 'A') continue;
+        if (type === 'O') { lastO[side] = t; continue; }
+        if (!/^[23]FG[AM]$/.test(type)) continue;
+        const ps = pos.find((q) => q.team === side && q.t0 <= t + 0.01 && q.t1 >= t - 0.01); if (!ps) continue;
+        const from = Math.max(ps.t0, lastO[side] >= ps.t0 ? lastO[side] : ps.t0), sec = t - from; if (sec > 24.5) continue;
+        const b = bOf(sec), made = type.endsWith('M'), is3 = type[0] === '3';
+        const add = (o) => { o[b].a++; if (made) { o[b].m++; if (is3) o[b].m3++; o[b].pts += is3 ? 3 : 2; } };
+        add(SC.lg); if (s) add(side === s ? SC.us : SC.them);
+      }
+    }
+    const scRow = (o, label) => { const tot = BK.reduce((a, [k]) => a + o[k].a, 0); return `<tr><td><strong>${label}</strong></td>${BK.map(([k]) => { const r = o[k]; return `<td class="num">${fx(pc(r.a, tot), 0)}%</td><td class="num"><strong>${fx(r.a ? 100 * (r.m + 0.5 * r.m3) / r.a : null)}%</strong></td>`; }).join('')}</tr>`; };
+    const clockHtml = `<section class="card" id="clock"><h2>Use of the shot clock</h2>
+<p class="ft-explain">Every shot, by how long into the possession it came (the clock restarts after an offensive rebound). For each part of the clock: the share of shots taken then, and eFG% (accuracy that counts a three as 1.5 makes). It shows if we settle for late shots or rush early ones.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th></th>${BK.map(([, l]) => `<th class="num">${l}<br><small>share</small></th><th class="num"><br><small>eFG%</small></th>`).join('')}</tr></thead><tbody>${scRow(SC.us, 'Hapoel')}${scRow(SC.them, 'Opponents vs Hapoel')}${scRow(SC.lg, 'League')}</tbody></table></div>
+<p class="muted small">Seconds are counted from the moment the team gets the ball (the play-by-play has no shot clock), so “16+” is close to a late-clock shot.</p></section>`;
+    // ---------- 4. Steals that turn into points ----------
+    const STL = new Map(), LGS = { n: 0, pts: 0, quick: 0 }, TS = new Map();
+    for (const x of per) { const s = sideOf(x.g, HAP_GAME_CODE); for (const ps of PPX.get(x.g.gameCode)) { if (ps.start !== 'steal') continue; LGS.n++; LGS.pts += ps.pts; LGS.quick += ps.quick; const code = ps.team === 'H' ? x.g.home.code : x.g.away.code; const tr = TS.get(code) || { n: 0, pts: 0 }; tr.n++; tr.pts += ps.pts; TS.set(code, tr); if (ps.team !== s) continue; const id = ps.cause?.by || 'team'; const o = STL.get(id) || { n: 0, pts: 0, quick: 0, scored: 0 }; o.n++; o.pts += ps.pts; o.quick += ps.quick; if (ps.pts > 0) o.scored++; STL.set(id, o); } }
+    const TSL = [...TS.entries()].map(([c, r]) => [c, r.pts / r.n]).sort((a, b) => b[1] - a[1]), myS = TS.get(HAP_GAME_CODE);
+    const stealHtml = `<section class="card" id="steals"><h2>Steals that turn into points</h2>
+<div class="r-grid"><div class="rs"><span>Our points per steal</span><b>${fx(myS ? myS.pts / myS.n : null, 2)} <small>${ord(1 + TSL.findIndex(([c]) => c === HAP_GAME_CODE))} of ${TSL.length} · league ${fx(LGS.pts / (LGS.n || 1), 2)}</small></b></div></div>
+<div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Steals</th><th class="num">Scored on the next possession</th><th class="num">Points</th><th class="num">Per steal</th><th class="num">…within 8 seconds</th></tr></thead><tbody>
+${[...STL.entries()].filter(([id]) => id !== 'team').sort((a, b) => b[1].n - a[1].n).map(([id, o]) => `<tr><td>${pl(id)}</td><td class="num">${o.n}</td><td class="num">${fx(pc(o.scored, o.n), 0)}%</td><td class="num">${o.pts}</td><td class="num"><strong>${fx(o.pts / o.n, 2)}</strong></td><td class="num">${o.quick}</td></tr>`).join('')}</tbody></table></div>
+<p class="muted small">The possession right after each steal. League: ${fx(LGS.quick / (LGS.n || 1), 2)} of the ${fx(LGS.pts / (LGS.n || 1), 2)} points per steal come within 8 seconds.</p></section>`;
+    writePage(`team-${safe(HAP_GAME_CODE)}-tempo.html`, 'Transition & tempo', `<div class="split-page"><nav class="hap-toc">${transHtml ? '<a href="#transition">Transition on/off</a>' : ''}<a href="#push">Who pushes</a><a href="#clock">Shot clock</a><a href="#steals">Steals to points</a><a href="fastbreak.html">League ranking</a></nav>${transHtml}${pushHtml}${clockHtml}${stealHtml}</div>`, HOME,
+      cover({ kicker: 'Hapoel', title: 'Transition & tempo', lede: 'Who is on the floor when we give up and score fast-break points, who pushes the ball, how we use the shot clock, and which steals turn into points.' }));
+    console.log('✓ Transition & tempo');
+
+    // ---------- 5. Fatigue: how a player and the team do by minutes into his stint ----------
+    const FB = [['0–2 min', 0, 120], ['2–4 min', 120, 240], ['4–6 min', 240, 360], ['6+ min', 360, 1e9]];
+    const FAT = new Map();
+    for (const x of hapGames) {
+      const s = sideOf(x.g, HAP_GAME_CODE), key = sk(x), iv = new Map();
+      const sgL = segs(x).slice().sort((a, b) => a.start - b.start);
+      for (const sgm of sgL) {
+        const qs = sgm.start < 2400 ? Math.floor(sgm.start / 600) * 600 : 2400 + Math.floor((sgm.start - 2400) / 300) * 300;
+        for (const id of sgm[key]) { const l = iv.get(id) || []; const last = l[l.length - 1]; if (last && Math.abs(last.b - sgm.start) < 0.6 && sgm.start !== qs) last.b = sgm.start + sgm.secs; else l.push({ a: sgm.start, b: sgm.start + sgm.secs }); iv.set(id, l); }
+      }
+      const at = (id, t) => (iv.get(id) || []).find((v) => t > v.a && t <= v.b + 0.01);
+      for (const [id, l] of iv) { const o = FAT.get(id) || { stints: 0, len: 0, b: FB.map(() => ({ secs: 0, pf: 0, pa: 0, a: 0, m: 0, m3: 0, pts: 0 })) }; for (const v of l) { o.stints++; o.len += v.b - v.a; FB.forEach(([, lo, hi], i) => { o.b[i].secs += Math.max(0, Math.min(v.b - v.a, hi) - lo); }); } FAT.set(id, o); }
+      for (const p of x.plays) {
+        const pts = ptsOf(p[4]); const shot = /^[23]FG[AM]$/.test(p[4]); if (!pts && !shot) continue;
+        const five = onCourtAt(x.ps, p[7] - 0.01)[key] || [];
+        for (const id of five) { const v = at(id, p[7]); if (!v) continue; const i = FB.findIndex(([, lo, hi]) => p[7] - v.a >= lo && p[7] - v.a < hi); if (i < 0) continue; const c = FAT.get(id).b[i]; if (pts) c[p[2] === s ? 'pf' : 'pa'] += pts; if (p[3] === id && p[2] === s) { if (shot) { c.a++; if (p[4].endsWith('M')) { c.m++; if (p[4][0] === '3') c.m3++; } } if (pts) c.pts += pts; } }
+      }
+    }
+    const fatRows = [...FAT.entries()].filter(([, o]) => o.b.reduce((a, c) => a + c.secs, 0) >= 9000).sort((a, b) => b[1].len - a[1].len).map(([id, o]) => {
+      const net = o.b.map((c) => (c.secs >= 1200 ? 2400 * (c.pf - c.pa) / c.secs : null));
+      const drop = net.findIndex((v, i) => i > 0 && v != null && net[0] != null && v <= net[0] - 10);
+      return `<tr><td>${pl(id)}</td><td class="num">${(o.len / o.stints / 60).toFixed(1)}</td>${o.b.map((c, i) => `<td class="num small muted">${Math.round(c.secs / 60)}</td><td class="num ${net[i] == null ? '' : net[i] >= 5 ? 'pos' : net[i] <= -5 ? 'neg' : ''}"><strong>${net[i] == null ? '–' : sg(net[i])}</strong></td><td class="num small">${c.a >= 8 ? fx(100 * (c.m + 0.5 * c.m3) / c.a, 0) + '%' : '–'}</td>`).join('')}<td class="small">${drop > 0 ? `drops after ${FB[drop][1] / 60} min` : ''}</td></tr>`; }).join('');
+    const fatHtml = `<section class="card" id="fatigue"><h2>Fatigue curve</h2>
+<p class="ft-explain">Each stretch a player stays on the court, split by how long he has been out there. For each part: minutes, the team’s <strong>+/- per 40</strong> in those minutes, and <strong>his own eFG%</strong>. If the numbers fall after 4 or 6 minutes, that is the point to sub him. A new quarter starts a new stretch.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th rowspan="2">Player</th><th class="num" rowspan="2">Avg stretch (min)</th>${FB.map(([l]) => `<th class="num" colspan="3" style="text-align:center">${l}</th>`).join('')}<th rowspan="2"></th></tr><tr>${FB.map(() => '<th class="num">Min</th><th class="num">+/- / 40</th><th class="num">His eFG%</th>').join('')}</tr></thead><tbody>${fatRows}</tbody></table></div>
+<p class="muted small">Players with 150+ minutes. +/- shown with 20+ minutes in that part; eFG% with 8+ shots. “Drops after” = team +/- per 40 at least 10 lower than in his first 2 minutes. Small samples swing a lot: read it together with the minutes.</p></section>`;
+    // ---------- 6. Opponent rest times (next opponent) ----------
+    const nxO = upcoming.find((u) => u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE), ocN = nxO ? (nxO.h.code === HAP_GAME_CODE ? nxO.a.code : nxO.h.code) : null;
+    const restHtml = ocN ? `<section class="card" id="rest"><h2>When ${esc(titleCase(teams.find((t) => t.code === ocN)?.name || ocN))} rest their players</h2>${restStrip(rotationOf(pbpOk, ocN))}</section>` : '';
+    // ---------- 7. Team fouls and the bonus ----------
+    const TF = /^(CM|OF|CMU|CMD)/;
+    const BON = new Map(); let foulChk = 0, foulN = 0;
+    for (const x of per) {
+      const cnt = { H: 0, A: 0 }; for (const p of x.plays) if ((p[2] === 'H' || p[2] === 'A') && (TF.test(p[4]) || /^CMT/.test(p[4])) && p[3]) cnt[p[2]]++; // box-score fouls include technicals; the bonus doesn't
+      foulN += 2; if (cnt.H === x.g.home.totals.pf) foulChk++; if (cnt.A === x.g.away.totals.pf) foulChk++;
+      for (const side of ['H', 'A']) {
+        const code = side === 'H' ? x.g.home.code : x.g.away.code, o = BON.get(code) || { g: 0, q: 0, reached: 0, at: 0, early: 0, ftA: 0, ftF: 0 }; o.g++;
+        const os = side === 'H' ? 'A' : 'H';
+        for (let q = 1; q <= 4; q++) {
+          o.q++; const qs = (q - 1) * 600, qe = q === 4 ? 1e9 : q * 600;
+          const fl = x.plays.filter((p) => p[2] === side && p[7] >= qs && p[7] < qe && TF.test(p[4]) && !/^CMT/.test(p[4]));
+          const ofl = x.plays.filter((p) => p[2] === os && p[7] >= qs && p[7] < qe && TF.test(p[4]) && !/^CMT/.test(p[4]));
+          if (fl.length >= 4) { const t4 = fl[3][7]; o.reached++; o.at += Math.min(600, t4 - qs); if (t4 - qs < 420) o.early++; o.ftA += x.plays.filter((p) => p[2] === os && p[4] === 'FTM' && p[7] > t4 && p[7] < qe).length; }
+          if (ofl.length >= 4) { const t4 = ofl[3][7]; o.ftF += x.plays.filter((p) => p[2] === side && p[4] === 'FTM' && p[7] > t4 && p[7] < qe).length; }
+        }
+        BON.set(code, o);
+      }
+    }
+    const BL = [...BON.entries()].filter(([, o]) => o.g);
+    const rkB = (f, hi) => { const v = BL.map(([c, o]) => [c, f(o)]).sort((a, b) => (hi ? b[1] - a[1] : a[1] - b[1])); return 1 + v.findIndex(([c]) => c === HAP_GAME_CODE); };
+    const mb = BON.get(HAP_GAME_CODE), lgB = (f) => BL.reduce((a, [, o]) => a + f(o), 0) / BL.length;
+    const bonusRows = [
+      ['Quarters we reach 4 team fouls', (o) => 100 * o.reached / o.q, '%', 0, false],
+      ['…with 3+ minutes still to play', (o) => 100 * o.early / o.q, '%', 0, false],
+      ['Minute of the quarter we reach 4', (o) => (o.reached ? o.at / o.reached / 60 : null), '', 1, true],
+      ['Their free-throw points after our 4th foul / game', (o) => o.ftA / o.g, '', 1, false],
+      ['Our free-throw points after their 4th foul / game', (o) => o.ftF / o.g, '', 1, true]];
+    const bonusHtml = mb ? `<section class="card" id="bonus"><h2>Team fouls and the bonus</h2>
+<p class="ft-explain">From a team’s 5th foul in a quarter, every foul gives the other team free throws (overtime counts as part of the 4th quarter). How early we get there, and how many free-throw points it costs us — and the same for our opponents.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th></th><th class="num">Hapoel</th><th class="num">Rank</th><th class="num">League</th></tr></thead><tbody>${bonusRows.map(([l, f, u, d, hi]) => { const v = f(mb); return `<tr><td>${l}</td><td class="num"><strong>${fx(v, d)}${u}</strong></td><td class="num">${ord(rkB((o) => f(o) ?? 0, hi))}</td><td class="num muted">${fx(lgB((o) => f(o) ?? 0), d)}${u}</td></tr>`; }).join('')}</tbody></table></div>
+<p class="muted small">Rank 1 = best for us (fewer / later fouls, fewer points allowed, more points drawn). Technical fouls are not team fouls and are left out. Check: fouls in the play-by-play match the box score in ${foulChk} of ${foulN} team-games.</p></section>` : '';
+    // ---------- 8. The minutes around halftime ----------
+    const HT = TL.map((o) => ({ code: o.code, net: (o.win.q2e.pf - o.win.q2e.pa + o.win.q3s.pf - o.win.q3s.pa) / o.g, a: (o.win.q2e.pf - o.win.q2e.pa) / o.g, b: (o.win.q3s.pf - o.win.q3s.pa) / o.g })).sort((x, y) => y.net - x.net);
+    const myHT = HT.find((r) => r.code === HAP_GAME_CODE);
+    const htGames = hapGames.slice().sort((a, b) => b.g.date.localeCompare(a.g.date)).map((x) => {
+      const s = sideOf(x.g, HAP_GAME_CODE), w = windowPoints(x.plays, s), op = s === 'H' ? x.g.away : x.g.home;
+      const st = onCourtAt(x.ps, 1200.5)[sk(x)] || [];
+      const half = x.plays.filter((p) => p[7] <= 1200 && p[2]).pop(); const hm = half ? (s === 'H' ? half[5] - half[6] : half[6] - half[5]) : 0;
+      return `<tr><td>${esc(fmtDate(x.g.date))}</td><td>${s === 'H' ? 'vs' : 'at'} ${esc(op.tv)}</td><td class="num">${sg(hm).replace('.0', '')}</td><td class="num ${w.q2e.pf > w.q2e.pa ? 'pos' : w.q2e.pf < w.q2e.pa ? 'neg' : ''}">${w.q2e.pf}–${w.q2e.pa}</td><td class="num ${w.q3s.pf > w.q3s.pa ? 'pos' : w.q3s.pf < w.q3s.pa ? 'neg' : ''}">${w.q3s.pf}–${w.q3s.pa}</td><td class="small">${st.map((id) => esc(nm(id).split(' ').pop())).join(', ')}</td></tr>`; }).join('');
+    const htHtml = myHT ? `<section class="card" id="halftime"><h2>The minutes around halftime</h2>
+<p class="ft-explain">The last 2 minutes before the break and the first 3 after it — how we close a half and how we come out of the locker room.</p>
+<div class="r-grid"><div class="rs"><span>Last 2 min before halftime</span><b>${sg(myHT.a)} <small>per game · ${ord(1 + HT.slice().sort((x, y) => y.a - x.a).findIndex((r) => r.code === HAP_GAME_CODE))} of ${HT.length}</small></b></div><div class="rs"><span>First 3 min after</span><b>${sg(myHT.b)} <small>per game · ${ord(1 + HT.slice().sort((x, y) => y.b - x.b).findIndex((r) => r.code === HAP_GAME_CODE))} of ${HT.length}</small></b></div><div class="rs"><span>Both together</span><b>${sg(myHT.net)} <small>per game · ${ord(1 + HT.findIndex((r) => r.code === HAP_GAME_CODE))} of ${HT.length}</small></b></div></div>
+<div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th class="num">Margin at half</th><th class="num">Last 2 min of Q2</th><th class="num">First 3 min of Q3</th><th>Our five to start Q3</th></tr></thead><tbody>${htGames}</tbody></table></div></section>` : '';
+    // ---------- 9. Who guards their star: the opponent's top scorer, with each of our players on / off the court ----------
+    const SD = new Map(); let starList = [];
+    for (const x of hapGames) {
+      const s = sideOf(x.g, HAP_GAME_CODE), op = s === 'H' ? x.g.away : x.g.home, os = s === 'H' ? 'A' : 'H';
+      const star = players.filter((p) => p.team === op.code && p.gp >= 3).sort((a, b) => b.ppg - a.ppg)[0]; if (!star) continue;
+      const sl = op.players.find((q) => q.id === star.id); starList.push({ x, star, pts: sl ? sl.pts : 0, min: sl ? sl.min : 0, op });
+      for (const sgm of segs(x)) { if (!sgm[okSk(x)].includes(star.id)) continue; for (const id of sgm[sk(x)]) { const o = SD.get(id) || { secs: 0, pts: 0, a: 0, m: 0, m3: 0 }; o.secs += sgm.secs; SD.set(id, o); } }
+      for (const p of x.plays) { if (p[2] !== os || p[3] !== star.id) continue; const pts = ptsOf(p[4]); const shot = /^[23]FG[AM]$/.test(p[4]); if (!pts && !shot) continue; for (const id of onCourtAt(x.ps, p[7] - 0.01)[sk(x)] || []) { const o = SD.get(id); if (!o) continue; o.pts += pts; if (shot) { o.a++; if (p[4].endsWith('M')) { o.m++; if (p[4][0] === '3') o.m3++; } } } }
+    }
+    const starSecs = starList.reduce((a, r) => a + r.min * 60, 0), starPts = starList.reduce((a, r) => a + r.pts, 0);
+    const starRows = [...SD.entries()].filter(([, o]) => o.secs >= 3600).map(([id, o]) => { const on = p40(o.pts, o.secs), off = p40(starPts - o.pts, starSecs - o.secs); return { id, o, on, off }; }).sort((a, b) => a.on - a.off - (b.on - b.off));
+    const starHtml = starList.length ? `<section class="card" id="stars"><h2>Their best scorer: with and without each of our players</h2>
+<p class="ft-explain">In every game, the opponent’s leading scorer of the season. His points per 40 minutes <strong>while he was on the court</strong>, split by whether each of our players was out there with him. The play-by-play doesn’t say who guarded whom, but a big gap points to the players who slow stars down — or who get attacked.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Minutes vs their star</th><th class="num">Star’s pts / 40 with him on</th><th class="num">…with him off</th><th class="num">Difference</th><th class="num">Star’s eFG% with him on</th></tr></thead><tbody>
+${starRows.map((r) => `<tr><td>${pl(r.id)}</td><td class="num">${Math.round(r.o.secs / 60)}</td><td class="num"><strong>${fx(r.on)}</strong></td><td class="num muted">${fx(r.off)}</td><td class="num ${r.on - r.off <= -3 ? 'pos' : r.on - r.off >= 3 ? 'neg' : ''}">${sg(r.on - r.off)}</td><td class="num">${r.o.a >= 10 ? fx(100 * (r.o.m + 0.5 * r.o.m3) / r.o.a, 0) + '%' : '–'}</td></tr>`).join('')}</tbody></table></div>
+<details><summary>The stars, game by game</summary><div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Opponent</th><th>Their top scorer</th><th class="num">Points</th><th class="num">His season avg</th><th class="num">Minutes</th></tr></thead><tbody>${starList.slice().sort((a, b) => b.x.g.date.localeCompare(a.x.g.date)).map((r) => `<tr><td>${esc(fmtDate(r.x.g.date))}</td><td>${esc(r.op.tv)}</td><td>${pl(r.star.id)}</td><td class="num ${r.pts < r.star.ppg - 3 ? 'pos' : r.pts > r.star.ppg + 3 ? 'neg' : ''}"><strong>${r.pts}</strong></td><td class="num muted">${fx(r.star.ppg)}</td><td class="num">${fx(r.min)}</td></tr>`).join('')}</tbody></table></div></details>
+<p class="muted small">Players with 60+ minutes on the court with the opponent’s star. Green = the star scores clearly less with him on the court.</p></section>` : '';
+    writePage(`team-${safe(HAP_GAME_CODE)}-rotation.html`, 'Rotation, fatigue & fouls', `<div class="split-page"><nav class="hap-toc"><a href="#fatigue">Fatigue curve</a>${restHtml ? '<a href="#rest">Opponent rest times</a>' : ''}${bonusHtml ? '<a href="#bonus">Team fouls &amp; bonus</a>' : ''}${htHtml ? '<a href="#halftime">Around halftime</a>' : ''}${starHtml ? '<a href="#stars">Their best scorer</a>' : ''}</nav>${fatHtml}${restHtml}${bonusHtml}${htHtml}${starHtml}</div>`, HOME,
+      cover({ kicker: 'Hapoel', title: 'Rotation, fatigue & fouls', lede: 'When our players fade, when the next opponent rests its players, how early we reach the bonus, the minutes around halftime, and how their best scorer does against each of our players.' }));
+    console.log(`✓ Rotation, fatigue & fouls (team fouls match the box score in ${foulChk}/${foulN})`);
   }
   // ---- Player profiles: percentiles against the league at his position + free throws under pressure ----
   if (H0 && hapGames.length) {
@@ -2351,6 +2585,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
 <div id="avail-note" class="no-print"></div>
 <section class="card gd-end"><h2>End-of-game sheet — ${esc(ON)}</h2>${endSheet}</section>
 ${(() => { const h = INS?.habitFor(oc); if (!h) return ''; return `<section class="card"><h2>${esc(ON)} coach habits</h2><div class="r-grid"><div class="rs"><span>Timeouts per game</span><b>${h.toG.toFixed(1)}</b></div><div class="rs"><span>Calls a timeout after a 6+ run</span><b>${h.run6 == null ? '–' : Math.round(100 * h.run6) + '%'}</b></div><div class="rs"><span>Our run before his timeout (avg)</span><b>${h.avgRun == null ? '–' : h.avgRun.toFixed(1)} pts</b></div><div class="rs"><span>First substitution (Q1 clock)</span><b>${INS.clk(h.firstSub)}</b></div><div class="rs"><span>Starters' Q1 minutes</span><b>${h.sq == null ? '–' : (h.sq / 60).toFixed(1)}</b></div><div class="rs"><span>Players used in last 5 min of close games</span><b>${h.lateUsed == null ? '–' : h.lateUsed.toFixed(1)}</b></div></div><p class="muted small"><a href="coach-habits.html">Every coach</a> · <a href="team-${safe(oc)}-passing.html">${esc(ON)} passing network</a></p></section>`; })()}
+${rot ? `<section class="card"><h2>When ${esc(ON)} rest their players</h2>${restStrip(rot)}</section>` : ''}
 <!--DOMESTIC:${esc(oc)}-->
 
 <section class="card gd-cards"><h2>${esc(ON)} — player cards</h2><div class="pcards">${cards}</div><p class="muted small">Season numbers. On/off = their team's net rating with him on minus off. Zones: red = better than the league, blue = worse.</p></section>`;

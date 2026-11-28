@@ -216,4 +216,26 @@ function travelPage() {
 for (const lg of ['el', 'il']) if (LOGS.has(lg)) { injuriesPage(lg); console.log(`✓ Injury report (${lg})`); }
 const d = domesticSection(); if (d) console.log(`✓ Domestic games of the next EuroLeague opponent (${d.L.short})`);
 if (!existsSync(join(SITE, 'travel.html'))) travelPage();
+// Weekly summary: "next EuroLeague game at a glance" (rest and travel, who is out, links), so the weekly page works as the coach's one-page brief.
+try {
+  const wf = join(SITE, 'weekly.html'), EL = LOGS.get('el');
+  if (existsSync(wf) && EL) {
+    let html = readFileSync(wf, 'utf8');
+    const nx = (EL.upcoming || []).find((u) => u[1] === EL.hap || u[2] === EL.hap);
+    if (nx && !html.includes('id="glance"')) {
+      const oc = nx[1] === EL.hap ? nx[2] : nx[1], tn = (c) => EL.teams[c]?.[0] || c, home = nx[1] === EL.hap;
+      const TT = travelTable(), gO = TT?.get(oc)?.list.find((g) => g.upcoming && !g.domestic && g.opp === EL.hap), gH = TT?.get(EL.hap)?.list.find((g) => g.upcoming && !g.domestic && g.opp === oc);
+      const rt = (g) => (!g ? '–' : `${g.rest != null ? g.rest + ' day' + (g.rest === 1 ? '' : 's') + ' rest' : 'rest unknown'}, ${g.km ? g.km.toLocaleString('en-US') + ' km' : 'no travel'}`);
+      const outs = (code) => (MEDIA?.players || []).filter((p) => p.team === code && (p.status === 'out' || p.status === 'doubt')).map((p) => `${esc(p.name)} <span class="muted small">(${esc(MSTATUS[p.status]?.[0] || p.status)})</span>`).join(', ') || '<span class="muted">none reported</span>';
+      const card = `<section class="card" id="glance"><h2>Next EuroLeague game at a glance</h2><p><strong>${esc(fmtDate(String(nx[0]).slice(0, 10)))}</strong> — Hapoel ${home ? 'vs' : 'at'} <strong>${esc(tn(oc))}</strong></p>
+<div class="r-grid"><div class="rs"><span>Hapoel before the game</span><b>${rt(gH)}</b></div><div class="rs"><span>${esc(tn(oc))} before the game</span><b>${rt(gO)}</b></div></div>
+<p><strong>Out / doubtful — ${esc(tn(oc))}:</strong> ${outs(oc)}</p><p><strong>Out / doubtful — Hapoel:</strong> ${outs(EL.hap)}</p>
+<p class="no-print"><a href="gameday-next.html">Game-day pack</a> · <a href="cards.html">Scouting cards</a> · <a href="team-HTA-tempo.html">Transition &amp; tempo</a> · <a href="team-HTA-rotation.html">Rotation, fatigue &amp; fouls</a> · <a href="fastbreak.html">Fast breaks ranking</a></p>
+<p class="muted small">Injuries from the media report${MEDIA?.updated ? ' of ' + esc(fmtDate(MEDIA.updated)) : ''}; staff marks on the injury page override it.</p></section>`;
+      html = html.replace('<section class="card"><h2>The week ahead</h2>', card + '\n<section class="card"><h2>The week ahead</h2>');
+      writeFileSync(wf, html); console.log('✓ Weekly brief: next game at a glance');
+    }
+  }
+} catch (e) { console.log('weekly glance skipped:', e.message); }
+
 console.log('✓ Travel and rest');

@@ -1107,3 +1107,8 @@ tr.av-ok td:first-child::after { content: ' ✓'; color: #1a7f37; }
 .sc-card canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:pointer}
 .sc-card.sc-over{outline:3px dashed #C8102E}
 .sc-card figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px 2px;font-weight:600}
+/* Opponent rest strip */
+.rest-strip{display:grid;grid-template-columns:repeat(40,1fr);gap:1px;min-width:240px;height:16px}
+.rest-strip span{background:#C8102E;border-radius:1px}
+.rest-strip span.q-end{margin-right:3px}
+.split-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
