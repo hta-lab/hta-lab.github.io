@@ -224,7 +224,7 @@ const per100 = (pts, poss) => (poss ? 100 * pts / poss : 0);
 /** Points each side scored off the other side's turnovers, split by the kind of turnover:
  *  live = stolen (the defense can run), dead = the game stopped (out of bounds, charge / offensive foul, travel, shot clock…).
  *  Counted on the one possession that follows the turnover (and-one free throws included). */
-function toSplit(plays) {
+function toSplit(plays, g) {
   const o = { H: { live: 0, dead: 0, nLive: 0, nDead: 0, quickLive: 0 }, A: { live: 0, dead: 0, nLive: 0, nDead: 0, quickLive: 0 } };
   if (!plays) return null;
   for (const ps of possessions(plays)) {
@@ -232,6 +232,8 @@ function toSplit(plays) {
     const r = o[ps.team];
     if (ps.start === 'steal') { r.live += ps.pts; r.nLive++; r.quickLive += ps.quick; } else { r.dead += ps.pts; r.nDead++; }
   }
+  // only when every box-score turnover was found in the play-by-play
+  if (g && (o.A.nLive + o.A.nDead !== g.home.totals.tov || o.H.nLive + o.H.nDead !== g.away.totals.tov)) return null;
   return o;
 }
 /** Fast-break points of one team in one game, from the official shot data (made shots flagged as fast break). null = no shot data. */
@@ -358,7 +360,7 @@ function scoringBreakdown(g, side, plays) {
   const shotsG = ALLSHOTS.filter((x) => x.g === g.gameCode && x.team === me.code && x.made);
   const raw = rawShots.get(g.gameCode)?.filter((r) => r[0] === me.code && /M$/.test(r[2]));
   const fb = fbPoints(g, me.code);
-  const ts = plays ? toSplit(plays)[side] : null;
+  const ts = plays ? toSplit(plays, g)?.[side] ?? null : null;
   const paint = ALLSHOTS.some((x) => x.g === g.gameCode) ? shotsG.filter((x) => !x.is3 && (x.z === 'rim' || x.z === 'paint')).length * 2 : null;
   const starters = me.players.filter((p) => p.starter).reduce((s, p) => s + p.pts, 0);
   const fgm = t.fgm2 + t.fgm3;
@@ -504,7 +506,7 @@ for (const g of sortedGames) {
   const mvp = gameMvp(g);
   const fbH = fbPoints(g, H.code), fbA = fbPoints(g, A.code);
   const fastBreak = fbH != null && fbA != null ? { H: fbH, A: fbA } : null;
-  const cmp = compareRows(g, { detail: log ? flowDetail(log.plays) : null, flow, fastBreak, toSplit: log ? toSplit(log.plays) : null });
+  const cmp = compareRows(g, { detail: log ? flowDetail(log.plays) : null, flow, fastBreak, toSplit: log ? toSplit(log.plays, g) : null });
   const best = (side, k) => side.players.filter((p) => p.min > 0).sort((x, y) => y[k] - x[k] || y.pir - x.pir)[0];
   const perf = [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['pir', 'PIR']].map(([k, l]) => {
     const x = best(H, k), y = best(A, k);
@@ -2246,9 +2248,9 @@ ${rounds.map((r, i) => (i % Math.ceil(rounds.length / 8) === 0 || i === rounds.l
     const H = g.home, A = g.away, h = R.get(H.code), a = R.get(A.code); if (!h || !a) continue;
     const fh = fbPoints(g, H.code), fa = fbPoints(g, A.code);
     if (fh != null && fa != null) { h.gFb++; a.gFb++; h.fb += fh; h.fbA += fa; a.fb += fa; a.fbA += fh; }
-    const raw = rawPbp.get(g.gameCode); const ts = raw ? toSplit(playLog(g, raw).plays) : null;
+    const raw = rawPbp.get(g.gameCode); const ts = raw ? toSplit(playLog(g, raw).plays) : null; const tsOk = ts && toSplit(playLog(g, raw).plays, g);
     if (ts) { TOCHK.games += 2; if (ts.A.nLive + ts.A.nDead === H.totals.tov) TOCHK.n++; if (ts.H.nLive + ts.H.nDead === A.totals.tov) TOCHK.n++; }
-    if (ts) { h.gTo++; a.gTo++; h.live += ts.H.live; h.liveA += ts.A.live; h.dead += ts.H.dead; h.deadA += ts.A.dead; a.live += ts.A.live; a.liveA += ts.H.live; a.dead += ts.A.dead; a.deadA += ts.H.dead; }
+    if (tsOk) { h.gTo++; a.gTo++; h.live += ts.H.live; h.liveA += ts.A.live; h.dead += ts.H.dead; h.deadA += ts.A.dead; a.live += ts.A.live; a.liveA += ts.H.live; a.dead += ts.A.dead; a.deadA += ts.H.dead; }
   }
   console.log(`Turnover split check: ${TOCHK.n} of ${TOCHK.games} team-games have every box-score turnover matched`);
   const list = [...R.values()].filter((r) => r.gFb || r.gTo);
