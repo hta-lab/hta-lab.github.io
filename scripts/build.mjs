@@ -1854,7 +1854,22 @@ const FORECAST = (() => {
     order.forEach(([c], k) => { const e = count.get(c); e.wins += w.get(c); cut.forEach((n, j) => { if (k < n) e.pos[j]++; }); });
   }
   const table = teams.map((t) => { const e = count.get(t.code); return { code: t.code, name: t.name, tv: t.tv, w: t.w, l: t.l, rating: T.get(t.code).o - T.get(t.code).d, expW: e.wins / N, games: t.gp + left.filter((x) => x.h.code === t.code || x.a.code === t.code).length, p: e.pos.map((v) => v / N) }; }).sort((a, b) => b.expW - a.expW);
-  return { prob, table, cut, sigma, HCA, left: left.length, N };
+  // what one game is worth: the chances with that game won and lost (same simulations otherwise)
+  const whatIf = (code, gc, n = 3000) => {
+    const out = {};
+    for (const force of [1, 0]) {
+      let s2 = 777, top6 = 0, top10 = 0; const rnd2 = () => ((s2 = (s2 * 1103515245 + 12345) % 2147483648) / 2147483648);
+      for (let i = 0; i < n; i++) {
+        const w = new Map(teams.map((t) => [t.code, t.w]));
+        for (let k = 0; k < pr.length; k++) { const [h, a, p] = pr[k]; const x = left[k]; let hw; if (String(x.c) === String(gc)) hw = (h === code) === !!force; else hw = rnd2() < p; if (hw) w.set(h, w.get(h) + 1); else w.set(a, w.get(a) + 1); }
+        const order = teams.map((t) => [t.code, w.get(t.code) + rnd2() * 0.5 + (T.get(t.code).o - T.get(t.code).d) * 0.001]).sort((x, y) => y[1] - x[1]);
+        const k = order.findIndex(([c]) => c === code); if (k < 6) top6++; if (k < 10) top10++;
+      }
+      out[force ? 'win' : 'loss'] = { top6: top6 / n, top10: top10 / n };
+    }
+    return out;
+  };
+  return { prob, table, cut, sigma, HCA, left: left.length, N, whatIf, leftGames: left };
 })();
 if (!FORECAST) writePage('forecast.html', 'Forecast', '<section class="card"><p class="muted">The forecast starts once enough games have been played.</p></section>', HOME, cover({ kicker: esc(roundLine), title: 'Forecast', lede: 'Not enough games yet.' }));
 if (FORECAST) {
@@ -1868,6 +1883,7 @@ if (FORECAST) {
 <div class="scroll"><table class="rtab fc-t"><thead><tr><th>Team</th><th class="num">Now</th><th class="num">Rating</th><th class="num">Projected</th>${FORECAST.cut.map((n) => `<th class="num">${n === 1 ? '1st' : 'Top ' + n}</th>`).join('')}</tr></thead><tbody>
 ${FORECAST.table.map((r) => `<tr${r.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td>${crests.has(r.code) ? `<img class="crest small" src="${esc(crests.get(r.code))}" alt="" width="20" height="20"> ` : ''}<a href="${teamHref(r.code)}">${esc(titleCase(r.name))}</a></td><td class="num">${r.w}–${r.l}</td><td class="num">${r.rating > 0 ? '+' : ''}${r.rating.toFixed(1)}</td><td class="num"><strong>${r.expW.toFixed(1)}–${(r.games - r.expW).toFixed(1)}</strong></td>${r.p.map((v) => `<td class="num" ${heat(v)}>${pc(v)}</td>`).join('')}</tr>`).join('')}
 </tbody></table></div><p class="muted small">Rating = expected points per 100 possessions against an average team. A forecast, not a certainty: injuries, trades and coaching changes are not in the numbers.</p></section>
+${hapNext.length && IS_EL ? (() => { const rows = hapNext.slice(0, 5).filter((x) => FORECAST.leftGames.some((l) => String(l.c) === String(x.c))).map((x) => { const w = FORECAST.whatIf(HAP_GAME_CODE, x.c), p = FORECAST.prob(x.h.code, x.a.code), hw = x.h.code === HAP_GAME_CODE ? p.win : 1 - p.win, o = x.h.code === HAP_GAME_CODE ? x.a : x.h; return `<tr><td>${timeTag(x)}</td><td>${x.h.code === HAP_GAME_CODE ? 'vs' : 'at'} ${esc(titleCase(o.name))}</td><td class="num">${pc(hw)}</td><td class="num"><strong>${pc(w.win.top6)}</strong> / ${pc(w.loss.top6)}</td><td class="num"><strong>${Math.round(100 * (w.win.top6 - w.loss.top6))}</strong> pts</td><td class="num"><strong>${pc(w.win.top10)}</strong> / ${pc(w.loss.top10)}</td><td class="num"><strong>${Math.round(100 * (w.win.top10 - w.loss.top10))}</strong> pts</td></tr>`; }).join(''); return rows ? `<section class="card"><h2>What each Hapoel game is worth</h2><p class="muted">Hapoel’s chances of finishing in the top 6 (playoffs) and top 10 (play-in) if we win the game / if we lose it, from the same simulations as below.</p><div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th class="num">Win chance</th><th class="num">Top 6: win / loss</th><th class="num">Swing</th><th class="num">Top 10: win / loss</th><th class="num">Swing</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''; })() : ''}
 ${nextRound.length ? `<section class="card"><h2>Next round: predictions</h2><div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th class="num">Expected score</th><th class="num">Win chance (home – away)</th></tr></thead><tbody>${nextRound.map(predRow).join('')}</tbody></table></div><p class="muted small">Typical miss: about ±${FORECAST.sigma.toFixed(0)} points on the margin.</p></section>` : ''}`, HOME,
     cover({ kicker: esc(roundLine), title: 'Forecast', lede: 'Expected scores and win chances for the next games, and how the final standings are likely to look — simulated from this season’s numbers.' }));
   writeFileSync(join(OUT, 'forecast-hapoel.json'), JSON.stringify(hapNext.map((x) => { const p = FORECAST.prob(x.h.code, x.a.code); return { c: x.c, h: x.h.code, a: x.a.code, ph: Math.round(p.ph), pa: Math.round(p.pa), win: x.h.code === HAP_GAME_CODE ? p.win : 1 - p.win }; })));
@@ -2469,7 +2485,118 @@ ${pRows.some((x) => x.p.team === HAP_GAME_CODE) ? `<section class="card"><h2>Hap
   writePage('clips.html', 'Clip list', `<div id="clips-app"><p class="muted">Loading…</p></div>`, HOME,
     cover({ kicker: 'Video', title: 'Clip list', lede: `Pick games and a filter (our turnovers, plays after timeouts, clutch possessions, threes…) and get a list with quarter and game clock, ready for the video coordinator. Covers Hapoel's games${nOpp ? ` and ${esc(T.get(nOpp)?.name || nOpp)}'s games` : ''}. Download as CSV.` }),
     { scripts: `<script src="clips.js?v=${assetVersion()}" defer></script>` });
-  return { HB, T, habitFor: (code) => HB.get(code), clk };
+  // ======== Game management: end of quarters (2-for-1), up 3 in the last 10 seconds, after-timeout offense and defense, coaches' adjustments ========
+  const GM = (() => {
+    const PPX = new Map(per.map((x) => [x.g.gameCode, possessions(x.plays)]));
+    const qEnd = (p) => (p <= 4 ? 600 * p : 2400 + 300 * (p - 4)), perOf = (t) => (t < 2400 ? Math.floor(t / 600) + 1 : 5 + Math.floor((t - 2400) / 300));
+    const scoreAt = (plays, t) => { let h = 0, a = 0; for (const p of plays) { if (p[7] > t) break; h = p[5]; a = p[6]; } return [h, a]; };
+    const codeOf = (g, sd) => (sd === 'H' ? g.home.code : g.away.code);
+    const TM = (code) => teams.find((t) => t.code === code);
+    const nm = (id) => nameOf.get(id) || id;
+    const sg = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
+    const f2 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(2));
+    const pc = (a, b) => (b ? Math.round(100 * a / b) + '%' : '–');
+    const coach = (g, code) => COACHES.get(g.gameCode)?.[code] || '';
+    // ---------- (a) end of quarters ----------
+    const EQ = new Map(TL.map((o) => [o.code, { g: 0, pf30: 0, pa30: 0, ch: 0, got2: 0, net2: 0, och: 0, ogot2: 0 }]));
+    for (const x of per) {
+      const pos = PPX.get(x.g.gameCode);
+      for (const sd of ['H', 'A']) { const r = EQ.get(codeOf(x.g, sd)); if (r) r.g++; }
+      for (const p of x.plays) { const pts = p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0; if (!pts || (p[2] !== 'H' && p[2] !== 'A')) continue; const q = perOf(p[7] - 0.001); if (q > 3) continue; if (qEnd(q) - p[7] <= 30) { const me = EQ.get(codeOf(x.g, p[2])), op = EQ.get(codeOf(x.g, p[2] === 'H' ? 'A' : 'H')); if (me) me.pf30 += pts; if (op) op.pa30 += pts; } }
+      for (let i = 0; i < pos.length; i++) {
+        const ps = pos[i], q = perOf(ps.t0 + 0.001); if (q > 3) continue; const left = qEnd(q) - ps.t0; if (left < 28 || left > 40) continue;
+        const rest = pos.slice(i + 1).filter((z) => z.t0 < qEnd(q)); const again = rest.some((z) => z.team === ps.team);
+        const ptsMe = ps.pts + rest.filter((z) => z.team === ps.team).reduce((a, z) => a + z.pts, 0), ptsOp = rest.filter((z) => z.team !== ps.team).reduce((a, z) => a + z.pts, 0);
+        const me = EQ.get(codeOf(x.g, ps.team)), op = EQ.get(codeOf(x.g, ps.team === 'H' ? 'A' : 'H'));
+        if (me) { me.ch++; if (again) me.got2++; me.net2 += ptsMe - ptsOp; } if (op) { op.och++; if (again) op.ogot2++; }
+      }
+    }
+    // ---------- (b) up 3, last 10 seconds ----------
+    const UP3 = [];
+    for (const x of per) {
+      const pos = PPX.get(x.g.gameCode), last = x.plays[x.plays.length - 1]; if (!last) continue;
+      for (const ps of pos) {
+        const q = perOf(Math.max(ps.t0, 0) + 0.001); if (q < 4) continue; const end = qEnd(q), from = Math.max(ps.t0, end - 10);
+        if (ps.t1 < end - 10 || ps.t0 >= end) continue;
+        const [h, a] = scoreAt(x.plays, from), trail = ps.team, m = trail === 'H' ? a - h : h - a; if (m !== 3) continue;
+        const lead = trail === 'H' ? 'A' : 'H';
+        const ev = x.plays.filter((p) => p[7] >= from - 0.01 && p[7] <= ps.t1 + 0.01);
+        const foul = ev.find((p) => p[2] === lead && /^(CM|CMU)/.test(p[4])), shot = ev.find((p) => p[2] === trail && /^[23]FG[AM]$/.test(p[4]));
+        const fouled = !!foul && (!shot || foul[7] < shot[7] || (foul[7] === shot[7] && x.plays.indexOf(foul) < x.plays.indexOf(shot)));
+        const leadScore = lead === 'H' ? last[5] : last[6], trailScore = lead === 'H' ? last[6] : last[5];
+        const [h2, a2] = scoreAt(x.plays, end); const tiedReg = h2 === a2;
+        const res = leadScore > trailScore ? (tiedReg ? 'won in overtime' : 'won') : 'lost';
+        UP3.push({ g: x.g, lead: codeOf(x.g, lead), trail: codeOf(x.g, trail), q, left: Math.round(end - from), fouled, res, tied: tiedReg, coach: coach(x.g, codeOf(x.g, lead)) });
+        break;
+      }
+    }
+    // ---------- (c) after timeouts ----------
+    const AT = new Map(TL.map((o) => [o.code, { n: 0, pts: 0, sc: 0, tov: 0, a3: 0, late: 0, lpts: 0, dn: 0, dpts: 0, dsc: 0, base: 0, bn: 0, dbase: 0, dbn: 0, fin: new Map() }]));
+    const ATL = [];
+    for (const x of per) {
+      const pos = PPX.get(x.g.gameCode);
+      for (const ps of pos) { const me = AT.get(codeOf(x.g, ps.team)), op = AT.get(codeOf(x.g, ps.team === 'H' ? 'A' : 'H')); if (me) { me.base += ps.pts; me.bn++; } if (op) { op.dbase += ps.pts; op.dbn++; } }
+      for (const p of x.plays) {
+        if (p[4] !== 'TOUT' || (p[2] !== 'H' && p[2] !== 'A')) continue;
+        const ps = pos.find((z) => z.team === p[2] && z.t1 >= p[7] - 0.01); if (!ps || perOf(ps.t0 + 0.001) !== perOf(p[7] + 0.001) && ps.t0 > p[7] + 30) continue;
+        const me = AT.get(codeOf(x.g, p[2])), op = AT.get(codeOf(x.g, p[2] === 'H' ? 'A' : 'H')); if (!me) continue;
+        const q = perOf(p[7] + 0.001), late = q >= 4 && qEnd(q) - p[7] <= 120;
+        me.n++; me.pts += ps.pts; if (ps.pts > 0) me.sc++; if (ps.firstType === 'TO') me.tov++; if (/^3FG/.test(ps.firstType || '')) me.a3++; if (late) { me.late++; me.lpts += ps.pts; }
+        if (ps.first) { const f = me.fin.get(ps.first) || { n: 0, pts: 0 }; f.n++; f.pts += ps.pts; me.fin.set(ps.first, f); }
+        if (op) { op.dn++; op.dpts += ps.pts; if (ps.pts > 0) op.dsc++; }
+        const [h, a] = scoreAt(x.plays, p[7]); ATL.push({ g: x.g, team: codeOf(x.g, p[2]), q, clock: p[1], margin: p[2] === 'H' ? h - a : a - h, first: ps.first, firstType: ps.firstType, pts: ps.pts, late });
+      }
+    }
+    // ---------- (d) adjustments ----------
+    const ADJ = new Map(TL.map((o) => [o.code, { tr: 0, trQ3: 0, ld: 0, ldQ3: 0, aL: 0, aLm: 0, aW: 0, aWm: 0, chL: 0, nL: 0, chW: 0, nW: 0 }]));
+    for (const x of per) for (const sd of ['H', 'A']) {
+      const r = ADJ.get(codeOf(x.g, sd)); if (!r) continue;
+      const [h, a] = scoreAt(x.plays, 1200), half = sd === 'H' ? h - a : a - h, [h3, a3] = scoreAt(x.plays, 1800), q3 = (sd === 'H' ? h3 - a3 : a3 - h3) - half;
+      if (half < 0) { r.tr++; r.trQ3 += q3; } else if (half > 0) { r.ld++; r.ldQ3 += q3; }
+    }
+    for (const t of teams) {
+      const r = ADJ.get(t.code); if (!r) continue;
+      const gl = games.filter((g) => g.home.code === t.code || g.away.code === t.code).sort((a, b) => a.date.localeCompare(b.date));
+      for (let i = 1; i < gl.length; i++) {
+        const side = (g) => (g.home.code === t.code ? g.home : g.away), opp = (g) => (g.home.code === t.code ? g.away : g.home);
+        const prevWon = side(gl[i - 1]).score > opp(gl[i - 1]).score, m = side(gl[i]).score - opp(gl[i]).score;
+        const st = (g) => side(g).players.filter((p) => p.starter).map((p) => p.id).sort().join(','), changed = st(gl[i]) !== st(gl[i - 1]);
+        if (prevWon) { r.aW++; r.aWm += m; r.nW++; if (changed) r.chW++; } else { r.aL++; r.aLm += m; r.nL++; if (changed) r.chL++; }
+      }
+    }
+    // ---------- page ----------
+    const hl = (code) => (code === HAP_GAME_CODE ? ' class="hap-row"' : '');
+    const tn = (code) => `${badge(code, TM(code)?.tv || code)} ${esc(titleCase(TM(code)?.name || code))}`;
+    const td = (v, txt) => `<td class="num" data-v="${v == null || !Number.isFinite(v) ? -999 : Number(v).toFixed(3)}">${txt}</td>`;
+    const eqRows = [...EQ.entries()].filter(([, r]) => r.g).map(([c, r]) => `<tr${hl(c)}><td data-v="${esc(TM(c)?.name || c)}">${tn(c)}</td>${td(r.pf30 / r.g, r.pf30 ? (r.pf30 / r.g).toFixed(1) : '0.0')}${td(r.pa30 / r.g, (r.pa30 / r.g).toFixed(1))}${td((r.pf30 - r.pa30) / r.g, sg((r.pf30 - r.pa30) / r.g))}${td(r.ch, r.ch)}${td(r.ch ? r.got2 / r.ch : null, pc(r.got2, r.ch))}${td(r.ch ? r.net2 / r.ch : null, r.ch ? sg(r.net2 / r.ch) : '–')}${td(r.och ? r.ogot2 / r.och : null, pc(r.ogot2, r.och))}</tr>`).join('');
+    const up3F = UP3.filter((u) => u.fouled), up3D = UP3.filter((u) => !u.fouled), wr = (l) => (l.length ? `${l.filter((u) => u.res !== 'lost').length}–${l.filter((u) => u.res === 'lost').length}` : '–');
+    const up3Rows = UP3.slice().sort((a, b) => b.g.date.localeCompare(a.g.date)).map((u) => `<tr${u.lead === HAP_GAME_CODE || u.trail === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td><a href="${gameHref(u.g.gameCode)}">${esc(fmtDate(u.g.date))} ${esc(u.g.home.tv)}–${esc(u.g.away.tv)}</a></td><td>${esc(TM(u.lead)?.tv || u.lead)}</td><td>${esc(u.coach)}</td><td>${u.q <= 4 ? 'Q4' : 'OT'}, ${u.left} s</td><td><strong>${u.fouled ? 'Fouled' : 'Defended'}</strong></td><td>${u.tied ? 'Trailing team tied it · ' : ''}${esc(u.res)}</td></tr>`).join('');
+    const atRows = [...AT.entries()].filter(([, r]) => r.n).map(([c, r]) => `<tr${hl(c)}><td data-v="${esc(TM(c)?.name || c)}">${tn(c)}</td>${td(r.n, r.n)}${td(r.pts / r.n, `<strong>${f2(r.pts / r.n)}</strong>`)}${td(r.bn ? r.base / r.bn : null, f2(r.base / r.bn))}${td(r.pts / r.n - r.base / r.bn, sg(100 * (r.pts / r.n - r.base / r.bn)))}${td(r.sc / r.n, pc(r.sc, r.n))}${td(r.tov / r.n, pc(r.tov, r.n))}${td(r.a3 / r.n, pc(r.a3, r.n))}${td(r.late ? r.lpts / r.late : null, r.late ? `${f2(r.lpts / r.late)} <small class="muted">(${r.late})</small>` : '–')}${td(r.dn ? r.dpts / r.dn : null, r.dn ? `<strong>${f2(r.dpts / r.dn)}</strong>` : '–')}${td(r.dbn ? r.dbase / r.dbn : null, f2(r.dbase / r.dbn))}${td(r.dn ? r.dsc / r.dn : null, pc(r.dsc, r.dn))}</tr>`).join('');
+    const finTable = (code) => { const r = AT.get(code); if (!r) return ''; return `<div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">ATO possessions he finished</th><th class="num">Points</th><th class="num">Per possession</th></tr></thead><tbody>${[...r.fin.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 10).map(([id, f]) => `<tr><td><a href="${playerHref(id)}">${esc(nm(id))}</a></td><td class="num">${f.n}</td><td class="num">${f.pts}</td><td class="num"><strong>${f2(f.pts / f.n)}</strong></td></tr>`).join('')}</tbody></table></div>`; };
+    const hapATO = ATL.filter((a) => a.team === HAP_GAME_CODE).sort((a, b) => b.g.date.localeCompare(a.g.date) || b.q - a.q);
+    const FT = { '2FGM': 'Made 2', '2FGA': 'Missed 2', '3FGM': 'Made 3', '3FGA': 'Missed 3', FTM: 'Free throws', FTA: 'Free throws', TO: 'Turnover' };
+    const adjRows = [...ADJ.entries()].filter(([, r]) => r.nL + r.nW).map(([c, r]) => `<tr${hl(c)}><td data-v="${esc(TM(c)?.name || c)}">${tn(c)}</td>${td(r.tr, r.tr)}${td(r.tr ? r.trQ3 / r.tr : null, r.tr ? sg(r.trQ3 / r.tr) : '–')}${td(r.ld ? r.ldQ3 / r.ld : null, r.ld ? sg(r.ldQ3 / r.ld) : '–')}${td(r.aL ? r.aLm / r.aL : null, r.aL ? `${sg(r.aLm / r.aL)} <small class="muted">(${r.aL})</small>` : '–')}${td(r.aW ? r.aWm / r.aW : null, r.aW ? `${sg(r.aWm / r.aW)} <small class="muted">(${r.aW})</small>` : '–')}${td(r.nL ? r.chL / r.nL : null, pc(r.chL, r.nL))}${td(r.nW ? r.chW / r.nW : null, pc(r.chW, r.nW))}</tr>`).join('');
+    const nx = upcoming.find((u) => u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE), nOpp = nx ? (nx.h.code === HAP_GAME_CODE ? nx.a.code : nx.h.code) : null;
+    writePage('game-management.html', 'Game management', `<div class="split-page"><nav class="hap-toc"><a href="#ato">After timeouts</a><a href="#eoq">End of quarters</a><a href="#up3">Up 3, last 10 seconds</a><a href="#adjust">Adjustments</a></nav>
+<section class="card" id="ato"><h2>After timeouts (ATO): offense and defense</h2>
+<p class="ft-explain"><strong>Offense</strong> = our first possession after our own timeout (time-outs called by the coach; TV time-outs left out). <strong>Defense</strong> = the opponent’s first possession after <em>their</em> timeout — how well we defend the play they just drew up. Compared with each team’s normal points per possession. Last 2 min = 4th quarter or overtime.</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('ATO poss')}${sortTh('PPP')}${sortTh('Normal PPP')}${sortTh('Diff / 100')}${sortTh('Scored on')}${sortTh('TO %')}${sortTh('3PT first', true, 'Share of ATO possessions where the first shot was a three')}${sortTh('Last 2 min PPP')}${sortTh('Defense: opp ATO PPP', true, 'What opponents score after their own timeouts against this team')}${sortTh('Opp normal PPP')}${sortTh('Opp scored on')}</tr></thead><tbody>${atRows}</tbody></table></div>
+<div class="split-2"><div><h3>Hapoel: who finishes our ATO possessions</h3>${finTable(HAP_GAME_CODE)}</div>${nOpp ? `<div><h3>${esc(titleCase(TM(nOpp)?.name || nOpp))} (next opponent): who finishes their ATO possessions</h3>${finTable(nOpp)}</div>` : ''}</div>
+<details><summary>Every Hapoel ATO possession (${hapATO.length}) — for video</summary><div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th>When</th><th class="num">Margin</th><th>Finished by</th><th>How</th><th class="num">Points</th></tr></thead><tbody>${hapATO.map((a) => `<tr><td><a href="${gameHref(a.g.gameCode)}">${esc(fmtDate(a.g.date))} ${esc(a.g.home.tv)}–${esc(a.g.away.tv)}</a></td><td>${a.q <= 4 ? 'Q' + a.q : 'OT'} ${esc(a.clock)}${a.late ? ' <span class="chip">last 2 min</span>' : ''}</td><td class="num">${a.margin > 0 ? '+' + a.margin : a.margin < 0 ? '−' + Math.abs(a.margin) : '0'}</td><td>${a.first ? esc(nm(a.first)) : '–'}</td><td>${esc(FT[a.firstType] || '–')}</td><td class="num"><strong>${a.pts}</strong></td></tr>`).join('')}</tbody></table></div></details></section>
+<section class="card" id="eoq"><h2>End of quarters: the last 30 seconds and 2-for-1</h2>
+<p class="ft-explain">Quarters 1–3. <strong>Last 30 s</strong> = points scored and allowed in the last 30 seconds of a quarter, per game. <strong>2-for-1 chances</strong> = possessions that start with 28–40 seconds left: a quick shot gives the team the last possession too. <strong>Got it</strong> = how often they did get the ball back before the buzzer; <strong>net</strong> = points for minus against from that moment to the end of the quarter.</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Last 30 s: scored / g')}${sortTh('Allowed / g')}${sortTh('Net / g')}${sortTh('2-for-1 chances')}${sortTh('Got it')}${sortTh('Net per chance')}${sortTh('Opponents got it', true, 'How often opponents got two possessions in the same situation against this team')}</tr></thead><tbody>${eqRows}</tbody></table></div></section>
+<section class="card" id="up3"><h2>Up 3 in the last 10 seconds: foul or defend?</h2>
+<p class="ft-explain">Every time a team led by 3 with the opponent holding the ball in the last 10 seconds of the 4th quarter or overtime. <strong>Fouled</strong> = it fouled before the opponent got a shot up. League this season: when fouling, the leading team went <strong>${wr(up3F)}</strong> (won–lost); when defending, <strong>${wr(up3D)}</strong>.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th>Leading team</th><th>Its coach</th><th>Time left</th><th>Choice</th><th>Result for the leading team</th></tr></thead><tbody>${up3Rows || '<tr><td colspan="6" class="muted">No such situation yet.</td></tr>'}</tbody></table></div></section>
+<section class="card" id="adjust"><h2>How coaches adjust</h2>
+<p class="ft-explain"><strong>Trailing at halftime</strong>: how many times, and the 3rd-quarter margin that followed (what the halftime talk produced); compared with the 3rd quarter when leading. <strong>After a loss / after a win</strong>: average margin in the next game. <strong>New starting five</strong>: how often the coach changed the starters after a loss and after a win.</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Trailing at half')}${sortTh('Q3 when trailing')}${sortTh('Q3 when leading')}${sortTh('Next game after a loss')}${sortTh('After a win')}${sortTh('New starters after a loss')}${sortTh('After a win')}</tr></thead><tbody>${adjRows}</tbody></table></div></section></div>`, HOME,
+      cover({ kicker: 'Coaching', title: 'Game management', lede: 'After-timeout offense and defense, the end of quarters and 2-for-1, fouling up 3 at the end, and how every coach adjusts at halftime and after losses.' }));
+    console.log(`✓ Game management: ${ATL.length} ATO possessions, ${UP3.length} up-3 situations`);
+    return { ato: (c) => AT.get(c), adj: (c) => ADJ.get(c), eq: (c) => EQ.get(c), finTable };
+  })();
+  return { HB, T, habitFor: (code) => HB.get(code), clk, GM };
 })();
 
 // ---- League trends: how the league is changing round by round, with Hapoel on top ----
@@ -2549,16 +2676,33 @@ if (IMPACT && IMPACT_OD && (LEAGUE === 'el' || LEAGUE === 'il')) {
   const sgn = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
   const f2 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(2));
   const dv = (v) => (v == null || !Number.isFinite(v) ? -999 : v.toFixed(3));
+  // win probability added: the change in the team's chance of winning on every scoring play (same model as the game pages)
+  const WPA = new Map(), wB = (id, k, v) => { const o = WPA.get(id) || { on: 0, own: 0, ast: 0 }; o[k] += v; WPA.set(id, o); };
+  const Phi = (z) => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2); const pr = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - pr : pr; };
+  for (const e of pbpOk) {
+    const raw = rawPbp.get(e.game.gameCode); if (!raw) continue;
+    const plays = playLog(e.game, raw).plays, end = Math.max(2400, ...plays.map((p) => p[7]));
+    const wp = (m, t) => { const left = Math.max(0, Math.min(2400, 2400 - t) + (t > 2400 ? Math.max(0, end - t) : 0)), f = left / 2400; if (f <= 0.0005) return m > 0 ? 1 : m < 0 ? 0 : 0.5; return Phi((m + 2.5 * f) / (12 * Math.sqrt(f))); };
+    let prev = wp(0, 0);
+    plays.forEach((p, i) => {
+      const pts = p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0; if (!pts) return;
+      const v = wp(p[5] - p[6], p[7]), dH = v - prev; prev = v;
+      const oc = onCourtAt(e.periodStints, p[7] - 0.01);
+      for (const id of oc.home || []) wB(id, 'on', dH); for (const id of oc.away || []) wB(id, 'on', -dH);
+      const mine = p[2] === 'H' ? dH : -dH; if (p[3]) wB(p[3], 'own', mine);
+      if (pts > 1) for (let j = i + 1; j < Math.min(plays.length, i + 4); j++) { const q = plays[j]; if (q[4] === 'AS' && q[2] === p[2] && Math.abs(q[7] - p[7]) <= 2) { if (q[3]) wB(q[3], 'ast', mine); break; } }
+    });
+  }
   const rows = players.filter((p) => PBP.onoff.get(p.id)?.on.poss >= 50).map((p) => {
     const o = PBP.onoff.get(p.id), offP = o.teamTot.poss - o.on.poss;
     const onO = o.on.pf / o.on.poss, onD = o.on.pa / o.on.poss, offO = offP > 0 ? (o.teamTot.pf - o.on.pf) / offP : null, offD = offP > 0 ? (o.teamTot.pa - o.on.pa) / offP : null;
     const t = p.totals, plays = t.fga2 + t.fga3 + 0.44 * t.fta + t.tov;
-    return { p, poss: o.on.poss, min: o.on.secs / 60, onO, onD, onoff: offO == null ? null : 100 * ((onO - onD) - (offO - offD)), apm: APM.values.get(p.id) ?? null, rapm: IMPACT.values.get(p.id) ?? null, o: IMPACT_OD.o.get(p.id) ?? null, d: IMPACT_OD.d.get(p.id) ?? null, ppp: plays ? t.pts / plays : null, plays };
+    return { p, poss: o.on.poss, min: o.on.secs / 60, onO, onD, onoff: offO == null ? null : 100 * ((onO - onD) - (offO - offD)), apm: APM.values.get(p.id) ?? null, rapm: IMPACT.values.get(p.id) ?? null, o: IMPACT_OD.o.get(p.id) ?? null, d: IMPACT_OD.d.get(p.id) ?? null, ppp: plays ? t.pts / plays : null, plays, wpa: WPA.get(p.id) || { on: 0, own: 0, ast: 0 } };
   });
   const tOpts = teams.slice().sort((a, b) => titleCase(a.name).localeCompare(titleCase(b.name))).map((t) => `<option value="${esc(t.code)}"${t.code === HAP_GAME_CODE ? ' selected' : ''}>${esc(titleCase(t.name))}</option>`).join('');
   const pRows = rows.sort((a, b) => (b.rapm ?? -99) - (a.rapm ?? -99)).map((r) => `<tr data-team="${esc(r.p.team)}" data-poss="${Math.round(r.poss)}"${r.p.team === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(r.p.name)}"><a href="${playerHref(r.p.id)}">${esc(r.p.name)}</a></td><td data-v="${esc(r.p.tv)}">${esc(r.p.tv)}</td><td class="num" data-v="${r.p.gp}">${r.p.gp}</td><td class="num" data-v="${Math.round(r.poss)}">${Math.round(r.poss)}</td>
 <td class="num" data-v="${dv(r.ppp)}" title="${Math.round(r.plays)} plays">${f2(r.ppp)}</td><td class="num" data-v="${dv(r.onO)}">${f2(r.onO)}</td><td class="num" data-v="${dv(r.onD)}">${f2(r.onD)}</td><td class="num" data-v="${dv(r.onoff)}">${sgn(r.onoff)}</td>
-<td class="num" data-v="${dv(r.apm)}">${sgn(r.apm)}</td><td class="num" data-v="${dv(r.rapm)}"><strong>${sgn(r.rapm)}</strong></td><td class="num ${r.o > 0.5 ? 'pos' : r.o < -0.5 ? 'neg' : ''}" data-v="${dv(r.o)}">${sgn(r.o)}</td><td class="num ${r.d > 0.5 ? 'pos' : r.d < -0.5 ? 'neg' : ''}" data-v="${dv(r.d)}">${sgn(r.d)}</td></tr>`).join('');
+<td class="num" data-v="${dv(r.apm)}">${sgn(r.apm)}</td><td class="num" data-v="${dv(r.rapm)}"><strong>${sgn(r.rapm)}</strong></td><td class="num ${r.o > 0.5 ? 'pos' : r.o < -0.5 ? 'neg' : ''}" data-v="${dv(r.o)}">${sgn(r.o)}</td><td class="num ${r.d > 0.5 ? 'pos' : r.d < -0.5 ? 'neg' : ''}" data-v="${dv(r.d)}">${sgn(r.d)}</td><td class="num" data-v="${dv(r.wpa.on)}"><strong>${(r.wpa.on >= 0 ? '+' : '−') + Math.abs(r.wpa.on).toFixed(2)}</strong></td></tr>`).join('');
   // teams: points per possession, overall and by how the possession started
   const TP = new Map(teams.map((t) => [t.code, { t, o: {}, d: {}, P: 0, pts: 0, oP: 0, opts: 0 }]));
   const KS = [['made', 'After their made basket'], ['dreb', 'After a defensive rebound'], ['steal', 'After a steal'], ['dead', 'After a dead ball']];
@@ -2579,9 +2723,9 @@ if (IMPACT && IMPACT_OD && (LEAGUE === 'el' || LEAGUE === 'il')) {
 <td class="num" data-v="${ppp(x).toFixed(3)}"><strong>${ppp(x).toFixed(2)}</strong> <small class="muted">${ord(rP(x.t.code))}</small></td><td class="num" data-v="${oppp(x).toFixed(3)}"><strong>${oppp(x).toFixed(2)}</strong> <small class="muted">${ord(rO(x.t.code))}</small></td><td class="num" data-v="${(ppp(x) - oppp(x)).toFixed(3)}">${sgn(100 * (ppp(x) - oppp(x)))} <small class="muted">${ord(rN(x.t.code))}</small></td>
 ${KS.map(([k]) => cellK(x.o, k)).join('')}${KS.map(([k]) => cellK(x.d, k)).join('')}</tr>`).join('');
   writePage('impact.html', 'Impact ratings', `<section class="card" id="players-impact"><h2>Players: adjusted plus-minus, RAPM, offensive and defensive impact</h2>
-<p class="ft-explain"><strong>On/off</strong> = the team’s net points per 100 possessions with him on the court minus with him on the bench. <strong>APM</strong> (adjusted plus-minus) = the same idea, adjusted for every teammate and opponent on the court with him — a regression over every stint, with almost no shrinkage, so after a few games it swings a lot. <strong>RAPM</strong> = regularised APM: the same regression pulled towards zero until there is enough evidence — the most reliable single impact number. <strong>Offensive / defensive impact</strong> (O-RAPM / D-RAPM) = RAPM split into points per 100 he adds to his team’s offense and takes away from the opponent’s (positive = good on both). <strong>PPP</strong> = points per possession: his own (points per play he finishes: shot, free-throw trip or turnover), and his team’s offense and defense while he is on the court.</p>
+<p class="ft-explain"><strong>On/off</strong> = the team’s net points per 100 possessions with him on the court minus with him on the bench. <strong>APM</strong> (adjusted plus-minus) = the same idea, adjusted for every teammate and opponent on the court with him — a regression over every stint, with almost no shrinkage, so after a few games it swings a lot. <strong>RAPM</strong> = regularised APM: the same regression pulled towards zero until there is enough evidence — the most reliable single impact number. <strong>Offensive / defensive impact</strong> (O-RAPM / D-RAPM) = RAPM split into points per 100 he adds to his team’s offense and takes away from the opponent’s (positive = good on both). <strong>PPP</strong> = points per possession: his own (points per play he finishes: shot, free-throw trip or turnover), and his team’s offense and defense while he is on the court. <strong>Clutch value — WPA</strong> (win probability added) = how much the team’s chance of winning went up or down on every basket while he was on the court, summed over the season and counted in wins (+1.00 = one whole win); a basket in a tied game in the last minute is worth far more than one in a blowout.</p>
 <div class="filters"><label>Team <select id="imp-team"><option value="">All teams</option>${tOpts}</select></label> <label>Possessions on court <select id="imp-poss"><option value="50">50+</option><option value="300" selected>300+</option><option value="600">600+</option></select></label></div>
-<div class="scroll"><table class="rtab sortable" id="imp-table"><thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('GP')}${sortTh('Poss', true, 'Possessions on the court')}${sortTh('Own PPP', true, 'Points per play he finishes (FGA + 0.44×FTA + TOV)')}${sortTh('Team PPP on', true, 'Team points per possession with him on the court')}${sortTh('Opp PPP on', true, 'Opponent points per possession with him on the court')}${sortTh('On/off', true, 'Net per 100 on minus off')}${sortTh('APM', true, 'Adjusted plus-minus per 100 possessions')}${sortTh('RAPM', true, 'Regularised adjusted plus-minus per 100 possessions')}${sortTh('Off. impact', true, 'O-RAPM: points per 100 added on offense')}${sortTh('Def. impact', true, 'D-RAPM: points per 100 taken away on defense')}</tr></thead><tbody>${pRows}</tbody></table></div>
+<div class="scroll"><table class="rtab sortable" id="imp-table"><thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('GP')}${sortTh('Poss', true, 'Possessions on the court')}${sortTh('Own PPP', true, 'Points per play he finishes (FGA + 0.44×FTA + TOV)')}${sortTh('Team PPP on', true, 'Team points per possession with him on the court')}${sortTh('Opp PPP on', true, 'Opponent points per possession with him on the court')}${sortTh('On/off', true, 'Net per 100 on minus off')}${sortTh('APM', true, 'Adjusted plus-minus per 100 possessions')}${sortTh('RAPM', true, 'Regularised adjusted plus-minus per 100 possessions')}${sortTh('Off. impact', true, 'O-RAPM: points per 100 added on offense')}${sortTh('Def. impact', true, 'D-RAPM: points per 100 taken away on defense')}${sortTh('WPA on court', true, 'Win probability added while he was on the court, in wins')}</tr></thead><tbody>${pRows}</tbody></table></div>
 <p class="muted small">From the ${pbpOk.length} games whose play-by-play matches the box score exactly. Offensive + defensive impact add up to RAPM (within 1.5 for every player). Players with fewer than ${150} possessions share one “low minutes” slot in the models. Home court is worth ${sgn(IMPACT.homeEdge)} per 100 possessions in this season’s data.</p></section>
 <section class="card" id="teams-ppp"><h2>Teams: points per possession</h2>
 <div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('PPP')}${sortTh('Opp PPP')}${sortTh('Net / 100')}${KS.map(([k, l]) => sortTh('Off · ' + { made: 'made', dreb: 'reb', steal: 'steal', dead: 'dead' }[k], true, 'Our PPP: ' + l)).join('')}${KS.map(([k, l]) => sortTh('Def · ' + { made: 'made', dreb: 'reb', steal: 'steal', dead: 'dead' }[k], true, 'Opponent PPP: ' + l)).join('')}</tr></thead><tbody>${tRows}</tbody></table></div>
@@ -2828,10 +2972,59 @@ if (IS_EL) {
 <section class="card" id="players"><h2>Players: technical, disruptive and unsportsmanlike fouls</h2>
 <div class="filters"><label>Team <select id="dc-team"><option value="">All teams</option>${tOpts}</select></label></div>
 <div class="scroll"><table class="rtab sortable" id="dc-pl"><thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('GP')}${sortTh('Technical')}${sortTh('Disruptive')}${sortTh('Unsportsmanlike')}${sortTh('Ejections')}${sortTh('Total')}</tr></thead><tbody>${plRows}</tbody></table></div><p class="muted small">Only players with at least one of these fouls.</p></section>
+<section class="card" id="results"><h2>Challenge results (marked by the staff)</h2>
+<p class="ft-explain">The league’s data doesn’t say whether a challenge succeeded, so the staff mark it here after watching: ✓ = the call was changed, ✗ = the call stood. Marks are saved encrypted with the team password, like the injury marks, and the success rates below update straight away.</p>
+<div id="chal-app"><p class="muted">Loading…</p></div></section>
 <section class="card" id="hapoel"><h2>Hapoel games: every challenge</h2><div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th>Team</th><th>Coach</th><th>When</th><th class="num">Score margin</th><th>Call at that moment</th></tr></thead><tbody>${listRows || '<tr><td colspan="6" class="muted">No challenges yet.</td></tr>'}</tbody></table></div></section></div>
+<script type="application/json" id="chal-data">${JSON.stringify({ hap: HAP_GAME_CODE, teams: Object.fromEntries(teams.map((t) => [t.code, t.tv])), list: LIST.map((x) => [`${x.g.gameCode}-${x.code}-${x.q}-${x.clock}`, x.g.gameCode, fmtDate(x.g.date), x.g.home.tv + '–' + x.g.away.tv, x.code, x.coach, (x.q <= 4 ? 'Q' + x.q : 'OT') + ' ' + x.clock, x.margin, WL[x.w], gameHref(x.g.gameCode), x.g.date]) }).replace(/</g, '\\u003c')}</script>
 <script>(() => { const s = document.getElementById('dc-team'); s.onchange = () => document.querySelectorAll('#dc-pl tbody tr').forEach((r) => { r.hidden = s.value && r.dataset.team !== s.value; }); })();</script>`, HOME,
-    cover({ kicker: esc(roundLine), title: 'Challenges & discipline', lede: 'Coach’s challenges, technical fouls for players, coaches and benches, disruptive and unsportsmanlike fouls — every team, coach and player.' }));
+    cover({ kicker: esc(roundLine), title: 'Challenges & discipline', lede: 'Coach’s challenges, technical fouls for players, coaches and benches, disruptive and unsportsmanlike fouls — every team, coach and player.' }), { scripts: `${STAFF_TAG}<script src="challenges.js?v=${assetVersion()}" defer></script>` });
+  copyFileSync('static/challenges.js', join(OUT, 'challenges.js'));
   console.log(`✓ Challenges & discipline: ${lgCh} challenges, ${TL.reduce((a, o) => a + o.tPl + o.tCo + o.tBe, 0)} technical fouls, ${TL.reduce((a, o) => a + o.dis, 0)} disruptive`);
+}
+// ---- Luck & absences: expected wins from points (Pythagorean), close games, opponents' shooting luck; team results with and without each key player ----
+{
+  const E = 13.91, sg = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
+  const td = (v, txt) => `<td class="num" data-v="${v == null || !Number.isFinite(v) ? -999 : Number(v).toFixed(3)}">${txt}</td>`;
+  let lg3m = 0, lg3a = 0, lgFtm = 0, lgFta = 0; for (const t of teams) { lg3m += t.raw.tot.fgm3; lg3a += t.raw.tot.fga3; lgFtm += t.raw.tot.ftm; lgFta += t.raw.tot.fta; }
+  const lg3 = lg3m / lg3a, lgFt = lgFtm / lgFta;
+  const L = teams.map((t) => {
+    const pf = t.raw.pf, pa = t.raw.pa, exp = t.gp * pf ** E / (pf ** E + pa ** E);
+    const gl = games.filter((g) => g.home.code === t.code || g.away.code === t.code), close = gl.filter((g) => Math.abs(g.home.score - g.away.score) <= 5);
+    const cw = close.filter((g) => (g.home.code === t.code ? g.home.score > g.away.score : g.away.score > g.home.score)).length;
+    const o = t.raw.opp, me = t.raw.tot;
+    const opp3 = (o.fgm3 - lg3 * o.fga3) * 3 / t.gp, own3 = (me.fgm3 - lg3 * me.fga3) * 3 / t.gp, oppFt = (o.ftm - lgFt * o.fta) / t.gp;
+    return { t, exp, luck: t.w - exp, close: close.length, cw, opp3p: 100 * o.fgm3 / o.fga3, opp3, own3p: 100 * me.fgm3 / me.fga3, own3, oppFt };
+  }).sort((a, b) => b.luck - a.luck);
+  const lRows = L.map((r) => `<tr${r.t.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(titleCase(r.t.name))}"><a href="${teamHref(r.t.code)}">${badge(r.t.code, r.t.tv)} ${esc(titleCase(r.t.name))}</a></td>${td(r.t.w, `${r.t.w}–${r.t.l}`)}${td(r.exp, r.exp.toFixed(1))}${td(r.luck, `<strong class="${r.luck >= 1 ? 'pos' : r.luck <= -1 ? 'neg' : ''}">${sg(r.luck)}</strong>`)}${td(r.close ? r.cw / r.close : null, r.close ? `${r.cw}–${r.close - r.cw}` : '–')}${td(r.own3p, r.own3p.toFixed(1) + '%')}${td(r.own3, sg(r.own3))}${td(r.opp3p, r.opp3p.toFixed(1) + '%')}${td(-r.opp3, sg(-r.opp3))}${td(-r.oppFt, sg(-r.oppFt))}</tr>`).join('');
+  // with and without each key player (games after his first appearance)
+  const absRows = [];
+  for (const t of teams) {
+    const gl = games.filter((g) => g.home.code === t.code || g.away.code === t.code).sort((a, b) => a.date.localeCompare(b.date));
+    const side = (g) => (g.home.code === t.code ? g.home : g.away), opp = (g) => (g.home.code === t.code ? g.away : g.home);
+    const key = players.filter((p) => p.team === t.code && p.gp >= 3).sort((a, b) => b.totalMin - a.totalMin).slice(0, 9);
+    for (const p of key) {
+      const first = gl.findIndex((g) => side(g).players.some((q) => q.id === p.id && q.min > 0)); if (first < 0) continue;
+      const after = gl.slice(first), inG = after.filter((g) => side(g).players.some((q) => q.id === p.id && q.min > 0)), outG = after.filter((g) => !inG.includes(g));
+      if (!outG.length) continue;
+      const rec = (l) => { const w = l.filter((g) => side(g).score > opp(g).score).length; return { w, l: l.length - w, m: l.reduce((a, g) => a + side(g).score - opp(g).score, 0) / (l.length || 1) }; };
+      absRows.push({ t, p, a: rec(inG), b: rec(outG), nOut: outG.length, joined: first > 0 ? gl[first].round : null });
+    }
+  }
+  const tOpts = teams.slice().sort((a, b) => titleCase(a.name).localeCompare(titleCase(b.name))).map((t) => `<option value="${esc(t.code)}"${t.code === HAP_GAME_CODE ? ' selected' : ''}>${esc(titleCase(t.name))}</option>`).join('');
+  writePage('luck.html', 'Luck & absences', `<div class="split-page"><nav class="hap-toc"><a href="#luck">Luck check</a><a href="#absences">With and without key players</a></nav>
+<section class="card" id="luck"><h2>Luck check</h2>
+<p class="ft-explain"><strong>Expected wins</strong> = the wins a team’s points scored and allowed usually produce (the “Pythagorean” formula, exponent ${E}). More real wins than expected (green) often means close games went its way, and that tends not to last; fewer (red) means it has been unlucky. <strong>Shooting luck</strong> = points per game above or below what the league-average 3P% would give on the same attempts — for its own threes, for opponents’ threes (positive = opponents shot worse than average, good for the team) and for opponents’ free throws (which a defense can’t control).</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Record')}${sortTh('Expected wins')}${sortTh('Luck (wins)')}${sortTh('Games within 5')}${sortTh('Own 3P%')}${sortTh('Own 3P luck / g')}${sortTh('Opp 3P%')}${sortTh('Opp 3P luck / g', true, 'Positive = opponents shot worse from three than the league average: good for this team')}${sortTh('Opp FT luck / g', true, 'Positive = opponents missed more free throws than usual')}</tr></thead><tbody>${lRows}</tbody></table></div>
+<p class="muted small">League 3P% ${(100 * lg3).toFixed(1)}%, FT% ${(100 * lgFt).toFixed(1)}%.</p></section>
+<section class="card" id="absences"><h2>With and without key players</h2>
+<p class="ft-explain">Each team’s nine players with the most minutes: the team’s record and average margin in the games he played and in the games he missed (only games after his first appearance, so a late signing isn’t counted as “missing” the games before he arrived).</p>
+<div class="filters"><label>Team <select id="abs-team"><option value="">All teams</option>${tOpts}</select></label></div>
+<div class="scroll"><table class="rtab sortable" id="abs-t"><thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('With him')}${sortTh('Margin with')}${sortTh('Without him')}${sortTh('Margin without')}${sortTh('Difference')}</tr></thead><tbody>${absRows.sort((a, b) => (b.a.m - b.b.m) - (a.a.m - a.b.m)).map((r) => `<tr data-team="${esc(r.t.code)}"${r.t.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(r.p.name)}"><a href="${playerHref(r.p.id)}">${esc(r.p.name)}</a>${r.joined ? ` <span class="muted small">from round ${r.joined}</span>` : ''}</td><td data-v="${esc(r.t.tv)}">${esc(r.t.tv)}</td>${td(r.a.w / (r.a.w + r.a.l), `${r.a.w}–${r.a.l}`)}${td(r.a.m, sg(r.a.m))}${td(r.b.w / (r.b.w + r.b.l), `${r.b.w}–${r.b.l}`)}${td(r.b.m, sg(r.b.m))}${td(r.a.m - r.b.m, `<strong>${sg(r.a.m - r.b.m)}</strong>`)}</tr>`).join('')}</tbody></table></div>
+<p class="muted small">Only players who missed at least one game. A few games without a player are a small sample — read it together with the opponents of those games.</p></section></div>
+<script>(() => { const s = document.getElementById('abs-team'); const f = () => document.querySelectorAll('#abs-t tbody tr').forEach((r) => { r.hidden = s.value && r.dataset.team !== s.value; }); s.onchange = f; f(); })();</script>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Luck & absences', lede: 'Who is winning more (or less) than their points say, who is getting lucky shooting, and how every team does with and without its key players.' }));
+  console.log(`✓ Luck & absences: ${absRows.length} player absences`);
 }
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
@@ -2913,6 +3106,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
 <section class="card gd-end"><h2>End-of-game sheet — ${esc(ON)}</h2>${endSheet}</section>
 ${(() => { const h = INS?.habitFor(oc); if (!h) return ''; return `<section class="card"><h2>${esc(ON)} coach habits</h2><div class="r-grid"><div class="rs"><span>Timeouts per game</span><b>${h.toG.toFixed(1)}</b></div><div class="rs"><span>Calls a timeout after a 6+ run</span><b>${h.run6 == null ? '–' : Math.round(100 * h.run6) + '%'}</b></div><div class="rs"><span>Our run before his timeout (avg)</span><b>${h.avgRun == null ? '–' : h.avgRun.toFixed(1)} pts</b></div><div class="rs"><span>First substitution (Q1 clock)</span><b>${INS.clk(h.firstSub)}</b></div><div class="rs"><span>Starters' Q1 minutes</span><b>${h.sq == null ? '–' : (h.sq / 60).toFixed(1)}</b></div><div class="rs"><span>Players used in last 5 min of close games</span><b>${h.lateUsed == null ? '–' : h.lateUsed.toFixed(1)}</b></div></div><p class="muted small"><a href="coach-habits.html">Every coach</a> · <a href="team-${safe(oc)}-passing.html">${esc(ON)} passing network</a></p></section>`; })()}
 ${rot ? `<section class="card"><h2>When ${esc(ON)} rest their players</h2>${restStrip(rot)}</section>` : ''}
+${(() => { const G = INS?.GM; if (!G) return ''; const a = G.ato(oc), d = G.adj(oc); if (!a || !a.n) return ''; const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '–'), sg = (v) => (Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) : '–'); return `<section class="card"><h2>${esc(ON)} after timeouts and adjustments</h2><div class="r-grid"><div class="rs"><span>Points per possession after their timeouts</span><b>${f2(a.pts / a.n)} <small>normal ${f2(a.base / a.bn)} · ${a.n} times</small></b></div><div class="rs"><span>Last 2 min after their timeouts</span><b>${a.late ? f2(a.lpts / a.late) : '–'} <small>${a.late} times</small></b></div>${d ? `<div class="rs"><span>3rd quarter when trailing at half</span><b>${d.tr ? sg(d.trQ3 / d.tr) : '–'} <small>${d.tr} games</small></b></div><div class="rs"><span>New starting five after a loss</span><b>${d.nL ? Math.round(100 * d.chL / d.nL) + '%' : '–'}</b></div>` : ''}</div><h3>Who finishes their ATO plays</h3>${G.finTable(oc)}<p class="muted small"><a href="game-management.html">Game management: every team</a></p></section>`; })()}
 <!--DOMESTIC:${esc(oc)}-->
 
 <section class="card gd-cards"><h2>${esc(ON)} — player cards</h2><div class="pcards">${cards}</div><p class="muted small">Season numbers. On/off = their team's net rating with him on minus off. Zones: red = better than the league, blue = worse.</p></section>`;
