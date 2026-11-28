@@ -92,3 +92,5 @@ console.log(`✓ Players in more than one competition: ${people.length} (${pages
 
 // Injury report and the next EuroLeague opponent's domestic games (needs every league's gamelog.json)
 await import('./build-availability.mjs');
+// Site search (after every page exists)
+await import('./build-search.mjs');

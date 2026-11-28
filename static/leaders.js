@@ -3,8 +3,6 @@
 // (team, position, nationality, age, height, minutes, games). Modes: per game, totals, per 40, per 100 possessions.
 (function () {
   'use strict';
-  const root = document.getElementById('leaders-app');
-  if (!root) return;
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v); }
@@ -16,9 +14,15 @@
   const f0 = fx(0), f1 = fx(1), f2 = fx(2);
   const sg = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
 
-  fetch('leaders.json').then((r) => r.json()).then((D) => {
+  const cache = new Map();
+  const load = (url) => { if (!cache.has(url)) cache.set(url, fetch(url).then((r) => r.json())); return cache.get(url); };
+  const STATE_KEYS = ['view', 'display', 'tab', 'mode', 'sort', 'dir', 'rFrom', 'rTo', 'loc', 'res', 'last', 'opp', 'role', 'team', 'pos', 'nat', 'age', 'ht', 'min', 'gp', 'q'];
+  // mount(root, { url, base, state, compact, limit, onReady })
+  function mount(root, opts = {}) {
+  const url = opts.url || 'leaders.json', BASE = opts.base || '', compact = !!opts.compact;
+  return load(url).then((D) => {
     const K = D.keys, NK = K.length;
-    const TEAMS = D.teams.map(([code, name, tv, crest, href]) => ({ code, name, tv, crest, href }));
+    const TEAMS = D.teams.map(([code, name, tv, crest, href]) => ({ code, name, tv, crest, href: BASE + href }));
     const GAMES = D.games.map(([code, date, round, h, a, hs, as, href]) => ({ code, date, round, h, a, hs, as, href }));
     const line = (arr, off) => { const o = {}; for (let i = 0; i < NK; i++) o[K[i]] = arr[off + i]; return o; };
     // team-game rows, with the opponent's line attached
@@ -31,7 +35,7 @@
       r.home = r.side === 0; r.pf = r.side ? g.as : g.hs; r.pa = r.side ? g.hs : g.as; r.win = r.pf > r.pa;
       r.poss = (poss(r.s) + poss(r.o)) / 2; r.date = g.date; r.round = g.round;
     }
-    const PL = D.p.map(([id, name, href, pos, age, ht, nat, num]) => ({ id, name, href, pos, age, ht, nat, num }));
+    const PL = D.p.map(([id, name, href, pos, age, ht, nat, num]) => ({ id, name, href: BASE + href, pos, age, ht, nat, num }));
     const PG = D.pg.map((r) => { const t = tgBy.get(r[1] * 2 + r[2]); return { pi: r[0], gi: r[1], side: r[2], starter: r[3], min: r[4], pm: r[5], s: line(r, 6), t }; });
     const rounds = [...new Set(GAMES.map((g) => g.round).filter((x) => x != null))].sort((a, b) => a - b);
     const hasRounds = rounds.length > 1;
@@ -39,8 +43,11 @@
     // ---------- state ----------
     const S = { view: 'players', display: 'table', tab: 'trad', mode: 'game', sort: 'pts', dir: -1,
       rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '' };
-    try { const saved = JSON.parse(sessionStorage.getItem('hta-leaders') || 'null'); if (saved && saved.lg === D.league) Object.assign(S, saved.s); } catch { /* ignore */ }
-    const save = () => { try { sessionStorage.setItem('hta-leaders', JSON.stringify({ lg: D.league, s: S })); } catch { /* ignore */ } };
+    if (!compact) { try { const saved = JSON.parse(sessionStorage.getItem('hta-leaders') || 'null'); if (saved && saved.lg === D.league) Object.assign(S, saved.s); } catch { /* ignore */ } }
+    if (opts.state) Object.assign(S, opts.state);
+    // team given by code (from a link or the search): turn into the index the filters use
+    for (const k of ['team', 'opp']) if (S[k] !== '' && S[k] != null && Number.isNaN(Number(S[k]))) { const i = TEAMS.findIndex((t) => t.code === S[k]); S[k] = i >= 0 ? String(i) : ''; }
+    const save = () => { if (compact) return; try { sessionStorage.setItem('hta-leaders', JSON.stringify({ lg: D.league, s: S })); } catch { /* ignore */ } };
 
     // ---------- game filters ----------
     const gameOk = (tr) => {
@@ -254,6 +261,8 @@
         return (typeof x === 'string' ? x.localeCompare(y) : x - y) * S.dir;
       });
       current = { list, cols };
+      if (opts.onReady) opts.onReady({ list, cols, S, D, value: (x, c) => value(x, c), fmt });
+      if (compact && opts.limit) list = list.slice(0, opts.limit);
       const who = S.view === 'players' ? 'player' : 'team';
       count.textContent = `${list.length} ${who}${list.length === 1 ? '' : 's'}`;
       const games = TG.filter(gameOk).length / 2;
@@ -299,6 +308,7 @@
       const a = el('a', { href: URL.createObjectURL(blob), download: `${D.league}-${S.view}-${S.tab}-${S.mode}.csv`.replace(/\s+/g, '-').toLowerCase() });
       document.body.appendChild(a); a.click(); a.remove();
     }
+    if (compact) { root.replaceChildren(note, body); draw(); return; }
     root.replaceChildren(
       el('section', { class: 'card tm-controls' },
         el('div', { class: 'tm-row' }, viewBar, dispBar),
@@ -308,4 +318,12 @@
       body);
     build();
   }).catch((e) => { console.error(e); root.replaceChildren(el('p', { class: 'muted' }, 'Could not load the leaderboards.')); });
+  }
+  window.HTA_LEADERS = { mount, STATE_KEYS };
+  const root0 = document.getElementById('leaders-app');
+  if (root0) {
+    const qs = new URLSearchParams(location.search), st = {};
+    for (const k of STATE_KEYS) if (qs.has(k)) st[k] = k === 'dir' ? Number(qs.get(k)) : qs.get(k);
+    mount(root0, { state: Object.keys(st).length ? st : null });
+  }
 })();
