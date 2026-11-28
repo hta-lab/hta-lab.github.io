@@ -202,6 +202,11 @@
     if (!q || !IDX) { out.replaceChildren(); return; }
     const P = parse(q), T = textResults(q, P);
     const parts = [];
+    if (/\b(per|player efficiency|win shares?|ws|ows|dws|bpm|obpm|dbpm|box plus[- ]?minus|vorp|net points|kills|strength of schedule|sos|shooting fouls?|psf|dsf|zones?|at the rim|corner 3|mid[- ]range)\b/i.test(q) && !/\bper (40|100|game|possession)\b/i.test(q)) {
+      const lgs = IDX.pages.filter((p) => /advanced\.html$/.test(p[1])), best = lgs.find((p) => p[3] === P.lg) || lgs[0];
+      if (best) { parts.push(el('section', { class: 'card sr-answer' }, el('div', { class: 'sr-head' }, el('h2', {}, 'Advanced metrics'), el('a', { class: 'btn', href: best[1] }, 'Open →')),
+        el('p', {}, 'PER, win shares, box plus-minus, VORP, net points, shooting by zone, shooting fouls, kills and strength of schedule: ', lgs.map((p, i) => [i ? ' · ' : '', el('a', { href: p[1] }, IDX.leagues.find((l) => l[0] === p[3])?.[1] || p[3])])))); P.found = false; }
+    }
     if (/\b(rapm|apm|adjusted plus[- ]?minus|impact|o-?rapm|d-?rapm|offensive impact|defensive impact)\b/i.test(q)) {
       const lgs = IDX.pages.filter((p) => /impact\.html$/.test(p[1]));
       const best = lgs.find((p) => p[3] === P.lg) || lgs[0];

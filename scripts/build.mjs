@@ -17,7 +17,7 @@ import { GLOSSARY } from '../lib/glossary.mjs';
 import { teamSplits } from '../lib/teamsplits.mjs';
 import { poolRows, poolFromDir } from '../lib/pool.mjs';
 import { playerRates } from '../lib/advanced.mjs';
-import { loadShots, courtSvg, zoneRows } from '../lib/shots.mjs';
+import { loadShots, courtSvg, zoneRows, ZONES, groupOf } from '../lib/shots.mjs';
 import { clutch as clutchOf, afterTimeouts, rates as situRates, rotation as rotationOf, flowExtras } from '../lib/situ.mjs';
 import { playLog, flowStats, flowDetail, connections, offensiveFouls, LABEL as PLAY_LABEL, GROUP as PLAY_GROUP } from '../lib/game.mjs';
 import { possessions, START_TYPES } from '../lib/possessions.mjs';
@@ -2588,6 +2588,168 @@ ${KS.map(([k]) => cellK(x.o, k)).join('')}${KS.map(([k]) => cellK(x.d, k)).join(
 <script>(() => { const t = document.getElementById('imp-team'), p = document.getElementById('imp-poss'); const f = () => document.querySelectorAll('#imp-table tbody tr').forEach((r) => { r.hidden = (t.value && r.dataset.team !== t.value) || Number(r.dataset.poss) < Number(p.value); }); t.onchange = f; p.onchange = f; f(); })();</script>`, HOME,
     cover({ kicker: esc(roundLine), title: 'Impact ratings', lede: 'Adjusted plus-minus, RAPM, offensive and defensive impact for every player, and points per possession for players and teams.' }));
   console.log(`✓ Impact ratings: ${rows.length} players, ${TL.length} teams`);
+}
+// ---- Advanced metrics: PER, win shares, box plus-minus, VORP, net points, kills, shooting fouls, strength of schedule, shot zones ----
+{
+  const sgn = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
+  const fx = (v, d = 1) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(d));
+  const dv = (v) => (v == null || !Number.isFinite(v) ? -999 : Number(v).toFixed(3));
+  const TM = new Map(teams.map((t) => [t.code, t]));
+  // league totals
+  const LG = { tot: {}, poss: 0, min: 0, gp: 0 };
+  for (const t of teams) { for (const [k, v] of Object.entries(t.raw.tot)) LG.tot[k] = (LG.tot[k] || 0) + v; LG.poss += t.raw.poss; LG.min += t.raw.min; LG.gp += t.gp; }
+  const L = LG.tot, lgFG = L.fgm2 + L.fgm3, lgFGA = L.fga2 + L.fga3, lgTRB = L.oreb + L.dreb;
+  const lgPace = 40 * LG.poss / (LG.min / 5), lgPPP = L.pts / LG.poss, lgPPG = L.pts / LG.gp;
+  const tPace = (t) => 40 * t.raw.poss / (t.raw.min / 5);
+  // ---------- PER (Hollinger), adjusted to league average 15 ----------
+  const factor = 2 / 3 - (0.5 * (L.ast / lgFG)) / (2 * (lgFG / L.ftm)), VOP = L.pts / (lgFGA - L.oreb + L.tov + 0.44 * L.fta), DRBp = (lgTRB - L.oreb) / lgTRB;
+  const M = new Map();
+  for (const p of players) {
+    const t = TM.get(p.team); if (!t || !(p.totalMin > 0)) continue;
+    const s = p.totals, T = t.raw.tot, O = t.raw.opp, MP = p.totalMin, TmMP = t.raw.min;
+    const FG = s.fgm2 + s.fgm3, FGA = s.fga2 + s.fga3, TRB = s.oreb + s.dreb, tFG = T.fgm2 + T.fgm3, tFGA = T.fga2 + T.fga3;
+    const uPER = (1 / MP) * (s.fgm3 + (2 / 3) * s.ast + (2 - factor * (T.ast / tFG)) * FG + s.ftm * 0.5 * (1 + (1 - T.ast / tFG) + (2 / 3) * (T.ast / tFG)) - VOP * s.tov - VOP * DRBp * (FGA - FG)
+      - VOP * 0.44 * (0.44 + 0.56 * DRBp) * (s.fta - s.ftm) + VOP * (1 - DRBp) * (TRB - s.oreb) + VOP * DRBp * s.oreb + VOP * s.stl + VOP * DRBp * s.blk - s.pf * ((L.ftm / L.pf) - 0.44 * (L.fta / L.pf) * VOP));
+    const aPER = (lgPace / tPace(t)) * uPER;
+    // ---------- win shares (Dean Oliver points produced / individual defensive rating, as Basketball-Reference) ----------
+    const r = { p, t, MP, aPER };
+    const PTS = s.pts, FTM = s.ftm, FTA = s.fta, AST = s.ast, ORB = s.oreb;
+    const TmFTM = T.ftm, TmFTA = T.fta, TmPTS = t.raw.pf, TmORB = T.oreb, TmAST = T.ast, Tm3 = T.fgm3;
+    const qAST = (MP / (TmMP / 5)) * (1.14 * ((TmAST - AST) / tFG)) + ((((TmAST / TmMP) * MP * 5 - AST) / ((tFG / TmMP) * MP * 5 - FG)) * (1 - MP / (TmMP / 5)));
+    const FG_Part = FGA ? FG * (1 - 0.5 * ((PTS - FTM) / (2 * FGA)) * qAST) : 0;
+    const AST_Part = 0.5 * (((TmPTS - TmFTM) - (PTS - FTM)) / (2 * (tFGA - FGA))) * AST;
+    const FT_Part = FTA ? (1 - (1 - FTM / FTA) ** 2) * 0.4 * FTA : 0;
+    const TmScPoss = tFG + (1 - (1 - TmFTM / TmFTA) ** 2) * TmFTA * 0.4;
+    const TmORBp = TmORB / (TmORB + O.dreb), TmPlayp = TmScPoss / (tFGA + TmFTA * 0.4 + T.tov);
+    const TmORBWgt = ((1 - TmORBp) * TmPlayp) / ((1 - TmORBp) * TmPlayp + TmORBp * (1 - TmPlayp));
+    const ORB_Part = ORB * TmORBWgt * TmPlayp;
+    const ScPoss = (FG_Part + AST_Part + FT_Part) * (1 - (TmORB / TmScPoss) * TmORBWgt * TmPlayp) + ORB_Part;
+    const FGxPoss = (FGA - FG) * (1 - 1.07 * TmORBp), FTxPoss = FTA ? ((1 - FTM / FTA) ** 2) * 0.4 * FTA : 0;
+    const TotPoss = ScPoss + FGxPoss + FTxPoss + s.tov;
+    const PProdFG = FGA ? 2 * (FG + 0.5 * s.fgm3) * (1 - 0.5 * ((PTS - FTM) / (2 * FGA)) * qAST) : 0;
+    const PProdAST = 2 * ((tFG - FG + 0.5 * (Tm3 - s.fgm3)) / (tFG - FG)) * 0.5 * (((TmPTS - TmFTM) - (PTS - FTM)) / (2 * (tFGA - FGA))) * AST;
+    const PProdORB = ORB * TmORBWgt * TmPlayp * (TmPTS / (tFG + (1 - (1 - TmFTM / TmFTA) ** 2) * 0.4 * TmFTA));
+    const PProd = (PProdFG + PProdAST + FTM) * (1 - (TmORB / TmScPoss) * TmORBWgt * TmPlayp) + PProdORB;
+    const mppw = 0.32 * lgPPG * (tPace(t) / lgPace);
+    r.ows = (PProd - 0.92 * lgPPP * TotPoss) / mppw;
+    const oFG = O.fgm2 + O.fgm3, oFGA = O.fga2 + O.fga3;
+    const DORp = O.oreb / (O.oreb + T.dreb), DFGp = oFG / oFGA, FMwt = (DFGp * (1 - DORp)) / (DFGp * (1 - DORp) + (1 - DFGp) * DORp);
+    const Stops1 = s.stl + s.blk * FMwt * (1 - 1.07 * DORp) + s.dreb * (1 - FMwt);
+    const Stops2 = (((oFGA - oFG - T.blk) / TmMP) * FMwt * (1 - 1.07 * DORp) + ((O.tov - T.stl) / TmMP)) * MP + (s.pf / T.pf) * 0.4 * O.fta * (1 - O.ftm / O.fta) ** 2;
+    const StopP = ((Stops1 + Stops2) * TmMP) / (t.raw.poss * MP);
+    const TmDRtg = 100 * t.raw.pa / t.raw.poss, DPtsSc = t.raw.pa / (oFG + (1 - (1 - O.ftm / O.fta) ** 2) * O.fta * 0.4);
+    r.drtgI = TmDRtg + 0.2 * (100 * DPtsSc * (1 - StopP) - TmDRtg);
+    r.dws = ((MP / TmMP) * t.raw.poss * (1.08 * lgPPP - r.drtgI / 100)) / mppw;
+    r.ws = r.ows + r.dws; r.ws40 = 40 * r.ws / MP; r.ortgI = TotPoss ? 100 * PProd / TotPoss : null; r.pprod = PProd; r.totPoss = TotPoss;
+    r.possEst = (MP / (TmMP / 5)) * t.raw.poss;
+    M.set(p.id, r);
+  }
+  const lgA = [...M.values()].reduce((a, r) => a + r.aPER * r.MP, 0) / [...M.values()].reduce((a, r) => a + r.MP, 0);
+  for (const r of M.values()) r.per = r.aPER * 15 / lgA;
+  const wsCheck = teams.map((t) => { const s = [...M.values()].filter((r) => r.t === t).reduce((a, r) => a + r.ws, 0); return Math.abs(s - t.w); });
+  console.log(`Win shares: team totals within ${Math.max(...wsCheck).toFixed(1)} wins of the real record (mean ${(wsCheck.reduce((a, b) => a + b, 0) / wsCheck.length).toFixed(1)})`);
+
+  // ---------- box plus-minus: offense = points produced above average (Oliver) per 100 team possessions on the court;
+  //            defense = individual defensive rating vs average, shared among the five; then the team adjustment ----------
+  const lgO = 100 * lgPPP;
+  for (const r of M.values()) { r.obpmRaw = r.possEst > 0 ? 100 * (r.pprod - lgPPP * r.totPoss) / r.possEst : 0; r.dbpmRaw = (lgO - r.drtgI) / 5; }
+  for (const t of teams) {
+    const R = [...M.values()].filter((r) => r.t === t); if (!R.length) continue;
+    const sh = (r) => r.MP / (t.raw.min / 5), tO = 100 * t.raw.pf / t.raw.poss - lgO, tD = lgO - 100 * t.raw.pa / t.raw.poss;
+    const cO = (tO - R.reduce((a, r) => a + sh(r) * r.obpmRaw, 0)) / 5, cD = (tD - R.reduce((a, r) => a + sh(r) * r.dbpmRaw, 0)) / 5;
+    const seasonG = Math.max(t.gp, t.gp + upcoming.filter((x) => x.h.code === t.code || x.a.code === t.code).length);
+    for (const r of R) { r.obpm = r.obpmRaw + cO; r.dbpm = r.dbpmRaw + cD; r.bpm = r.obpm + r.dbpm; r.vorp = (r.bpm + 2) * sh(r) * (t.gp / seasonG); }
+  }
+  const bpmNote = 'Box plus-minus on HTA LAB: offense = points he produces above what an average player would on the same possessions (Dean Oliver’s points produced), per 100 team possessions on the court; defense = his individual defensive rating against the league average, shared among the five on the court; both then adjusted so every team’s players add up to its real offensive and defensive rating. VORP = (BPM + 2.0) × his share of the team’s minutes × the share of the season played.';
+  // ---------- from the play-by-play: net points, kills, shooting fouls ----------
+  const NP = new Map(), KILL = new Map(), SF = new Map(), PSF = new Map();
+  const bump = (m, k, f, v = 1) => { const o = m.get(k) || {}; o[f] = (o[f] || 0) + v; m.set(k, o); };
+  let pbpGames = 0;
+  if (pbpOk.length) for (const e of pbpOk) {
+    const raw = rawPbp.get(e.game.gameCode); if (!raw) continue; pbpGames++;
+    const g = e.game, plays = playLog(g, raw).plays, codeOf = (sd) => (sd === 'H' ? g.home.code : g.away.code);
+    for (const sd of ['H', 'A']) bump(NP, codeOf(sd) + ':games', 'n');
+    // net points: + own points + points of baskets he assisted − opponent points right after his turnovers − opponent free-throw points from his fouls
+    for (let i = 0; i < plays.length; i++) {
+      const p = plays[i], [, , sd, pid, type, , , t] = p; if (!pid || (sd !== 'H' && sd !== 'A')) continue;
+      if (type === '2FGM' || type === '3FGM' || type === 'FTM') bump(NP, pid, 'own', type === 'FTM' ? 1 : type === '3FGM' ? 3 : 2);
+      if (type === 'AS') for (let j = i - 1; j >= Math.max(0, i - 3); j--) { const q = plays[j]; if (q[2] === sd && (q[4] === '2FGM' || q[4] === '3FGM') && Math.abs(q[7] - t) <= 2) { bump(NP, pid, 'ast', q[4] === '3FGM' ? 3 : 2); break; } }
+      if (/^(CM|CMU|CMD)/.test(type) && !/^CMT/.test(type)) {
+        let ftp = 0, fta = 0; for (let j = i + 1; j < plays.length && j <= i + 8; j++) { const q = plays[j]; if (Math.abs(q[7] - t) > 1.5) break; if (q[2] === sd && /^(CM|OF)/.test(q[4])) break; if (q[2] !== sd && q[4] === 'FTM') { ftp++; fta++; } if (q[2] !== sd && q[4] === 'FTA') fta++; }
+        bump(NP, pid, 'foul', ftp);
+        // shooting foul? 3 free throws, or an and-one (made basket at the same moment), or free throws while the team was not yet in the penalty
+        const per = p[0], qs = per <= 4 ? (per - 1) * 600 : 2400 + (per - 5) * 300;
+        const before = plays.slice(0, i).filter((q) => q[2] === sd && /^(CM|OF|CMU|CMD)/.test(q[4]) && !/^CMT/.test(q[4]) && q[7] >= (per >= 4 ? 1800 : qs)).length;
+        const andOne = fta === 1 && plays.slice(Math.max(0, i - 4), i + 4).some((q) => q[2] !== sd && (q[4] === '2FGM' || q[4] === '3FGM') && Math.abs(q[7] - t) <= 1);
+        const drawn = plays.slice(Math.max(0, i - 2), i + 3).find((q) => q[2] !== sd && q[4] === 'RV');
+        let kind = null; // 'S' shooting, 'N' not, null unknown
+        if (/^CMU|^CMD/.test(type)) kind = 'N';
+        else if (fta === 3 || andOne) kind = 'S';
+        else if (before < 4) kind = fta >= 2 ? 'S' : 'N';
+        else if (fta === 0) kind = 'N';
+        if (kind) { bump(PSF, pid, 'c' + kind); bump(SF, codeOf(sd), 'c' + kind); if (drawn?.[3]) bump(PSF, drawn[3], 'd' + kind); bump(SF, codeOf(sd === 'H' ? 'A' : 'H'), 'd' + kind); }
+      }
+    }
+    const pos = possessions(plays);
+    for (const ps of pos) if (ps.cause?.type === 'TO' && ps.cause.pid) bump(NP, ps.cause.pid, 'tov', ps.pts);
+    // kills: three stops in a row on defense (every 3 in a row = 1)
+    for (const sd of ['H', 'A']) { let run = 0, k = 0; for (const ps of pos) { if (ps.team === sd) continue; if (ps.pts === 0) { run++; if (run % 3 === 0) k++; } else run = 0; } bump(KILL, codeOf(sd), 'k', k); bump(KILL, codeOf(sd === 'H' ? 'A' : 'H'), 'a', k); bump(KILL, codeOf(sd), 'g'); }
+  }
+  // ---------- strength of schedule ----------
+  const netOf = new Map(teams.map((t) => [t.code, t.net]));
+  const sos = new Map(teams.map((t) => { const opp = games.filter((g) => g.home.code === t.code || g.away.code === t.code).map((g) => netOf.get(g.home.code === t.code ? g.away.code : g.home.code)); const rem = upcoming.filter((x) => x.h.code === t.code || x.a.code === t.code).map((x) => netOf.get(x.h.code === t.code ? x.a.code : x.h.code)).filter((v) => v != null); return [t.code, { played: opp.reduce((a, b) => a + b, 0) / (opp.length || 1), rem: rem.length ? rem.reduce((a, b) => a + b, 0) / rem.length : null, nRem: rem.length }]; }));
+  // ---------- shot zones ----------
+  const ZK = ZONES.map(([k]) => k);
+  const zAgg = (list) => { const o = Object.fromEntries(ZK.map((k) => [k, { a: 0, pts: 0 }])); let n = 0; for (const s of list) { if (!s.z) continue; const k = groupOf(s.z); if (!o[k]) continue; o[k].a++; n++; if (s.made) o[k].pts += s.is3 ? 3 : 2; } return { o, n }; };
+  const hasZones = ALLSHOTS.some((s) => s.z);
+
+  // ---------- page ----------
+  const tOpts = teams.slice().sort((a, b) => titleCase(a.name).localeCompare(titleCase(b.name))).map((t) => `<option value="${esc(t.code)}"${t.code === HAP_GAME_CODE ? ' selected' : ''}>${esc(titleCase(t.name))}</option>`).join('');
+  const filt = (id) => `<div class="filters"><label>Team <select data-f="${id}" data-k="team"><option value="">All teams</option>${tOpts}</select></label> <label>Minutes <select data-f="${id}" data-k="min"><option value="0">Everyone</option><option value="100" selected>100+ total</option><option value="250">250+ total</option></select></label></div>`;
+  const tr = (p, cells, extra = '') => `<tr data-team="${esc(p.team)}" data-min="${Math.round(p.totalMin)}"${p.team === HAP_GAME_CODE ? ' class="hap-row"' : ''}${extra}><td data-v="${esc(p.name)}"><a href="${playerHref(p.id)}">${esc(p.name)}</a></td><td data-v="${esc(p.tv)}">${esc(p.tv)}</td><td class="num" data-v="${p.gp}">${p.gp}</td><td class="num" data-v="${Math.round(p.totalMin)}">${Math.round(p.totalMin)}</td>${cells}</tr>`;
+  const c = (v, txt, cls = '') => `<td class="num ${cls}" data-v="${dv(v)}">${txt}</td>`;
+  const head = (cols) => `<thead><tr>${sortTh('Player', false)}${sortTh('Team', false)}${sortTh('GP')}${sortTh('MIN')}${cols.map(([l, t]) => sortTh(l, true, t)).join('')}</tr></thead>`;
+  const R = [...M.values()].sort((a, b) => (b.bpm ?? b.per) - (a.bpm ?? a.per));
+  const allHtml = `<section class="card" id="allinone"><h2>All-in-one ratings</h2>
+<p class="ft-explain"><strong>PER</strong> — Player Efficiency Rating: every box-score stat per minute, adjusted for pace; league average = 15. <strong>Win shares</strong> — wins a player produced: offense (OWS) from the points he produces per possession (Dean Oliver’s method), defense (DWS) from his individual defensive rating; WS/40 per 40 minutes. <strong>Box plus-minus</strong> (BPM, OBPM, DBPM) — points per 100 possessions above an average player, estimated from the box score. <strong>VORP</strong> — BPM turned into value over a replacement-level player (−2.0), scaled by his share of the team’s minutes and the season played so far.</p>
+${filt('allinone')}<div class="scroll"><table class="rtab sortable" data-t="allinone">${head([['PER', 'Player Efficiency Rating (league avg 15)'], ['OWS', 'Offensive win shares'], ['DWS', 'Defensive win shares'], ['WS', 'Win shares'], ['WS/40', 'Win shares per 40 minutes'], ['ORtg', 'Points produced per 100 possessions he uses (Oliver)'], ['DRtg', 'Individual defensive rating (Oliver)'], ['OBPM', 'Offensive box plus-minus'], ['DBPM', 'Defensive box plus-minus'], ['BPM', 'Box plus-minus'], ['VORP', 'Value over replacement player']])}
+<tbody>${R.map((r) => tr(r.p, c(r.per, fx(r.per)) + c(r.ows, fx(r.ows)) + c(r.dws, fx(r.dws)) + c(r.ws, `<strong>${fx(r.ws)}</strong>`) + c(r.ws40, fx(r.ws40, 3)) + c(r.ortgI, fx(r.ortgI)) + c(r.drtgI, fx(r.drtgI)) + c(r.obpm, sgn(r.obpm)) + c(r.dbpm, sgn(r.dbpm)) + c(r.bpm, `<strong>${sgn(r.bpm)}</strong>`) + c(r.vorp, fx(r.vorp, 2)))).join('')}</tbody></table></div>
+<p class="muted small">${bpmNote} Check: each team’s win shares add up to within ${Math.max(...wsCheck).toFixed(1)} wins of its real record. PER and win shares use each player’s current team’s totals.</p></section>`;
+  const npRows = players.filter((p) => NP.has(p.id)).map((p) => { const o = NP.get(p.id), net = (o.own || 0) + (o.ast || 0) - (o.tov || 0) - (o.foul || 0); return { p, o, net }; }).sort((a, b) => b.net / b.p.gp - a.net / a.p.gp);
+  const npHtml = pbpGames ? `<section class="card" id="netpoints"><h2>Net points</h2>
+<p class="ft-explain">Points a player creates minus points he gives up, counted play by play: <strong>+</strong> his own points and the points of the baskets he assisted; <strong>−</strong> what the opponent scored on the possession right after his turnovers and the free-throw points from his fouls. Per game and per 40 minutes.</p>
+${filt('netpoints')}<div class="scroll"><table class="rtab sortable" data-t="netpoints">${head([['Own pts', 'His points'], ['Assist pts', 'Points of the baskets he assisted'], ['Off his TO', 'Opponent points after his turnovers'], ['Off his fouls', 'Opponent free-throw points from his fouls'], ['Net / game', ''], ['Net / 40', '']])}
+<tbody>${npRows.map(({ p, o, net }) => tr(p, c(o.own || 0, o.own || 0) + c(o.ast || 0, o.ast || 0) + c(-(o.tov || 0), o.tov || 0) + c(-(o.foul || 0), o.foul || 0) + c(net / p.gp, `<strong>${sgn(net / p.gp)}</strong>`) + c(40 * net / p.totalMin, sgn(40 * net / p.totalMin)))).join('')}</tbody></table></div>
+<p class="muted small">Season totals from the ${pbpGames} games whose play-by-play matches the box score; per game uses all his games, so players with games missing from the play-by-play read a little low.</p></section>` : '';
+  const pf = (o, k) => { const s = (o?.[k + 'S'] || 0), n = (o?.[k + 'N'] || 0); return s + n ? 100 * s / (s + n) : null; };
+  const sfRows = players.filter((p) => PSF.has(p.id)).map((p) => ({ p, o: PSF.get(p.id) }));
+  const tSF = teams.map((t) => ({ t, o: SF.get(t.code), k: KILL.get(t.code) }));
+  const lgSF = (k) => { let s = 0, n = 0; for (const x of tSF) { s += x.o?.[k + 'S'] || 0; n += (x.o?.[k + 'S'] || 0) + (x.o?.[k + 'N'] || 0); } return n ? 100 * s / n : null; };
+  const foulHtml = pbpGames ? `<section class="card" id="fouls"><h2>Shooting fouls: PSF and DSF frequency</h2>
+<p class="ft-explain"><strong>PSF freq</strong> = share of a player’s fouls that are shooting fouls (fouls committed); <strong>DSF freq</strong> = share of the fouls he draws that are shooting fouls. League average: ${fx(lgSF('c'))}%. A foul counts as a shooting foul when it gives 3 free throws, an and-one, or free throws before the team is in the penalty; in the penalty a two-shot foul can’t be told apart, so those fouls are left out.</p>
+${filt('fouls')}<div class="scroll"><table class="rtab sortable" data-t="fouls">${head([['Fouls (known type)', ''], ['Shooting fouls', ''], ['PSF freq %', 'Share of his fouls that are shooting fouls'], ['Fouls drawn (known type)', ''], ['Shooting fouls drawn', ''], ['DSF freq %', 'Share of fouls he draws that are shooting fouls']])}
+<tbody>${sfRows.map(({ p, o }) => tr(p, c((o.cS || 0) + (o.cN || 0), (o.cS || 0) + (o.cN || 0)) + c(o.cS || 0, o.cS || 0) + c(pf(o, 'c'), fx(pf(o, 'c'))) + c((o.dS || 0) + (o.dN || 0), (o.dS || 0) + (o.dN || 0)) + c(o.dS || 0, o.dS || 0) + c(pf(o, 'd'), fx(pf(o, 'd'))))).join('')}</tbody></table></div></section>` : '';
+  const zHtml = hasZones ? (() => {
+    const zp = players.map((p) => ({ p, z: zAgg(ALLSHOTS.filter((s) => s.pid === p.id)) })).filter((x) => x.z.n >= 20);
+    const zc = (z) => ZK.map((k) => c(z.n ? 100 * z.o[k].a / z.n : null, z.n ? fx(100 * z.o[k].a / z.n, 0) + '%' : '–') + c(z.o[k].a ? z.o[k].pts / z.o[k].a : null, z.o[k].a >= 5 ? fx(z.o[k].pts / z.o[k].a, 2) : '–')).join('');
+    const zh = ZONES.flatMap(([k, l]) => [[`${l.split(' (')[0]} freq`, 'Share of his shots from ' + l], [`PPS`, 'Points per shot from ' + l]]);
+    const tz = teams.map((t) => ({ t, f: zAgg(ALLSHOTS.filter((s) => s.team === t.code)), a: zAgg(ALLSHOTS.filter((s) => s.opp === t.code)) }));
+    return `<section class="card" id="zones"><h2>Shooting frequency and points per shot by zone</h2>
+<p class="ft-explain">Where the shots come from — at the rim, the rest of the paint, mid-range, the corner three and above-the-break three — and the points per shot from each zone (PPS: 2 or 3 for a make, free throws not included). From the official shot locations.</p>
+${filt('zones')}<div class="scroll"><table class="rtab sortable" data-t="zones">${head(zh)}<tbody>${zp.map(({ p, z }) => tr(p, zc(z))).join('')}</tbody></table></div>
+<h3>Teams — their shots and the shots they allow</h3><div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${ZONES.map(([, l]) => sortTh(l.split(' (')[0] + ' freq', true) + sortTh('PPS', true)).join('')}${ZONES.map(([, l]) => sortTh('Allowed: ' + l.split(' (')[0], true) + sortTh('PPS', true)).join('')}</tr></thead>
+<tbody>${tz.map(({ t, f, a }) => `<tr${t.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(titleCase(t.name))}">${badge(t.code, t.tv)} ${esc(titleCase(t.name))}</td>${zc(f)}${zc(a)}</tr>`).join('')}</tbody></table></div>
+<p class="muted small">Players with 20+ located shots; PPS shown with 5+ shots in that zone.</p></section>`;
+  })() : '';
+  const teamHtml = `<section class="card" id="teams-adv"><h2>Teams: strength of schedule${pbpGames ? ', kills and shooting fouls' : ''}</h2>
+<p class="ft-explain"><strong>SoS</strong> = the average net rating (points per 100 possessions) of the opponents played; <strong>adjusted net</strong> = net rating + SoS, so a team that faced stronger opponents gets credit. <strong>Remaining SoS</strong> = the same for the games still to play.${pbpGames ? ' <strong>Kills</strong> = three defensive stops in a row (every three in a row counts once): per game made, and per game suffered.' : ''}</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Net')}${sortTh('SoS', true, 'Average net rating of opponents played')}${sortTh('Adj. net', true, 'Net + SoS')}${sortTh('Remaining SoS', true)}${pbpGames ? sortTh('Kills / game') + sortTh('Kills against / game') + sortTh('PSF freq %', true, 'Share of their fouls that are shooting fouls') + sortTh('DSF freq %', true, 'Share of fouls drawn that are shooting fouls') : ''}</tr></thead>
+<tbody>${teams.map((t) => { const s = sos.get(t.code), k = KILL.get(t.code), o = SF.get(t.code); return `<tr${t.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(titleCase(t.name))}"><a href="${teamHref(t.code)}">${badge(t.code, t.tv)} ${esc(titleCase(t.name))}</a></td>${c(t.net, sgn(t.net))}${c(s.played, sgn(s.played))}${c(t.net + s.played, `<strong>${sgn(t.net + s.played)}</strong>`)}${c(s.rem, s.rem == null ? '–' : sgn(s.rem) + ` <small class="muted">${s.nRem} g</small>`)}${pbpGames ? c(k?.g ? k.k / k.g : null, k?.g ? fx(k.k / k.g) : '–') + c(k?.g ? k.a / k.g : null, k?.g ? fx(k.a / k.g) : '–') + c(pf(o, 'c'), fx(pf(o, 'c'))) + c(pf(o, 'd'), fx(pf(o, 'd'))) : ''}</tr>`; }).join('')}</tbody></table></div></section>`;
+  const toc = `<nav class="hap-toc"><a href="#allinone">PER · WS · BPM · VORP</a>${npHtml ? '<a href="#netpoints">Net points</a>' : ''}${zHtml ? '<a href="#zones">Shot zones</a>' : ''}${foulHtml ? '<a href="#fouls">Shooting fouls</a>' : ''}<a href="#teams-adv">Teams: SoS${pbpGames ? ' · kills' : ''}</a>${IMPACT_OD && (LEAGUE === 'el' || LEAGUE === 'il') ? '<a href="impact.html">APM · RAPM</a>' : ''}</nav>`;
+  writePage('advanced.html', 'Advanced metrics', `<div class="split-page">${toc}${allHtml}${npHtml}${zHtml}${foulHtml}${teamHtml}</div>
+<script>(() => { const sel = [...document.querySelectorAll('select[data-f]')]; const f = (id) => { const t = document.querySelector('select[data-f="' + id + '"][data-k="team"]').value, m = Number(document.querySelector('select[data-f="' + id + '"][data-k="min"]').value); document.querySelectorAll('table[data-t="' + id + '"] tbody tr').forEach((r) => { r.hidden = (t && r.dataset.team !== t) || Number(r.dataset.min) < m; }); }; sel.forEach((s) => { s.onchange = () => f(s.dataset.f); }); [...new Set(sel.map((s) => s.dataset.f))].forEach(f); })();</script>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Advanced metrics', lede: `PER, win shares, box plus-minus, VORP${pbpGames ? ', net points' : ''}${zHtml ? ', shooting by zone' : ''}${pbpGames ? ', shooting fouls, kills' : ''} and strength of schedule — every player and team.` }));
+  console.log(`✓ Advanced metrics: ${M.size} players${pbpGames ? `, ${pbpGames} play-by-play games` : ''}${zHtml ? ', shot zones' : ''}`);
 }
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
