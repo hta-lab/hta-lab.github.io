@@ -221,6 +221,27 @@ ${labels.map(([t, l]) => `<text x="${sx(t)}" y="${H - 8}" text-anchor="middle">$
 <text x="${L + 6}" y="${T + 12}" class="lbl">${esc(hTv)} ahead</text><text x="${L + 6}" y="${H - B - 6}" class="lbl">${esc(aTv)} ahead</text></svg>`;
 }
 const per100 = (pts, poss) => (poss ? 100 * pts / poss : 0);
+/** Points each side scored off the other side's turnovers, split by the kind of turnover:
+ *  live = stolen (the defense can run), dead = the game stopped (out of bounds, charge / offensive foul, travel, shot clock…).
+ *  Counted on the one possession that follows the turnover (and-one free throws included). */
+function toSplit(plays) {
+  const o = { H: { live: 0, dead: 0, nLive: 0, nDead: 0, quickLive: 0 }, A: { live: 0, dead: 0, nLive: 0, nDead: 0, quickLive: 0 } };
+  if (!plays) return null;
+  for (const ps of possessions(plays)) {
+    if (ps.cause?.type !== 'TO' || !o[ps.team]) continue;
+    const r = o[ps.team];
+    if (ps.start === 'steal') { r.live += ps.pts; r.nLive++; r.quickLive += ps.quick; } else { r.dead += ps.pts; r.nDead++; }
+  }
+  return o;
+}
+/** Fast-break points of one team in one game, from the official shot data (made shots flagged as fast break). null = no shot data. */
+function fbPoints(g, code) {
+  if (ALLSHOTS.some((x) => x.g === g.gameCode)) return ALLSHOTS.filter((x) => x.g === g.gameCode && x.team === code && x.made && x.fb).reduce((acc, x) => acc + (x.is3 ? 3 : 2), 0);
+  const raw = rawShots.get(g.gameCode); if (!raw?.length) return null;
+  // the raw feed is used only if its made shots match the box score
+  for (const side of [g.home, g.away]) { const m = raw.filter((r) => r[0] === side.code && /M$/.test(r[2])); if (m.filter((r) => r[2].startsWith('2')).length !== side.totals.fgm2 || m.filter((r) => r[2].startsWith('3')).length !== side.totals.fgm3) return null; }
+  return raw.filter((r) => r[0] === code && /M$/.test(r[2]) && r[5]).reduce((acc, r) => acc + (r[2].startsWith('3') ? 3 : 2), 0);
+}
 function compareRows(g, x = {}) {
   const h = g.home.totals, a = g.away.totals;
   const poss = (t) => t.fga2 + t.fga3 - t.oreb + t.tov + 0.44 * t.fta;
@@ -244,7 +265,9 @@ function compareRows(g, x = {}) {
       ['Possessions', poss(h), poss(a), 1, '', '', false, true],
       ['Points per possession', P ? h.pts / P : 0, P ? a.pts / P : 0, 2],
       fb ? ['Fast-break points', fb.H, fb.A] : null,
-      D ? ['Points off turnovers', D.H.offTO, D.A.offTO] : null
+      x.toSplit ? ['Points off turnovers', x.toSplit.H.live + x.toSplit.H.dead, x.toSplit.A.live + x.toSplit.A.dead, 0, `(${x.toSplit.H.nLive + x.toSplit.H.nDead} opp. TO)`, `(${x.toSplit.A.nLive + x.toSplit.A.nDead} opp. TO)`] : D ? ['Points off turnovers', D.H.offTO, D.A.offTO] : null,
+      x.toSplit ? ['· off live-ball turnovers (steals)', x.toSplit.H.live, x.toSplit.A.live, 0, `(${x.toSplit.H.nLive} TO)`, `(${x.toSplit.A.nLive} TO)`] : null,
+      x.toSplit ? ['· off dead-ball turnovers', x.toSplit.H.dead, x.toSplit.A.dead, 0, `(${x.toSplit.H.nDead} TO)`, `(${x.toSplit.A.nDead} TO)`] : null
     ]],
     ['Rebounds & ball', [
       ['Rebounds', h.reb, a.reb, 0, `(${h.oreb}+${h.dreb})`, `(${a.oreb}+${a.dreb})`],
@@ -334,11 +357,12 @@ function scoringBreakdown(g, side, plays) {
   const det = plays ? flowDetail(plays).pts[side] : null;
   const shotsG = ALLSHOTS.filter((x) => x.g === g.gameCode && x.team === me.code && x.made);
   const raw = rawShots.get(g.gameCode)?.filter((r) => r[0] === me.code && /M$/.test(r[2]));
-  const fb = shotsG.length || ALLSHOTS.some((x) => x.g === g.gameCode) ? shotsG.filter((x) => x.fb).reduce((s, x) => s + (x.is3 ? 3 : 2), 0) : raw?.length ? raw.filter((r) => r[5]).reduce((s, r) => s + (r[2].startsWith('3') ? 3 : 2), 0) : null;
+  const fb = fbPoints(g, me.code);
+  const ts = plays ? toSplit(plays)[side] : null;
   const paint = ALLSHOTS.some((x) => x.g === g.gameCode) ? shotsG.filter((x) => !x.is3 && (x.z === 'rim' || x.z === 'paint')).length * 2 : null;
   const starters = me.players.filter((p) => p.starter).reduce((s, p) => s + p.pts, 0);
   const fgm = t.fgm2 + t.fgm3;
-  return { pts: me.score, two: 2 * t.fgm2, three: 3 * t.fgm3, ft: t.ftm, paint, fb, offTO: det?.offTO ?? null, afterSteal: det?.afterSteal ?? null, second: det?.second ?? null, bench: me.score - starters, starters, assisted: fgm ? 100 * t.ast / fgm : null, opp: op.code };
+  return { pts: me.score, two: 2 * t.fgm2, three: 3 * t.fgm3, ft: t.ftm, paint, fb, offTO: ts ? ts.live + ts.dead : det?.offTO ?? null, offLive: ts ? ts.live : null, offDead: ts ? ts.dead : null, afterSteal: det?.afterSteal ?? null, second: det?.second ?? null, bench: me.score - starters, starters, assisted: fgm ? 100 * t.ast / fgm : null, opp: op.code };
 }
 const teamGameMetrics = (g, side) => {
   const me = side === 'H' ? g.home : g.away, op = side === 'H' ? g.away : g.home, t = me.totals, o = op.totals;
@@ -362,11 +386,11 @@ function hapoelGameReport(g, { log, stints, qbJson }) {
   const M = teamGameMetrics(g, side), opT = titleCase(op.name);
   const f1x = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1)), sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
   // 1. How the points came
-  const rowsS = [['2-pointers', 'two'], ['3-pointers', 'three'], ['Free throws', 'ft'], ['In the paint', 'paint'], ['Fast break', 'fb'], ['Off turnovers', 'offTO'], ['After steals', 'afterSteal'], ['Second chance', 'second'], ['Starters', 'starters'], ['Bench', 'bench']];
+  const rowsS = [['2-pointers', 'two'], ['3-pointers', 'three'], ['Free throws', 'ft'], ['In the paint', 'paint'], ['Fast break', 'fb'], ['Off turnovers', 'offTO'], ['· off live-ball turnovers (steals)', 'offLive'], ['· off dead-ball turnovers', 'offDead'], ['Second chance', 'second'], ['Starters', 'starters'], ['Bench', 'bench']];
   const scoreTable = `<table class="rtab"><thead><tr><th>Points</th><th class="num">Hapoel</th><th class="num muted">Hapoel avg</th><th class="num">${esc(op.tv)}</th><th class="num muted">Allowed avg</th></tr></thead><tbody>
 ${rowsS.filter(([, k]) => sc[k] != null).map(([l, k]) => { const a = S.avg((x) => x.s[k]), b = S.avg((x) => x.so[k]); const cls = (v, av, good) => (av && Math.abs(v - av.m) >= Math.max(3, 0.75 * av.sd) ? ((v > av.m) === good ? 'pos' : 'neg') : ''); return `<tr><td>${l}</td><td class="num ${cls(sc[k], a, true)}"><strong>${sc[k]}</strong></td><td class="num muted">${a ? f1x(a.m) : '–'}</td><td class="num ${cls(sco[k], b, false)}"><strong>${sco[k]}</strong></td><td class="num muted">${b ? f1x(b.m) : '–'}</td></tr>`; }).join('')}
 <tr><td>Assisted baskets</td><td class="num">${f1x(sc.assisted)}%</td><td class="num muted">${f1x(S.avg((x) => x.s.assisted)?.m)}%</td><td class="num">${f1x(sco.assisted)}%</td><td class="num muted">${f1x(S.avg((x) => x.so.assisted)?.m)}%</td></tr>
-</tbody></table><p class="muted small">Green / red: clearly better / worse than Hapoel's average this season in this competition (${S.list.length} games). Paint and fast-break points come from the official shot data${sc.paint == null ? ' (paint not available in this league)' : ''}.</p>`;
+</tbody></table><p class="muted small">Green / red: clearly better / worse than Hapoel's average this season in this competition (${S.list.length} games). Points off turnovers count the one possession after each turnover: live ball = stolen, dead ball = out of bounds, offensive foul, travel, shot clock and other stoppages. Paint and fast-break points come from the official shot data${sc.paint == null ? ' (paint not available in this league)' : ''}.</p>`;
   // 2. Lineups
   let lineups = '<p class="muted">Lineups are not available for this game (the play-by-play does not match the box score).</p>';
   if (stints) {
@@ -478,9 +502,9 @@ for (const g of sortedGames) {
   const qs = (s) => { const q = s.quarters || []; const ot = q.length ? s.score - q.reduce((x, y) => x + y, 0) : 0; return [...q, ...(periods > 4 || ot ? [ot] : [])]; };
   const qH = qs(H), qA = qs(A);
   const mvp = gameMvp(g);
-  const gShots = ALLSHOTS.filter((x) => x.g === g.gameCode && x.made && x.fb);
-  const fastBreak = ALLSHOTS.some((x) => x.g === g.gameCode) ? { H: gShots.filter((x) => x.team === H.code).reduce((acc, x) => acc + (x.is3 ? 3 : 2), 0), A: gShots.filter((x) => x.team === A.code).reduce((acc, x) => acc + (x.is3 ? 3 : 2), 0) } : null;
-  const cmp = compareRows(g, { detail: log ? flowDetail(log.plays) : null, flow, fastBreak });
+  const fbH = fbPoints(g, H.code), fbA = fbPoints(g, A.code);
+  const fastBreak = fbH != null && fbA != null ? { H: fbH, A: fbA } : null;
+  const cmp = compareRows(g, { detail: log ? flowDetail(log.plays) : null, flow, fastBreak, toSplit: log ? toSplit(log.plays) : null });
   const best = (side, k) => side.players.filter((p) => p.min > 0).sort((x, y) => y[k] - x[k] || y.pir - x.pir)[0];
   const perf = [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists'], ['pir', 'PIR']].map(([k, l]) => {
     const x = best(H, k), y = best(A, k);
@@ -2212,6 +2236,38 @@ ${rounds.map((r, i) => (i % Math.ceil(rounds.length / 8) === 0 || i === rounds.l
     const cards = series.map((s) => { const d = s.last - s.first; return `<article class="pcard lt-card"><header><strong>${esc(s.label)}</strong><span class="muted small">${esc(s.sub)}</span></header>${chart(s)}<p class="small">League: <strong>${s.first.toFixed(1)}</strong> in the first ${s.third} rounds → <strong>${s.last.toFixed(1)}</strong> in the last ${s.third} <span class="${Math.abs(d) < 0.05 * Math.abs(s.first) ? 'muted' : ''}">(${d > 0 ? '+' : ''}${d.toFixed(1)})</span>${HAP_GAME_CODE && s.hapAvg != null ? ` · Hapoel ${s.hapAvg.toFixed(1)} (league ${s.lgAvg.toFixed(1)})` : ''}</p></article>`; }).join('');
     writePage('league-trends.html', 'League trends', `<p class="muted"><span style="color:#1f4e8c;font-weight:700">Blue line</span> = league average in each round. ${HAP_GAME_CODE ? '<span style="color:#c8102e;font-weight:700">Red dots</span> = Hapoel in that round.' : ''}</p><div class="pcards lt-grid">${cards}</div>`, HOME,
       cover({ kicker: 'League', title: 'League trends', lede: 'How the league is changing during the season — pace, scoring, threes, free throws, fouls, turnovers and rebounding — round by round, and where Hapoel stands.' }));
+  }
+}
+// ---- Fast breaks and points off turnovers: league rankings (every league with shot data / play-by-play) ----
+{
+  const TOCHK = { n: 0, games: 0 };
+  const R = new Map(teams.map((t) => [t.code, { code: t.code, name: titleCase(t.name), tv: t.tv, gFb: 0, fb: 0, fbA: 0, gTo: 0, live: 0, liveA: 0, dead: 0, deadA: 0 }]));
+  for (const g of games) {
+    const H = g.home, A = g.away, h = R.get(H.code), a = R.get(A.code); if (!h || !a) continue;
+    const fh = fbPoints(g, H.code), fa = fbPoints(g, A.code);
+    if (fh != null && fa != null) { h.gFb++; a.gFb++; h.fb += fh; h.fbA += fa; a.fb += fa; a.fbA += fh; }
+    const raw = rawPbp.get(g.gameCode); const ts = raw ? toSplit(playLog(g, raw).plays) : null;
+    if (ts) { TOCHK.games += 2; if (ts.A.nLive + ts.A.nDead === H.totals.tov) TOCHK.n++; if (ts.H.nLive + ts.H.nDead === A.totals.tov) TOCHK.n++; }
+    if (ts) { h.gTo++; a.gTo++; h.live += ts.H.live; h.liveA += ts.A.live; h.dead += ts.H.dead; h.deadA += ts.A.dead; a.live += ts.A.live; a.liveA += ts.H.live; a.dead += ts.A.dead; a.deadA += ts.H.dead; }
+  }
+  console.log(`Turnover split check: ${TOCHK.n} of ${TOCHK.games} team-games have every box-score turnover matched`);
+  const list = [...R.values()].filter((r) => r.gFb || r.gTo);
+  if (list.some((r) => r.gFb)) {
+    const pg = (r, k, gk) => (r[gk] ? r[k] / r[gk] : null);
+    const COLS = [['fb', 'gFb', true], ['fbA', 'gFb', false], ['live', 'gTo', true], ['liveA', 'gTo', false], ['dead', 'gTo', true], ['deadA', 'gTo', false]];
+    const rank = {}; for (const [k, gk, hi] of COLS) { const v = list.filter((r) => r[gk]).map((r) => [r.code, pg(r, k, gk)]).sort((x, y) => (hi ? y[1] - x[1] : x[1] - y[1])); rank[k] = new Map(v.map(([c], i) => [c, i + 1])); }
+    const N = list.length;
+    const cell = (r, k, gk) => { const v = pg(r, k, gk); if (v == null) return `<td class="num" data-v="-999">–</td><td></td>`; const rk = rank[k].get(r.code); return `<td class="num" data-v="${v.toFixed(2)}"><strong>${v.toFixed(1)}</strong></td><td class="num small ${rk <= 3 ? 'pos' : rk > N - 3 ? 'neg' : 'muted'}" data-v="${rk}">${rk}</td>`; };
+    const sorted = list.slice().sort((x, y) => (pg(y, 'fb', 'gFb') ?? -1) - (pg(x, 'fb', 'gFb') ?? -1));
+    const hap = HAP_GAME_CODE && R.get(HAP_GAME_CODE);
+    const tile = (l, k, gk) => { const v = pg(hap, k, gk); return v == null ? '' : `<div class="tile"><span class="label">${l}</span><span class="big">${v.toFixed(1)}</span><span class="sub">${ord(rank[k].get(hap.code))} of ${N} · league avg ${(list.filter((r) => r[gk]).reduce((a, r) => a + pg(r, k, gk), 0) / list.filter((r) => r[gk]).length).toFixed(1)}</span></div>`; };
+    writePage('fastbreak.html', 'Fast breaks & turnovers', `${hap ? `<div class="tiles">${tile('Hapoel fast-break points', 'fb', 'gFb')}${tile('Fast-break points allowed', 'fbA', 'gFb')}${tile('Points off live-ball turnovers', 'live', 'gTo')}${tile('Allowed off our live-ball turnovers', 'liveA', 'gTo')}</div>` : ''}
+<section class="card"><h2>Rankings, per game</h2><div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Fast-break pts', true)}${sortTh('Rank', true)}${sortTh('Allowed', true)}${sortTh('Rank', true)}${sortTh('Off live-ball TO', true)}${sortTh('Rank', true)}${sortTh('Allowed', true)}${sortTh('Rank', true)}${sortTh('Off dead-ball TO', true)}${sortTh('Rank', true)}${sortTh('Allowed', true)}${sortTh('Rank', true)}</tr></thead><tbody>
+${sorted.map((r) => `<tr${r.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td data-v="${esc(r.name)}"><a href="${teamHref(r.code)}">${badge(r.code, r.tv)} ${esc(r.name)}</a></td>${COLS.map(([k, gk]) => cell(r, k, gk)).join('')}</tr>`).join('')}
+</tbody></table></div>
+<p class="muted small">Rank 1 = most points scored / fewest allowed (green = top 3, red = bottom 3). Fast-break points: made shots flagged as fast break in the league’s official shot data (${list.reduce((a, r) => Math.max(a, r.gFb), 0)} games per team at most; games whose shot data doesn’t match the box score are left out). Points off turnovers: points on the one possession after the other team’s turnover, from the play-by-play — live ball = stolen; dead ball = out of bounds, offensive foul / charge, travel, shot clock and other stoppages. “Allowed” = what opponents scored.</p></section>`, HOME,
+      `<section class="cover"><div class="wrap"><div><div class="kicker">${esc(cfg.LEAGUE === 'il' ? 'Winner League' : 'EuroLeague')}</div><h1>Fast breaks &amp; turnovers</h1><p class="lede">Fast-break points scored and allowed, and points off live-ball and dead-ball turnovers, with every team’s rank.</p></div></div></section>`);
+    console.log(`✓ Fast breaks & turnovers ranking: ${list.length} teams`);
   }
 }
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
