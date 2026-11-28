@@ -16,7 +16,7 @@
 
   const cache = new Map();
   const load = (url) => { if (!cache.has(url)) cache.set(url, fetch(url).then((r) => r.json())); return cache.get(url); };
-  const STATE_KEYS = ['view', 'display', 'tab', 'mode', 'sort', 'dir', 'rFrom', 'rTo', 'loc', 'res', 'last', 'opp', 'role', 'team', 'pos', 'nat', 'age', 'ht', 'min', 'gp', 'q'];
+  const STATE_KEYS = ['view', 'display', 'tab', 'mode', 'sort', 'dir', 'rFrom', 'rTo', 'loc', 'res', 'last', 'opp', 'role', 'team', 'pos', 'nat', 'age', 'ht', 'min', 'gp', 'q', 'gt'];
   // mount(root, { url, base, state, compact, limit, onReady })
   function mount(root, opts = {}) {
   const url = opts.url || 'leaders.json', BASE = opts.base || '', compact = !!opts.compact;
@@ -25,24 +25,31 @@
     const TEAMS = D.teams.map(([code, name, tv, crest, href]) => ({ code, name, tv, crest, href: BASE + href }));
     const GAMES = D.games.map(([code, date, round, h, a, hs, as, href]) => ({ code, date, round, h, a, hs, as, href }));
     const line = (arr, off) => { const o = {}; for (let i = 0; i < NK; i++) o[K[i]] = arr[off + i]; return o; };
-    // team-game rows, with the opponent's line attached
-    const TG = D.tg.map((r) => ({ gi: r[0], side: r[1], s: line(r, 2), tmin: r[2 + NK] }));
-    const tgBy = new Map(TG.map((r) => [r.gi * 2 + r.side, r]));
+    // team-game rows, with the opponent's line attached. Two versions: every minute, and without garbage time
+    // (D.gtg / D.gpg: what happened after the game was decided; subtracted from the box score lines).
     const poss = (s) => s.fga2 + s.fga3 + 0.44 * s.fta - s.oreb + s.tov;
-    for (const r of TG) {
-      const g = GAMES[r.gi], o = tgBy.get(r.gi * 2 + 1 - r.side);
-      r.o = o.s; r.team = r.side ? g.a : g.h; r.opp = r.side ? g.h : g.a;
-      r.home = r.side === 0; r.pf = r.side ? g.as : g.hs; r.pa = r.side ? g.hs : g.as; r.win = r.pf > r.pa;
-      r.poss = (poss(r.s) + poss(r.o)) / 2; r.date = g.date; r.round = g.round;
-    }
     const PL = D.p.map(([id, name, href, pos, age, ht, nat, num]) => ({ id, name, href: BASE + href, pos, age, ht, nat, num }));
-    const PG = D.pg.map((r) => { const t = tgBy.get(r[1] * 2 + r[2]); return { pi: r[0], gi: r[1], side: r[2], starter: r[3], min: r[4], pm: r[5], s: line(r, 6), t }; });
+    const sub = (a, b) => { const o = {}; for (const k of K) o[k] = a[k] - (b ? b[k] : 0); return o; };
+    function makeData(noGarbage) {
+      const TG = D.tg.map((r, i) => { const x = noGarbage && D.gtg?.[i]; const s0 = line(r, 2); return { gi: r[0], side: r[1], s: x ? sub(s0, line(x, 1)) : s0, tmin: r[2 + NK] - (x ? x[0] : 0) }; });
+      const tgBy = new Map(TG.map((r) => [r.gi * 2 + r.side, r]));
+      for (const r of TG) {
+        const g = GAMES[r.gi], o = tgBy.get(r.gi * 2 + 1 - r.side);
+        r.o = o.s; r.team = r.side ? g.a : g.h; r.opp = r.side ? g.h : g.a;
+        r.home = r.side === 0; r.win = (r.side ? g.as : g.hs) > (r.side ? g.hs : g.as); r.pf = r.s.pts; r.pa = o.s.pts;
+        r.poss = (poss(r.s) + poss(r.o)) / 2; r.date = g.date; r.round = g.round;
+      }
+      const PG = D.pg.map((r, i) => { const x = noGarbage && D.gpg?.[i]; const t = tgBy.get(r[1] * 2 + r[2]); const s0 = line(r, 6); return { pi: r[0], gi: r[1], side: r[2], starter: r[3], min: r[4] - (x ? x[0] : 0), pm: r[5] - (x ? x[1] : 0), s: x ? sub(s0, line(x, 2)) : s0, t }; }).filter((r) => r.min > 0.01);
+      return { TG, tgBy, PG };
+    }
+    const DATA = { all: makeData(false), ng: D.gtg ? makeData(true) : null };
+    let { TG, tgBy, PG } = DATA.all;
     const rounds = [...new Set(GAMES.map((g) => g.round).filter((x) => x != null))].sort((a, b) => a - b);
     const hasRounds = rounds.length > 1;
 
     // ---------- state ----------
     const S = { view: 'players', display: 'table', tab: 'trad', mode: 'game', sort: 'pts', dir: -1,
-      rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '' };
+      rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '', gt: '' };
     if (!compact) { try { const saved = JSON.parse(sessionStorage.getItem('hta-leaders') || 'null'); if (saved && saved.lg === D.league) Object.assign(S, saved.s); } catch { /* ignore */ } }
     if (opts.state) Object.assign(S, opts.state);
     // team given by code (from a link or the search): turn into the index the filters use
@@ -204,7 +211,7 @@
     const playF = el('div', { class: 'filters pl-filters' });
     const count = el('span', { class: 'muted small' });
     const csvBtn = el('button', { type: 'button', class: 'btn ghost', onclick: () => csv() }, 'Download CSV');
-    const resetBtn = el('button', { type: 'button', class: 'btn-ghost', onclick: () => { Object.assign(S, { rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '' }); build(); } }, 'Reset filters');
+    const resetBtn = el('button', { type: 'button', class: 'btn-ghost', onclick: () => { Object.assign(S, { rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '', gt: '' }); build(); } }, 'Reset filters');
     const note = el('p', { class: 'muted small' });
     const body = el('div', {});
     const search = el('input', { type: 'search', placeholder: 'Find a player…', 'aria-label': 'Find a player', oninput: (e) => { S.q = e.target.value.trim().toLowerCase(); draw(); } });
@@ -217,6 +224,7 @@
         sel('res', 'Result', [['', 'Wins and losses'], ['w', 'Wins'], ['l', 'Losses']]),
         sel('last', 'Games', [['0', 'All games'], ['3', 'Last 3'], ['5', 'Last 5'], ['10', 'Last 10']]),
         sel('opp', 'Against', [['', 'Every opponent'], ...teamOpts]),
+        DATA.ng ? sel('gt', 'Garbage time', [['', 'Included'], ['x', 'Left out']]) : null,
         S.view === 'players' ? sel('role', 'Role', [['', 'Starters and bench'], ['s', 'Started'], ['b', 'Off the bench']]) : null);
       search.value = S.q;
       playF.replaceChildren(...(S.view === 'players' ? [
@@ -235,6 +243,7 @@
 
     function draw() {
       save();
+      ({ TG, tgBy, PG } = S.gt === 'x' && DATA.ng ? DATA.ng : DATA.all);
       const tabs = S.view === 'players' ? PT : TT;
       if (!tabs[S.tab]) S.tab = 'trad';
       viewBar.replaceChildren(...[['players', 'Players'], ['teams', 'Teams']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(S.view === k), onclick: () => { if (S.view === k) return; S.view = k; S.tab = 'trad'; S.sort = 'pts'; S.dir = -1; if (S.mode === 'p40' && k === 'teams') S.mode = 'game'; build(); } }, l)));
@@ -268,7 +277,7 @@
       const games = TG.filter(gameOk).length / 2;
       note.textContent = `${Math.round(games)} game${games === 1 ? '' : 's'} match the game filters. Every number is recalculated from the box scores of those games. ` +
         (S.mode === 'p100' ? (S.view === 'players' ? 'Per 100 possessions = per 100 team possessions while he is on the court (estimated from his minutes). ' : 'Per 100 possessions of the team. ') : '') +
-        'Shooting percentages are ranked only with enough attempts.';
+        'Shooting percentages are ranked only with enough attempts.' + (S.gt === 'x' ? ` Garbage time left out: from the moment a game was decided in the 4th quarter (20+ points with 5 minutes or less left, or 25+ with 8 minutes or less, and never back under 12) — ${D.gtNote || ''}` : '');
       // ranks among those shown
       const rank = new Map();
       for (const c of cols) {

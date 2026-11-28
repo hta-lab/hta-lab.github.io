@@ -379,6 +379,28 @@ const teamGameMetrics = (g, side) => {
     p2: t.fga2 ? 100 * t.fgm2 / t.fga2 : 0, p3: t.fga3 ? 100 * t.fgm3 / t.fga3 : 0, fg3m: t.fgm3, fta: t.fta, ft: t.fta ? 100 * t.ftm / t.fta : 0, oreb: t.oreb, dreb: t.dreb, orebPct: 100 * t.oreb / ((t.oreb + o.dreb) || 1), drebPct: 100 * t.dreb / ((t.dreb + o.oreb) || 1),
     ast: t.ast, tov: t.tov, stl: t.stl, blk: t.blk, pf: t.pf, fd: t.fd ?? 0, oTov: o.tov, oFta: o.fta, o3m: o.fgm3, oReb: o.oreb + o.dreb };
 };
+/** Suggested keys to the game against a team: the stats that separate its wins from its losses most, with the line between them.
+ *  Each key: { k, label, thr, dir: 'under'|'over' (for Hapoel's game), recA, recB, val(g) }. */
+// [metric (from their side), label, decimals, the direction that is good for Hapoel]
+const KEYDEF = [['ppp', 'their points per possession', 2, 'under'], ['efg', 'their eFG%', 1, 'under'], ['oefg', 'our eFG%', 1, 'over'], ['tov', 'their turnovers', 1, 'over'], ['oTov', 'our turnovers', 1, 'under'], ['orebPct', 'their offensive rebound %', 1, 'under'], ['drebPct', 'their defensive rebound %', 1, 'under'], ['fta', 'their free-throw attempts', 1, 'under'], ['oFta', 'our free-throw attempts', 1, 'over'], ['fg3m', 'their made threes', 1, 'under'], ['o3m', 'our made threes', 1, 'over'], ['p3', 'their 3P%', 1, 'under'], ['ast', 'their assists', 1, 'under']];
+function keysFor(code, excludeGame) {
+  const gl = games.filter((g) => (g.home.code === code || g.away.code === code) && g.gameCode !== excludeGame);
+  const rows = gl.map((g) => { const side = g.home.code === code ? 'H' : 'A'; const me = side === 'H' ? g.home : g.away, op = side === 'H' ? g.away : g.home; return { m: teamGameMetrics(g, side), w: me.score > op.score }; });
+  const W = rows.filter((r) => r.w), L = rows.filter((r) => !r.w); if (W.length < 2 || L.length < 2) return [];
+  const out = [];
+  for (const [k, label, dp, good] of KEYDEF) {
+    const a = W.map((r) => r.m[k]), b = L.map((r) => r.m[k]), mean = (v) => v.reduce((x, y) => x + y, 0) / v.length;
+    const mw = mean(a), ml = mean(b), all = [...a, ...b], mu = mean(all), sd = Math.sqrt(all.reduce((x, y) => x + (y - mu) ** 2, 0) / all.length) || 1;
+    const eff = (mw - ml) / sd, thr = (mw + ml) / 2;
+    // their wins come with a higher value -> Hapoel wants it under the line, and vice versa
+    const dir = mw > ml ? 'under' : 'over';
+    if (dir !== good) continue; // the data points the wrong way for basketball sense (noise): not a key
+    const above = rows.filter((r) => r.m[k] > thr), below = rows.filter((r) => r.m[k] <= thr), rec = (l) => `${l.filter((r) => r.w).length}–${l.filter((r) => !r.w).length}`;
+    out.push({ k, label, dp, thr, dir, eff, recAbove: rec(above), recBelow: rec(below) });
+  }
+  return out.sort((x, y) => Math.abs(y.eff) - Math.abs(x.eff)).slice(0, 4);
+}
+const keyText = (x, oppName) => `${x.dir === 'under' ? 'Keep' : /^their/.test(x.label) ? 'Push' : 'Get'} ${x.label} ${x.dir === 'under' ? 'under' : 'over'} <strong>${x.thr.toFixed(x.dp)}</strong> <span class="muted small">(${esc(oppName)} is ${x.recAbove} when it is above, ${x.recBelow} when below)</span>`;
 let HAP_SEASON = null;
 function hapSeason() {
   if (HAP_SEASON) return HAP_SEASON;
@@ -489,6 +511,25 @@ ${lines.sort((a, b) => b.p.min - a.p.min).map(({ p, s }) => { const d = s ? p.pi
 <div class="r-date">Generated ${esc(fmtDate(new Date().toISOString().slice(0, 10)))}</div></header>
 <section class="r-sec">${sec('Ups and downs')}<div class="r-two"><div><h3 class="pos">What went well</h3><ul class="ud">${li(ups)}</ul></div><div><h3 class="neg">What went wrong</h3><ul class="ud">${li(downs)}</ul></div></div>
 <p class="muted small">Players compared with their own average this season, the team with Hapoel's average and spread this season (${S.list.length} games), and with ${esc(op.tv)} in this game.</p></section>
+${(() => {
+  const ks = keysFor(op.code, g.gameCode); if (!ks.length) return '';
+  const om = teamGameMetrics(g, side === 'H' ? 'A' : 'H');
+  const items = ks.map((x) => { const v = om[x.k], ok = x.dir === 'under' ? v <= x.thr : v > x.thr; return `<li class="${ok ? 'pos' : 'neg'}">${ok ? '✓' : '✗'} ${keyText(x, opT)} — <strong>${v.toFixed(x.dp)}</strong> in this game</li>`; });
+  const hit = ks.filter((x) => { const v = om[x.k]; return x.dir === 'under' ? v <= x.thr : v > x.thr; }).length;
+  return `<section class="r-sec">${sec('Keys to the game: did we hit them?')}<p>Hapoel hit <strong>${hit} of ${ks.length}</strong> keys. The keys are the numbers that best separate ${esc(opT)}’s wins from its losses in its other games this season.</p><ul class="ud">${items.join('')}</ul></section>`;
+})()}
+${(() => {
+  if (!plays) return '';
+  const pst = periodStintsOf.get(g.gameCode), out = [], sdO = side === 'H' ? 'A' : 'H', clk = (p) => `${p[0] <= 4 ? 'Q' + p[0] : 'OT'} ${p[1]}`;
+  const rr = pst ? runsOf(plays, pst, 8).filter((r) => r.side === sdO).sort((a, b) => b.pts - a.pts) : [];
+  if (rr[0]) { const r = rr[0]; const five = (r.onStart?.[side === 'H' ? 'home' : 'away'] || []).map((id) => nameOf.get(id) || id).join(', '); out.push(`<strong>Their ${r.pts}–0 run</strong>, ${r.period <= 4 ? 'Q' + r.period : 'OT'} ${esc(r.clock0)}–${esc(r.clock1)}${r.oppTov ? ` (${r.oppTov} of our turnovers in it)` : ''}${five ? `. On the court for us: ${esc(five)}` : ''}.`); }
+  const pos = possessions(plays), live = pos.filter((ps) => ps.team === sdO && ps.start === 'steal' && ps.quick > 0);
+  if (live.length) { const pts = live.reduce((a, ps) => a + ps.pts, 0); const who = [...new Set(live.map((ps) => nameOf.get(ps.cause?.pid) || '').filter(Boolean))].slice(0, 4).join(', '); out.push(`<strong>${live.length} live-ball turnovers that became quick points</strong> (${pts} points)${who ? ` — lost by ${esc(who)}` : ''}. Times: ${live.slice(0, 6).map((ps) => { const p = plays.find((q) => q[7] >= ps.t0 - 0.01); return p ? clk(p) : ''; }).filter(Boolean).join(', ')}.`); }
+  const endT = Math.max(...plays.map((p) => p[7])), late = pos.filter((ps) => ps.team === side && ps.t0 >= 2220 && ps.t0 < 2400);
+  if (late.length) { const pts = late.reduce((a, ps) => a + ps.pts, 0), scored = late.filter((ps) => ps.pts > 0).length; out.push(`<strong>Our ${late.length} possessions in the last 3 minutes of the 4th quarter</strong>: ${pts} points, scored on ${scored}. Finished by ${[...new Set(late.map((ps) => nameOf.get(ps.first) || '').filter(Boolean))].slice(0, 4).map(esc).join(', ') || '–'}.`); }
+  void endT;
+  return out.length ? `<section class="r-sec">${sec('Three things to watch on video')}<ol class="ud">${out.map((t) => `<li>${t}</li>`).join('')}</ol></section>` : '';
+})()}
 <section class="r-sec">${sec('How the points came')}${scoreTable}</section>
 <section class="r-sec">${sec('Quarter by quarter')}${quarters || '<p class="muted">No play-by-play for this game.</p>'}</section>
 <section class="r-sec">${sec('Lineups')}${lineups}</section>
@@ -926,14 +967,44 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
   const gl = games.slice().sort((a, b) => a.date.localeCompare(b.date) || a.gameCode - b.gameCode);
   const pIdx = new Map(), P = [];
   const r2 = (v) => Math.round(v * 100) / 100;
-  const tg = [], pg = [];
+  const tg = [], pg = [], gtg = {}, gpg = {};
+  // garbage time: from the first moment in the 4th quarter when the game is decided (20+ with ≤5:00 left, or 25+ with ≤8:00) and the lead never drops under 12 again
+  const GT = { games: 0, neg: 0 };
+  const garbage = (g) => {
+    const raw = rawPbp.get(g.gameCode), pst = periodStintsOf.get(g.gameCode); if (!raw || !pst) return null;
+    const plays = playLog(g, raw).plays; let start = null;
+    for (let i = 0; i < plays.length; i++) {
+      const p = plays[i], t = p[7]; if (t < 1800 || t >= 2400) continue; const m = Math.abs(p[5] - p[6]), left = 2400 - t;
+      if (!((left <= 300 && m >= 20) || (left <= 480 && m >= 25))) continue;
+      if (plays.slice(i).every((q) => Math.abs(q[5] - q[6]) >= 12)) { start = t; break; }
+    }
+    if (start == null) return null;
+    const Z = () => Object.fromEntries(LK.map((k) => [k, 0])), P = new Map(), T = { H: Z(), A: Z() }, MIN = new Map(), PM = new Map();
+    const add = (o, k, v = 1) => { o[k] += v; };
+    for (const p of plays) {
+      if (p[7] <= start) continue; const sd = p[2], id = p[3], ty = p[4]; if (sd !== 'H' && sd !== 'A') continue;
+      const ks = { '2FGM': [['pts', 2], ['fgm2'], ['fga2']], '2FGA': [['fga2']], '3FGM': [['pts', 3], ['fgm3'], ['fga3']], '3FGA': [['fga3']], FTM: [['pts', 1], ['ftm'], ['fta']], FTA: [['fta']], O: [['oreb']], D: [['dreb']], AS: [['ast']], ST: [['stl']], TO: [['tov']], FV: [['blk']], AG: [['blka']], RV: [['fd']] }[ty]
+        || (/^(CM|OF|CMU|CMD|CMT)/.test(ty) && ty !== 'CMTI' ? [['pf']] : null);
+      if (!ks) continue;
+      for (const [k, v = 1] of ks) { add(T[sd], k, v); if (id) { if (!P.has(id)) P.set(id, Z()); add(P.get(id), k, v); } }
+      const pts = ty === '2FGM' ? 2 : ty === '3FGM' ? 3 : ty === 'FTM' ? 1 : 0;
+      if (pts) { const oc = onCourtAt(pst, p[7] - 0.01); for (const x of oc.home || []) PM.set(x, (PM.get(x) || 0) + (sd === 'H' ? pts : -pts)); for (const x of oc.away || []) PM.set(x, (PM.get(x) || 0) + (sd === 'A' ? pts : -pts)); }
+    }
+    for (const sgm of pst) { if (sgm.start == null) continue; const a = Math.max(sgm.start, start), b = Math.min(sgm.start + sgm.secs, 2400); if (b <= a) continue; for (const x of [...sgm.home, ...sgm.away]) MIN.set(x, (MIN.get(x) || 0) + (b - a) / 60); }
+    const pir = (o) => o.pts + o.oreb + o.dreb + o.ast + o.stl + o.blk + o.fd - ((o.fga2 - o.fgm2) + (o.fga3 - o.fgm3) + (o.fta - o.ftm) + o.tov + o.blka + o.pf);
+    for (const o of [...P.values(), T.H, T.A]) o.pir = pir(o);
+    return { P, T, MIN, PM, start };
+  };
   gl.forEach((g, gi) => {
+    const G = garbage(g); if (G) GT.games++;
     [[g.home, 0], [g.away, 1]].forEach(([s, side]) => {
       const tmin = s.players.reduce((a, p) => a + (p.min || 0), 0);
+      if (G) { const sd = side ? 'A' : 'H', ids = new Set(s.players.map((p) => p.id)); const gm = [...G.MIN.entries()].filter(([id]) => ids.has(id)).reduce((a, [, v]) => a + v, 0); gtg[tg.length] = [r2(gm), ...LK.map((k) => G.T[sd][k])]; if (LK.some((k) => (s.totals[k] || 0) - G.T[sd][k] < 0 && k !== 'pir')) GT.neg++; }
       tg.push([gi, side, ...LK.map((k) => s.totals[k] || 0), r2(tmin)]);
       for (const p of s.players) {
         if (!(p.min > 0)) continue;
         if (!pIdx.has(p.id)) { const pr = players.find((q) => q.id === p.id); const pe = pr ? findPerson(peopleIndex, pr) : null; pIdx.set(p.id, P.length); P.push([p.id, p.name, playerHref(p.id), pe?.position || '', pe?.birthDate ? ageOn(pe.birthDate, todayISO) : null, pe?.height || null, pe?.country || '', String(p.number || pe?.dorsal || '')]); }
+        if (G && (G.MIN.get(p.id) || G.P.has(p.id))) { const o = G.P.get(p.id) || Object.fromEntries(LK.map((k) => [k, 0])); gpg[pg.length] = [r2(Math.min(p.min, G.MIN.get(p.id) || 0)), G.PM.get(p.id) || 0, ...LK.map((k) => o[k] || 0)]; if (LK.some((k) => (p[k] || 0) - (o[k] || 0) < 0 && k !== 'pir' && k !== 'pf')) GT.neg++; }
         pg.push([pIdx.get(p.id), gi, side, p.starter ? 1 : 0, r2(p.min), p.pm || 0, ...LK.map((k) => p[k] || 0)]);
       }
     });
@@ -942,12 +1013,16 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
     league: cfg.shortName || (IS_EL ? 'EuroLeague' : cfg.LEAGUE), keys: LK, hap: HAP_GAME_CODE || cfg.hapoelCode || 'HTA',
     teams: teams.map((t) => [t.code, titleCase(t.name), t.tv, crests.get(t.code) || '', teamHref(t.code)]),
     games: gl.map((g) => [g.gameCode, g.date, g.round || null, tIdx.get(g.home.code), tIdx.get(g.away.code), g.home.score, g.away.score, gameHref(g.gameCode)]),
-    tg, p: P, pg
+    tg, p: P, pg, ...(GT.games ? { gtg, gpg, gtNote: `${GT.games} games had garbage time.` } : {})
   }));
+  if (GT.games) console.log(`Garbage time: ${GT.games} games; lines that would go below zero: ${GT.neg}`);
   writePage('leaders.html', 'Leaderboards', `<div id="leaders-app"><p class="muted">Loading the leaderboards…</p></div>`, 'leaders.html',
     cover({ kicker: esc(roundLine), title: 'Leaderboards', lede: 'Players and teams, every stat — traditional, shooting, advanced, defense, opponents and four factors. Filter by rounds, home or away, wins or losses, the last N games, opponent, starters or bench, team, position, age, height and nationality: every number is recalculated. Per game, totals, per 40 minutes or per 100 possessions; table or top-10 boards; download as CSV.' }),
     { scripts: `<script src="leaders.js?v=${assetVersion()}" defer></script>` });
   copyFileSync('static/leaders.js', join(OUT, 'leaders.js'));
+  writePage('monthly.html', 'Monthly development', '<section class="card"><div id="monthly-app"><p class="muted">Loading…</p></div></section>', 'monthly.html',
+    cover({ kicker: esc(roundLine), title: 'Monthly development', lede: 'Every player’s numbers month by month — who is improving and who is fading.' }), { scripts: `<script src="monthly.js?v=${assetVersion()}" defer></script>` });
+  copyFileSync('static/monthly.js', join(OUT, 'monthly.js'));
   console.log(`✓ Leaderboards: ${P.length} players, ${pg.length} player-games, ${tg.length} team-games`);
 }
 // ---- Player stats tool data (player-stats.json): everything we have for every player ----
@@ -3105,6 +3180,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
 <div id="avail-note" class="no-print"></div>
 <section class="card gd-end"><h2>End-of-game sheet — ${esc(ON)}</h2>${endSheet}</section>
 ${(() => { const h = INS?.habitFor(oc); if (!h) return ''; return `<section class="card"><h2>${esc(ON)} coach habits</h2><div class="r-grid"><div class="rs"><span>Timeouts per game</span><b>${h.toG.toFixed(1)}</b></div><div class="rs"><span>Calls a timeout after a 6+ run</span><b>${h.run6 == null ? '–' : Math.round(100 * h.run6) + '%'}</b></div><div class="rs"><span>Our run before his timeout (avg)</span><b>${h.avgRun == null ? '–' : h.avgRun.toFixed(1)} pts</b></div><div class="rs"><span>First substitution (Q1 clock)</span><b>${INS.clk(h.firstSub)}</b></div><div class="rs"><span>Starters' Q1 minutes</span><b>${h.sq == null ? '–' : (h.sq / 60).toFixed(1)}</b></div><div class="rs"><span>Players used in last 5 min of close games</span><b>${h.lateUsed == null ? '–' : h.lateUsed.toFixed(1)}</b></div></div><p class="muted small"><a href="coach-habits.html">Every coach</a> · <a href="team-${safe(oc)}-passing.html">${esc(ON)} passing network</a></p></section>`; })()}
+${(() => { const ks = keysFor(oc); return ks.length ? `<section class="card"><h2>Keys to the game (automatic)</h2><p class="muted">The numbers that best separate ${esc(ON)}’s wins from its losses this season, with the line between them. After the game, the Hapoel game report checks each one.</p><ol class="ud">${ks.map((x) => `<li>${keyText(x, ON)}</li>`).join('')}</ol><p class="muted small">Your own keys: <a href="keys.html">Keys to the game &amp; season goals</a>.</p></section>` : ''; })()}
 ${rot ? `<section class="card"><h2>When ${esc(ON)} rest their players</h2>${restStrip(rot)}</section>` : ''}
 ${(() => { const G = INS?.GM; if (!G) return ''; const a = G.ato(oc), d = G.adj(oc); if (!a || !a.n) return ''; const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : '–'), sg = (v) => (Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) : '–'); return `<section class="card"><h2>${esc(ON)} after timeouts and adjustments</h2><div class="r-grid"><div class="rs"><span>Points per possession after their timeouts</span><b>${f2(a.pts / a.n)} <small>normal ${f2(a.base / a.bn)} · ${a.n} times</small></b></div><div class="rs"><span>Last 2 min after their timeouts</span><b>${a.late ? f2(a.lpts / a.late) : '–'} <small>${a.late} times</small></b></div>${d ? `<div class="rs"><span>3rd quarter when trailing at half</span><b>${d.tr ? sg(d.trQ3 / d.tr) : '–'} <small>${d.tr} games</small></b></div><div class="rs"><span>New starting five after a loss</span><b>${d.nL ? Math.round(100 * d.chL / d.nL) + '%' : '–'}</b></div>` : ''}</div><h3>Who finishes their ATO plays</h3>${G.finTable(oc)}<p class="muted small"><a href="game-management.html">Game management: every team</a></p></section>`; })()}
 <!--DOMESTIC:${esc(oc)}-->
