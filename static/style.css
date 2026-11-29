@@ -1193,3 +1193,7 @@ table.cal td,table.cal td *{white-space:normal;overflow-wrap:anywhere}
 .ch-grid{grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
 @media (max-width:520px){.ch-grid{grid-template-columns:1fr}.ch-z div{grid-template-columns:7em 1fr 2.6em}.ch-z div .small{display:none}}
 .pp-row .pp-p{font-size:.78rem}
+.tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.6rem}
+.tool{display:block;border:1px solid var(--line,#e3e3e8);border-radius:10px;padding:.6rem .8rem;text-decoration:none;color:inherit;background:#fff}
+.tool:hover{border-color:var(--accent,#c8102e)}.tool strong{display:block;color:var(--accent,#c8102e)}.tool span{font-size:.82rem;color:var(--muted,#666)}
+.tool[hidden],.card[hidden]{display:none!important}
