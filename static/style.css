@@ -1152,3 +1152,7 @@ tr.sr-hl td{background:#fff3c4 !important;font-weight:700}
 .mp-out{margin:.6rem 0 1rem}
 .ld-sp{display:inline-flex;gap:2px;align-items:flex-end;height:24px}.ld-sp i{display:block;width:7px;background:var(--accent,#c8102e);opacity:.75;border-radius:1px}
 .warn{color:#b26a00;font-weight:600}
+.ld-steps{font-size:1.05rem;line-height:1.7}
+.ld-legend{display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;margin:.6rem 0;font-size:.92rem}
+.ld-ex{background:var(--bg-soft,#f6f6f8);border-left:4px solid var(--accent,#c8102e);padding:.6rem 1rem;border-radius:6px;margin:.8rem 0}
+.ld-ex ol{margin:.3rem 0 0}

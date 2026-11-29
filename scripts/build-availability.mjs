@@ -245,20 +245,30 @@ function loadPage() {
   const weeks = [0, 1, 2, 3, 4, 5].map((w) => ({ from: T0 - (w * 7 + 6) * dayMs, to: T0 - w * 7 * dayMs })).reverse();
   const rows = [...P.values()].map((p) => {
     const a = p.apps.filter((x) => inWin(x.date, 7)).reduce((s, x) => s + x.min, 0), c28 = p.apps.filter((x) => inWin(x.date, 28)).reduce((s, x) => s + x.min, 0), c = c28 / 4;
-    const r = c >= 20 ? a / c : null, g7 = p.apps.filter((x) => inWin(x.date, 7) && x.min > 0).length;
+    const r = Math.round(c) >= 20 ? a / c : null, pc = r == null ? null : Math.round(100 * (r - 1)), g7 = p.apps.filter((x) => inWin(x.date, 7) && x.min > 0).length;
     const wk = weeks.map((w) => p.apps.filter((x) => D(x.date) >= w.from && D(x.date) <= w.to).reduce((s, x) => s + x.min, 0));
-    const flag = r == null ? null : r >= 1.5 ? ['Spike', 'neg'] : r >= 1.3 ? ['Rising', 'warn'] : r <= 0.6 && c >= 40 ? ['Well below usual', 'muted'] : null;
+    const flag = r == null ? null : pc >= 50 ? ['Much more than usual', 'neg'] : pc >= 30 ? ['More than usual', 'warn'] : pc <= -40 && c >= 40 ? ['Much less than usual', 'muted'] : ['Normal', 'pos'];
     return { ...p, a, c, r, g7, wk, flag, season: p.apps.reduce((s, x) => s + x.min, 0) };
   }).filter((p) => p.season >= 30).sort((x, y) => (y.r ?? -1) - (x.r ?? -1));
   const mx = Math.max(...rows.flatMap((p) => p.wk), 1);
   const spark = (wk) => `<span class="ld-sp">${wk.map((v) => `<i style="height:${Math.max(2, Math.round(22 * v / mx))}px" title="${Math.round(v)} min"></i>`).join('')}</span>`;
-  const body = `<section class="card"><h2>Hapoel going into the next games</h2><div class="r-grid"><div class="rs"><span>Games in the last 7 days</span><b>${games7}</b></div><div class="rs"><span>Travel in the last 7 days</span><b>${km7 ? km7.toLocaleString('en-US') + ' km' : 'none'}</b></div><div class="rs"><span>Players with a spike (1.5+)</span><b>${rows.filter((p) => p.flag?.[0] === 'Spike').length}</b></div></div>
-<p class="muted small">As of Hapoel’s last game, <strong>${esc(fmtDate(asOf))}</strong>, EuroLeague and Winner League together.</p></section>
-<section class="card"><h2>Load by player</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Last 7 days (min)</th><th class="num">Weekly average, last 28 days</th><th class="num">Ratio</th><th>Flag</th><th class="num">Games last 7 days</th><th>Last 6 weeks</th><th class="num">Season minutes</th></tr></thead><tbody>
-${rows.map((p) => `<tr data-pname="${esc(pkey(p.name))}"${p.flag?.[0] === 'Spike' ? ' class="hap-row"' : ''}><td><strong>${esc(p.name)}</strong></td><td class="num">${Math.round(p.a)}</td><td class="num">${p.c.toFixed(0)}</td><td class="num"><strong>${p.r == null ? '–' : p.r.toFixed(2)}</strong></td><td>${p.flag ? `<span class="${p.flag[1]}">${p.flag[0]}</span>` : ''}</td><td class="num">${p.g7}</td><td>${spark(p.wk)}</td><td class="num">${Math.round(p.season)}</td></tr>`).join('')}</tbody></table></div>
-<p class="muted small">Ratio = minutes in the last 7 days ÷ the weekly average of the last 28 days (the acute:chronic workload ratio). Around 0.8–1.3 is the usual range; 1.5 and over is a spike, the zone the sports-science literature links to more soft-tissue injuries. Shown only with at least 20 minutes a week over the last 28 days. Minutes only — practice load, travel fatigue and medical information are not in the data, so this is a prompt to talk to the medical staff, not a diagnosis.</p></section>`;
+  const pctS = (r) => (r == null ? '–' : Math.round(100 * (r - 1)) === 0 ? 'same' : `${r > 1 ? '+' : '−'}${Math.abs(Math.round(100 * (r - 1)))}%`);
+  const ex = rows.find((p) => p.r != null) || null;
+  const exHtml = ex ? `<div class="ld-ex"><strong>Example — ${esc(ex.name)}:</strong><ol><li>Minutes in the last 4 weeks: <strong>${Math.round(ex.c * 4)}</strong> → a normal week for him = ${Math.round(ex.c * 4)} ÷ 4 = <strong>${Math.round(ex.c)} minutes</strong>.</li><li>Minutes in the last 7 days: <strong>${Math.round(ex.a)}</strong>.</li><li>${Math.round(ex.a)} compared with ${Math.round(ex.c)} = <strong>${pctS(ex.r)}</strong> ${ex.r >= 1 ? 'more' : 'less'} than his normal week → <strong class="${ex.flag[1]}">${ex.flag[0]}</strong>.</li></ol></div>` : '';
+  const body = `<section class="card"><h2>How it works — in 3 steps</h2><ol class="ld-steps">
+<li><strong>A normal week</strong> for each player = his minutes in the last 4 weeks ÷ 4.</li>
+<li><strong>This week</strong> = his minutes in the last 7 days (EuroLeague + Winner League together).</li>
+<li><strong>Compare them.</strong> The bigger the jump over his normal week, the higher the risk.</li></ol>
+<div class="ld-legend"><span><b class="pos">Normal</b> from 39% less to 29% more</span><span><b class="warn">More than usual</b> 30–49% more</span><span><b class="neg">Much more than usual</b> 50% more or above — talk to the medical staff</span><span><b class="muted">Much less than usual</b> 40%+ less (back from injury or rested — careful with a sudden big load)</span></div>
+${exHtml}
+<p class="muted small">Why: sports-science studies find that injuries rise when the load jumps well above what the body is used to (the “acute:chronic workload ratio”). Here “load” is game minutes only — practices, travel and medical information are not in the data. Players averaging under 20 minutes a week are not rated.</p></section>
+<section class="card"><h2>This week</h2><div class="r-grid"><div class="rs"><span>Games in the last 7 days</span><b>${games7}</b></div><div class="rs"><span>Travel in the last 7 days</span><b>${km7 ? km7.toLocaleString('en-US') + ' km' : 'none'}</b></div><div class="rs"><span>Much more than usual</span><b>${rows.filter((p) => p.flag?.[1] === 'neg').length} player${rows.filter((p) => p.flag?.[1] === 'neg').length === 1 ? '' : 's'}</b></div></div>
+<p class="muted small">Up to Hapoel’s last game, <strong>${esc(fmtDate(asOf))}</strong>.</p></section>
+<section class="card"><h2>Every player</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th>Status</th><th class="num">Minutes, last 7 days</th><th class="num">Normal week</th><th class="num">Difference</th><th class="num">Games, last 7 days</th><th>Minutes per week, last 6 weeks</th></tr></thead><tbody>
+${rows.map((p) => `<tr data-pname="${esc(pkey(p.name))}"${p.flag?.[1] === 'neg' ? ' class="hap-row"' : ''}><td><strong>${esc(p.name)}</strong></td><td>${p.flag ? `<strong class="${p.flag[1]}">${p.flag[0]}</strong>` : '<span class="muted small">not rated (few minutes)</span>'}</td><td class="num"><strong>${Math.round(p.a)}</strong></td><td class="num">${Math.round(p.c)}</td><td class="num"><strong>${pctS(p.r)}</strong></td><td class="num">${p.g7}</td><td>${spark(p.wk)}</td></tr>`).join('')}</tbody></table></div>
+<p class="muted small">The small bars: minutes in each of the last 6 weeks, oldest on the left — the last bar is this week.</p></section>`;
   const html = page({ title: 'Load and risk', cfg: { ...base, LEAGUE: 'el', root: '' }, info: { games: EL.games.length, lastDate: EL.games.at(-1)?.[0], lastRound: null }, active: 'load.html', sample: false, body,
-    hero: `<section class="cover"><div class="wrap"><div><div class="kicker">Hapoel · both competitions</div><h1>Load and risk</h1><p class="lede">Minutes in the last 7 days against the usual week, for every Hapoel player — who is spiking and who has been resting.</p></div></div></section>` });
+    hero: `<section class="cover"><div class="wrap"><div><div class="kicker">Hapoel · both competitions</div><h1>Load and risk</h1><p class="lede">Is anyone playing much more than his normal week? This week’s minutes against each player’s normal week, in plain numbers.</p></div></div></section>` });
   writeFileSync(join(SITE, 'load.html'), html);
   return { rows, asOf, games7, km7 };
 }
@@ -282,7 +292,7 @@ try {
 <div class="r-grid"><div class="rs"><span>Hapoel before the game</span><b>${rt(gH)}</b></div><div class="rs"><span>${esc(tn(oc))} before the game</span><b>${rt(gO)}</b></div></div>
 <p><strong>Out / doubtful — ${esc(tn(oc))}:</strong> ${outs(oc)}</p><p><strong>Out / doubtful — Hapoel:</strong> ${outs(EL.hap)}</p>
 <p class="no-print"><a href="gameday-next.html">Game-day pack</a> · <a href="cards.html">Scouting cards</a> · <a href="team-HTA-tempo.html">Transition &amp; tempo</a> · <a href="team-HTA-rotation.html">Rotation, fatigue &amp; fouls</a> · <a href="fastbreak.html">Fast breaks ranking</a></p>
-${LOAD ? `<p><strong>Load:</strong> ${LOAD.rows.filter((p) => p.flag && p.flag[0] !== 'Well below usual').map((p) => `${esc(p.name)} <span class="muted small">(${p.r.toFixed(2)}, ${p.flag[0].toLowerCase()})</span>`).join(', ') || '<span class="muted">no player above his usual week</span>'} · <a href="load.html">Load and risk</a></p>` : ''}
+${LOAD ? `<p><strong>Load:</strong> ${LOAD.rows.filter((p) => p.flag && (p.flag[1] === 'neg' || p.flag[1] === 'warn')).map((p) => `${esc(p.name)} <span class="muted small">(+${Math.round(100 * (p.r - 1))}% over his normal week)</span>`).join(', ') || '<span class="muted">no player well above his normal week</span>'} · <a href="load.html">Load and risk</a></p>` : ''}
 <p class="muted small">Injuries from the media report${MEDIA?.updated ? ' of ' + esc(fmtDate(MEDIA.updated)) : ''}; staff marks on the injury page override it.</p></section>`;
       html = html.replace('<section class="card"><h2>The week ahead</h2>', card + '\n<section class="card"><h2>The week ahead</h2>');
       writeFileSync(wf, html); console.log('✓ Weekly brief: next game at a glance');
