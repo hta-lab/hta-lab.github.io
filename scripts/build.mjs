@@ -41,7 +41,8 @@ const files = readdirSync(dataDir).filter((f) => f.endsWith('.json') && !f.start
 const rawPbp = new Map();
 const rawShots = new Map();
 const COACHES = new Map(); // gameCode -> { teamCode: coach name }
-let games = files.map((f) => { const raw = JSON.parse(readFileSync(join(dataDir, f))); const g = parseGame(raw); if (raw.pbp) rawPbp.set(g.gameCode, raw.pbp); { const h = raw.header || {}; if (h.CoachA || h.CoachB) COACHES.set(g.gameCode, { [String(h.CodeTeamA || '').trim()]: h.CoachA ? formatName(h.CoachA) : '', [String(h.CodeTeamB || '').trim()]: h.CoachB ? formatName(h.CoachB) : '' }); } if (Array.isArray(raw.shots) && raw.shots.length) rawShots.set(g.gameCode, raw.shots); return g; });
+const VENUES = new Map(); // gameCode -> arena, as the official game header names it
+let games = files.map((f) => { const raw = JSON.parse(readFileSync(join(dataDir, f))); const g = parseGame(raw); if (raw.pbp) rawPbp.set(g.gameCode, raw.pbp); { const h = raw.header || {}; if (h.Stadium) VENUES.set(g.gameCode, String(h.Stadium).trim()); if (h.CoachA || h.CoachB) COACHES.set(g.gameCode, { [String(h.CodeTeamA || '').trim()]: h.CoachA ? formatName(h.CoachA) : '', [String(h.CodeTeamB || '').trim()]: h.CoachB ? formatName(h.CoachB) : '' }); } if (Array.isArray(raw.shots) && raw.shots.length) rawShots.set(g.gameCode, raw.shots); return g; });
 if (cfg.dropInvalid) {
   // Secondary leagues: a game that fails the checks is left out (and reported) instead of stopping the build.
   games = games.filter((g) => { const e = validateGame(g); if (e.length) console.warn(`Left out game ${g.gameCode}: ${e[0]}`); return !e.length; });
@@ -2028,8 +2029,8 @@ const pkey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 // Compact game log for the cross-league pages (injury report, opponents' domestic games): scripts/build-availability.mjs
 writeFileSync(join(OUT, 'gamelog.json'), JSON.stringify({ league: LEAGUE, name: cfg.leagueName || cfg.shortName || LEAGUE, short: cfg.shortName || LEAGUE, hap: HAP_GAME_CODE || null,
   teams: Object.fromEntries(teams.map((t) => [t.code, [titleCase(t.name), t.tv]])),
-  upcoming: upcoming.slice(0, 60).map((x) => [x.utc || null, x.h.code, x.a.code, x.r || null, Number(x.c) || null]),
-  games: sortedGames.map((g) => [g.date, g.gameCode, g.round ?? null, g.home.code, g.home.score, g.away.code, g.away.score, [...g.home.players.map((q) => [q.name, g.home.code, +(q.min || 0).toFixed(1), q.pts, q.reb, q.ast, q.pir, q.id]), ...g.away.players.map((q) => [q.name, g.away.code, +(q.min || 0).toFixed(1), q.pts, q.reb, q.ast, q.pir, q.id])]]) }));
+  upcoming: upcoming.slice(0, 60).map((x) => [x.utc || null, x.h.code, x.a.code, x.r || null, Number(x.c) || null, x.venue || null]),
+  games: sortedGames.map((g) => [g.date, g.gameCode, g.round ?? null, g.home.code, g.home.score, g.away.code, g.away.score, [...g.home.players.map((q) => [q.name, g.home.code, +(q.min || 0).toFixed(1), q.pts, q.reb, q.ast, q.pir, q.id]), ...g.away.players.map((q) => [q.name, g.away.code, +(q.min || 0).toFixed(1), q.pts, q.reb, q.ast, q.pir, q.id])], VENUES.get(g.gameCode) || null]) }));
 // Staff store (availability marks, keys to the game, season goals): encrypted with the team password, see static/staff.js
 const STAFF_CFG = JSON.stringify({ salt: cfg.internal?.salt, iterations: cfg.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || cfg.internal?.repo || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: IS_EL ? '' : '../', comp: LEAGUE }).replace(/</g, '\\u003c');
 const STAFF_TAG = `<script>window.HTA_STAFF_CFG = ${STAFF_CFG};</script><script src="${IS_EL ? '' : '../'}staff.js?v=${assetVersion()}" defer></script>`;
