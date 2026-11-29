@@ -1177,3 +1177,4 @@ table.cal td,table.cal td *{white-space:normal;overflow-wrap:anywhere}
 .sf-b ol{list-style:none;margin:0;padding:0}.sf-b li{display:flex;gap:.45rem;align-items:baseline;padding:.18rem .3rem;border-bottom:1px solid var(--line,#eee)}
 .sf-b li .small{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sf-b li .num.muted{width:1.6em}
 .sf-b li.hap-row{background:rgba(200,16,46,.08);font-weight:600}
+.sf-more summary{cursor:pointer;color:var(--accent,#c8102e);font-weight:600;font-size:.85rem;padding:.35rem .3rem}
