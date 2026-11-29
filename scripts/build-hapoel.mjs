@@ -535,5 +535,55 @@ for (const f of ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-
 <script type="application/json" id="recruit-leagues">${JSON.stringify(leaguesForBrain).replace(/</g, '\\u003c')}</script>`,
     hero: null, scripts: `<script src="recruit.js?v=${assetVersion()}" defer></script>` }));
 }
+// ---- Monthly calendar: every Hapoel game (both competitions) and the players' birthdays ----
+{
+  const TZ = 'Asia/Jerusalem';
+  const dayIL = (utc) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(utc));
+  const timeIL = (utc) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(utc));
+  const cap = (s) => String(s).toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+  const nice = (n) => { const [l, f] = String(n).split(','); return cap(`${(f || '').trim()} ${(l || '').trim()}`.trim()); };
+  const venueName = (v) => (v ? cap(v).replace(/\b(Bmw|Sap|Oaka|Ldlc)\b/g, (w) => w.toUpperCase()) : '');
+  const G = sched.filter((x) => x.utc).map((x) => ({ d: dayIL(x.utc), t: x.ok ? timeIL(x.utc) : null, c: x.c, home: x.home, opp: x.opp, oc: x.oc, crest: x.crest, res: x.res, href: x.href, venue: venueName(x.venue), rn: x.rn, utc: x.utc, ok: x.ok }));
+  // birthdays: Hapoel players in the official rosters of both competitions (one entry per person)
+  const B = new Map();
+  for (const C of COMPS) { let raw = []; try { raw = JSON.parse(readFileSync(join(C.dir, '_people.json'))); } catch { raw = []; }
+    for (const p of raw) { if (p.club !== C.code || !p.birthDate || p.active === false) continue; const first = String(p.name).split(',')[1]?.trim().toUpperCase() || ''; const k = p.birthDate + '|' + first; if (!B.has(k)) B.set(k, { name: nice(p.name), born: p.birthDate.slice(0, 10), num: p.dorsal || '' }); } }
+  const BD = [...B.values()].sort((a, b) => a.born.slice(5).localeCompare(b.born.slice(5)));
+  const first = G.length ? G[0].d.slice(0, 7) : today.slice(0, 7), last = G.length ? G[G.length - 1].d.slice(0, 7) : today.slice(0, 7);
+  const months = []; for (let [y, m] = first.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= last; m === 12 ? (y++, m = 1) : m++) months.push([y, m]);
+  const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const cell = (y, m, d) => {
+    const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const gs = G.filter((g) => g.d === iso), bs = BD.filter((b) => b.born.slice(5) === iso.slice(5));
+    const items = gs.map((g) => { const win = g.res && g.res[0] > g.res[1];
+      return `<div class="cal-g cal-${g.c}${g.home ? ' cal-home' : ''}">${compBadge(g.c)} <strong>${g.home ? 'vs' : '@'} ${esc(g.opp)}</strong><br><span class="small">${g.res ? `<a href="${g.href}" class="${win ? 'pos' : 'neg'}"><strong>${win ? 'W' : 'L'} ${g.res[0]}–${g.res[1]}</strong></a>` : (g.t ? `${g.t}` : '<span class="muted">time TBC</span>')}${g.venue ? ` · ${esc(g.venue)}` : ''}</span></div>`; }).join('')
+      + bs.map((b) => `<div class="cal-b">🎂 <strong>${esc(b.name)}</strong> <span class="small">turns ${y - Number(b.born.slice(0, 4))}</span></div>`).join('');
+    return `<td class="${gs.length ? 'has-g' : ''}${bs.length ? ' has-b' : ''}" data-day="${iso}"><div class="cal-d">${d}</div>${items}</td>`;
+  };
+  const monthHtml = ([y, m]) => {
+    const start = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), len = new Date(Date.UTC(y, m, 0)).getUTCDate(); // Sunday first
+    const cells = []; for (let i = 0; i < start; i++) cells.push('<td class="cal-empty"></td>'); for (let d = 1; d <= len; d++) cells.push(cell(y, m, d)); while (cells.length % 7) cells.push('<td class="cal-empty"></td>');
+    const rows = []; for (let i = 0; i < cells.length; i += 7) rows.push(`<tr>${cells.slice(i, i + 7).join('')}</tr>`);
+    const key = `${y}-${String(m).padStart(2, '0')}`, gm = G.filter((g) => g.d.startsWith(key)), done = gm.filter((g) => g.res), w = done.filter((g) => g.res[0] > g.res[1]).length;
+    const bm = BD.filter((b) => b.born.slice(5, 7) === key.slice(5));
+    return `<section class="card cal-month" data-month="${key}"><div class="cal-head"><button type="button" class="btn ghost small cal-prev" aria-label="Previous month">‹</button><h2>${MN[m - 1]} ${y}</h2><button type="button" class="btn ghost small cal-next" aria-label="Next month">›</button></div>
+<p class="muted small">${gm.length} game${gm.length === 1 ? '' : 's'} (${gm.filter((g) => g.c === 'el').length} EuroLeague, ${gm.filter((g) => g.c === 'il').length} Winner League)${done.length ? ` · ${w}–${done.length - w} so far` : ''}${bm.length ? ` · birthdays: ${bm.map((b) => esc(b.name.split(' ').slice(-1)[0]) + ' ' + Number(b.born.slice(8))).join(', ')}` : ''}</p>
+<div class="scroll"><table class="cal"><thead><tr>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => `<th>${d}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`;
+  };
+  const icsData = { games: G.map((g) => [g.utc, g.ok ? 1 : 0, `${g.c === 'el' ? 'EL' : 'IL'}: Hapoel ${g.home ? 'vs' : 'at'} ${g.opp}`, g.venue, g.res ? `${g.res[0] > g.res[1] ? 'W' : 'L'} ${g.res[0]}–${g.res[1]}` : '']), birthdays: BD.map((b) => [b.born, b.name]) };
+  const bdList = `<section class="card"><h2>All birthdays</h2><div class="cal-bl">${BD.map((b) => `<div><span class="num">${Number(b.born.slice(8))} ${MN[Number(b.born.slice(5, 7)) - 1].slice(0, 3)}</span> 🎂 <strong>${esc(b.name)}</strong> <span class="muted small">born ${Number(b.born.slice(0, 4))}</span></div>`).join('')}</div>
+<p class="muted small">From the official EuroLeague and Winner League rosters (${BD.length} players). New signings appear after the next update.</p></section>`;
+  writeFileSync(join(OUT, 'calendar.html'), page({ title: 'Calendar', cfg, info, active: 'index.html', sample: false,
+    body: `<div class="cal-top no-print"><div class="seg" role="group" aria-label="Show"><button type="button" data-f="all" aria-pressed="true">Everything</button><button type="button" data-f="el" aria-pressed="false">EuroLeague</button><button type="button" data-f="il" aria-pressed="false">Winner League</button><button type="button" data-f="b" aria-pressed="false">Birthdays</button></div>
+<button type="button" class="btn ghost small" id="cal-today">This month</button> <button type="button" class="btn ghost small" id="cal-all">Show all months</button> <button type="button" class="btn small" id="cal-ics">Add to my phone calendar (.ics)</button> <button type="button" class="btn ghost small" onclick="window.print()">Print</button></div>
+${months.map(monthHtml).join('\n')}
+${bdList}
+<p class="muted small">Times are Israel time. <span class="comp-tag comp-el">EL</span> EuroLeague · <span class="comp-tag comp-il">IL</span> Winner League · tinted = home game. Results link to the game report.</p>
+<script type="application/json" id="cal-ics-data">${JSON.stringify(icsData).replace(/</g, '\\u003c')}</script>`,
+    hero: `<section class="cover"><div class="wrap"><div><div class="kicker">Hapoel Tel Aviv 2026–27</div><h1>Calendar</h1><p class="lede">Every game in both competitions, month by month, with the players’ birthdays.</p></div></div></section>`,
+    scripts: `<script src="calendar.js?v=${assetVersion()}" defer></script>` }));
+  copyFileSync('static/calendar.js', join(OUT, 'calendar.js'));
+  console.log(`✓ Calendar: ${months.length} months, ${G.length} games, ${BD.length} birthdays`);
+}
 writeFileSync(join(OUT, 'index.html'), page({ title: 'Hapoel Tel Aviv', cfg, info, active: 'index.html', sample: false, body, hero, scripts: `<script src="hapoel.js?v=${assetVersion()}" defer></script>` }));
 console.log(`✓ Hapoel home page: ${gameRows.length} games (${ACTIVE.map((C) => `${C.short} ${C.mine.length}`).join(', ')}), ${people.size} players, ${lineupGames.size} games with lineups`);
