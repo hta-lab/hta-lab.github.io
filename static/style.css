@@ -1197,3 +1197,5 @@ table.cal td,table.cal td *{white-space:normal;overflow-wrap:anywhere}
 .tool{display:block;border:1px solid var(--line,#e3e3e8);border-radius:10px;padding:.6rem .8rem;text-decoration:none;color:inherit;background:#fff}
 .tool:hover{border-color:var(--accent,#c8102e)}.tool strong{display:block;color:var(--accent,#c8102e)}.tool span{font-size:.82rem;color:var(--muted,#666)}
 .tool[hidden],.card[hidden]{display:none!important}
+.ch-scout{background:#f6f7fa;border-left:4px solid #1d2433;border-radius:6px;padding:.4rem .8rem;margin:.5rem 0}
+.ch-scout h4{margin:.2rem 0}.ch-scout ul{margin:.2rem 0;padding-left:1.1rem;font-size:.88rem;line-height:1.45}

@@ -3242,10 +3242,12 @@ ${filt('zones')}<div class="scroll"><table class="rtab sortable" data-t="zones">
     // raw percentile (0 = lowest, 100 = highest) within his position (25+ players), else the whole league
     const byG = new Map(); for (const p of rated) { const g = grpOf(p.id) || '_'; if (!byG.has(g)) byG.set(g, []); byG.get(g).push(p); }
     const rawP = (p, k) => { const v = vals.get(p.id)[k]; if (v == null) return null; const g = grpOf(p.id); const ref = (g && byG.get(g)?.length >= 25 ? byG.get(g) : rated).map((q) => vals.get(q.id)[k]).filter((x) => x != null); let lo = 0, eq = 0; for (const x of ref) { if (x < v) lo++; else if (x === v) eq++; } return Math.round(100 * (lo + eq / 2) / ref.length); };
+    const NOTES = (() => { try { return IS_EL ? JSON.parse(readFileSync('media/player-notes-el.json', 'utf8')) : {}; } catch { return {}; } })();
     const out = [];
     for (const p of players.filter((q) => q.gp >= 1)) {
       const person = findPerson(peopleIndex, p), team = teams.find((t) => t.code === p.team);
-      const base = { id: p.id, n: p.name, t: p.team, tn: team ? titleCase(team.name) : p.team, h: playerHref(p.id), pos: person?.position || '', g: grpOf(p.id), ht: person?.height || null, age: person?.birthDate ? ageOn(person.birthDate, today0) : null, nat: person?.country || '', gp: p.gp, mpg: +p.mpg.toFixed(1), ppg: +p.ppg.toFixed(1), rpg: +p.rpg.toFixed(1), apg: +p.apg.toFixed(1), hap: p.team === HAP_GAME_CODE ? 1 : 0 };
+      const nt = NOTES[p.id];
+      const base = { nt: nt?.bullets?.length ? nt.bullets : null, md: nt?.media ? 1 : 0, src: nt?.sources?.slice(0, 4) || null, id: p.id, n: p.name, t: p.team, tn: team ? titleCase(team.name) : p.team, h: playerHref(p.id), pos: person?.position || '', g: grpOf(p.id), ht: person?.height || null, age: person?.birthDate ? ageOn(person.birthDate, today0) : null, nat: person?.country || '', gp: p.gp, mpg: +p.mpg.toFixed(1), ppg: +p.ppg.toFixed(1), rpg: +p.rpg.toFixed(1), apg: +p.apg.toFixed(1), hap: p.team === HAP_GAME_CODE ? 1 : 0 };
       if (!vals.has(p.id)) { out.push({ ...base, rated: 0 }); continue; }
       const v = vals.get(p.id), R = Object.fromEntries(MET.map(([k]) => [k, rawP(p, k)])), good = (k) => { const m = MET.find((x) => x[0] === k); return R[k] == null || m[4] == null ? null : m[4] ? R[k] : 100 - R[k]; };
       const z = zOf(p.id), zs = z ? Object.fromEntries(ZK.map((k) => [k, 100 * z.o[k].a / z.n])) : null;
