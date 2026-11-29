@@ -129,7 +129,9 @@ function domesticSection() {
       const days = last ? Math.round((gameT - D(last[0])) / dayMs) : null; const heavy = lastApp && lastApp[2] >= 28 && days != null && days <= 3;
       return `<tr data-pname="${esc(k)}"${heavy ? ' class="hap-row"' : ''}><td>${esc(p.name)}</td><td class="num">${(p.min / p.gp).toFixed(1)}</td><td class="num">${lastApp ? (lastApp[2] > 0 ? `<strong>${Math.round(lastApp[2])}</strong>` : 'DNP') : '<span class="muted">not listed</span>'}</td><td class="num">${lastApp && lastApp[2] > 0 ? lastApp[3] : '–'}</td><td class="num">${played.length ? (played.reduce((a, q) => a + q[2], 0) / played.length).toFixed(1) : '–'}</td><td class="num">${played.length}/${apps.length || gs.length}</td></tr>`; }).join('');
     const days = last ? Math.round((gameT - D(last[0])) / dayMs) : null;
-    sec = `<section class="card"><h2>${esc(tn(code))} in ${esc(L.name)}</h2><p class="muted">Their domestic games before they play us${last ? ` — the last one ${days} day${days === 1 ? '' : 's'} before our game` : ''}. Highlighted: 28+ minutes in a domestic game 3 days or less before ours.</p>
+    const heavyL = last ? regulars.map((p) => [p, last[7].find((q) => pkey(q[0]) === pkey(p.name))]).filter(([, q]) => q && q[2] >= 28).map(([p, q]) => `${esc(p.name)} (${Math.round(q[2])} min)`) : [];
+    const fatigue = last ? `<p class="lead"><strong>Fatigue watch:</strong> their last domestic game is ${days} day${days === 1 ? '' : 's'} before ours. ${heavyL.length ? `${heavyL.length} EuroLeague regular${heavyL.length === 1 ? '' : 's'} played 28+ minutes in it: ${heavyL.join(', ')}.` : 'No EuroLeague regular played 28+ minutes in it.'}</p>` : '';
+    sec = `<section class="card"><h2>${esc(tn(code))} in ${esc(L.name)}</h2><p class="muted">Their domestic games before they play us${last ? ` — the last one ${days} day${days === 1 ? '' : 's'} before our game` : ''}. Highlighted: 28+ minutes in a domestic game 3 days or less before ours.</p>${fatigue}
 <div class="r-two"><div><h3>Last ${gs.length} games</h3><table class="rtab"><tbody>${gRows}</tbody></table></div><div><h3>EuroLeague regulars at home</h3><table class="rtab"><thead><tr><th>Player</th><th class="num">EL MIN/g</th><th class="num">Last domestic MIN</th><th class="num">PTS</th><th class="num">Domestic MIN/g (last 5)</th><th class="num">Played</th></tr></thead><tbody>${pRows}</tbody></table></div></div></section>`;
   }
   try {
@@ -223,6 +225,44 @@ function travelPage() {
   return TT;
 }
 
+// ---- Load and risk: acute (7-day) vs chronic (28-day) minutes for every Hapoel player, EuroLeague + Winner League together ----
+function loadPage() {
+  const EL = LOGS.get('el'); if (!EL) return null;
+  const hap = EL.hap, P = new Map(), dates = new Set();
+  for (const [lg, L] of LOGS) {
+    if (lg !== 'el' && lg !== 'il') continue;
+    for (const g of L.games) {
+      if (g[3] !== L.hap && g[5] !== L.hap) continue;
+      dates.add(g[0]);
+      for (const q of g[7]) { if (q[1] !== L.hap) continue; const k = pkey(q[0]); const o = P.get(k) || { name: q[0], apps: [] }; o.apps.push({ date: g[0], lg: L.short, min: q[2] || 0 }); P.set(k, o); }
+    }
+  }
+  if (!P.size) return null;
+  const asOf = [...dates].sort().at(-1), T0 = D(asOf);
+  const inWin = (d, days) => { const x = (T0 - D(d)) / dayMs; return x >= 0 && x < days; };
+  const TT = travelTable(), hl = TT?.get(hap)?.list.filter((g) => !g.upcoming && g.date <= asOf) || [];
+  const games7 = [...dates].filter((d) => inWin(d, 7)).length, km7 = hl.filter((g) => inWin(g.date, 7)).reduce((a, g) => a + (g.km || 0), 0);
+  const weeks = [0, 1, 2, 3, 4, 5].map((w) => ({ from: T0 - (w * 7 + 6) * dayMs, to: T0 - w * 7 * dayMs })).reverse();
+  const rows = [...P.values()].map((p) => {
+    const a = p.apps.filter((x) => inWin(x.date, 7)).reduce((s, x) => s + x.min, 0), c28 = p.apps.filter((x) => inWin(x.date, 28)).reduce((s, x) => s + x.min, 0), c = c28 / 4;
+    const r = c >= 20 ? a / c : null, g7 = p.apps.filter((x) => inWin(x.date, 7) && x.min > 0).length;
+    const wk = weeks.map((w) => p.apps.filter((x) => D(x.date) >= w.from && D(x.date) <= w.to).reduce((s, x) => s + x.min, 0));
+    const flag = r == null ? null : r >= 1.5 ? ['Spike', 'neg'] : r >= 1.3 ? ['Rising', 'warn'] : r <= 0.6 && c >= 40 ? ['Well below usual', 'muted'] : null;
+    return { ...p, a, c, r, g7, wk, flag, season: p.apps.reduce((s, x) => s + x.min, 0) };
+  }).filter((p) => p.season >= 30).sort((x, y) => (y.r ?? -1) - (x.r ?? -1));
+  const mx = Math.max(...rows.flatMap((p) => p.wk), 1);
+  const spark = (wk) => `<span class="ld-sp">${wk.map((v) => `<i style="height:${Math.max(2, Math.round(22 * v / mx))}px" title="${Math.round(v)} min"></i>`).join('')}</span>`;
+  const body = `<section class="card"><h2>Hapoel going into the next games</h2><div class="r-grid"><div class="rs"><span>Games in the last 7 days</span><b>${games7}</b></div><div class="rs"><span>Travel in the last 7 days</span><b>${km7 ? km7.toLocaleString('en-US') + ' km' : 'none'}</b></div><div class="rs"><span>Players with a spike (1.5+)</span><b>${rows.filter((p) => p.flag?.[0] === 'Spike').length}</b></div></div>
+<p class="muted small">As of Hapoel’s last game, <strong>${esc(fmtDate(asOf))}</strong>, EuroLeague and Winner League together.</p></section>
+<section class="card"><h2>Load by player</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Last 7 days (min)</th><th class="num">Weekly average, last 28 days</th><th class="num">Ratio</th><th>Flag</th><th class="num">Games last 7 days</th><th>Last 6 weeks</th><th class="num">Season minutes</th></tr></thead><tbody>
+${rows.map((p) => `<tr data-pname="${esc(pkey(p.name))}"${p.flag?.[0] === 'Spike' ? ' class="hap-row"' : ''}><td><strong>${esc(p.name)}</strong></td><td class="num">${Math.round(p.a)}</td><td class="num">${p.c.toFixed(0)}</td><td class="num"><strong>${p.r == null ? '–' : p.r.toFixed(2)}</strong></td><td>${p.flag ? `<span class="${p.flag[1]}">${p.flag[0]}</span>` : ''}</td><td class="num">${p.g7}</td><td>${spark(p.wk)}</td><td class="num">${Math.round(p.season)}</td></tr>`).join('')}</tbody></table></div>
+<p class="muted small">Ratio = minutes in the last 7 days ÷ the weekly average of the last 28 days (the acute:chronic workload ratio). Around 0.8–1.3 is the usual range; 1.5 and over is a spike, the zone the sports-science literature links to more soft-tissue injuries. Shown only with at least 20 minutes a week over the last 28 days. Minutes only — practice load, travel fatigue and medical information are not in the data, so this is a prompt to talk to the medical staff, not a diagnosis.</p></section>`;
+  const html = page({ title: 'Load and risk', cfg: { ...base, LEAGUE: 'el', root: '' }, info: { games: EL.games.length, lastDate: EL.games.at(-1)?.[0], lastRound: null }, active: 'load.html', sample: false, body,
+    hero: `<section class="cover"><div class="wrap"><div><div class="kicker">Hapoel · both competitions</div><h1>Load and risk</h1><p class="lede">Minutes in the last 7 days against the usual week, for every Hapoel player — who is spiking and who has been resting.</p></div></div></section>` });
+  writeFileSync(join(SITE, 'load.html'), html);
+  return { rows, asOf, games7, km7 };
+}
+let LOAD = null; try { LOAD = loadPage(); if (LOAD) console.log(`✓ Load and risk (${LOAD.rows.length} players, as of ${LOAD.asOf})`); } catch (e) { console.log('load page skipped:', e.message); }
 for (const lg of ['el', 'il']) if (LOGS.has(lg)) { injuriesPage(lg); console.log(`✓ Injury report (${lg})`); }
 const d = domesticSection(); if (d) console.log(`✓ Domestic games of the next EuroLeague opponent (${d.L.short})`);
 if (!existsSync(join(SITE, 'travel.html'))) travelPage();
@@ -242,6 +282,7 @@ try {
 <div class="r-grid"><div class="rs"><span>Hapoel before the game</span><b>${rt(gH)}</b></div><div class="rs"><span>${esc(tn(oc))} before the game</span><b>${rt(gO)}</b></div></div>
 <p><strong>Out / doubtful — ${esc(tn(oc))}:</strong> ${outs(oc)}</p><p><strong>Out / doubtful — Hapoel:</strong> ${outs(EL.hap)}</p>
 <p class="no-print"><a href="gameday-next.html">Game-day pack</a> · <a href="cards.html">Scouting cards</a> · <a href="team-HTA-tempo.html">Transition &amp; tempo</a> · <a href="team-HTA-rotation.html">Rotation, fatigue &amp; fouls</a> · <a href="fastbreak.html">Fast breaks ranking</a></p>
+${LOAD ? `<p><strong>Load:</strong> ${LOAD.rows.filter((p) => p.flag && p.flag[0] !== 'Well below usual').map((p) => `${esc(p.name)} <span class="muted small">(${p.r.toFixed(2)}, ${p.flag[0].toLowerCase()})</span>`).join(', ') || '<span class="muted">no player above his usual week</span>'} · <a href="load.html">Load and risk</a></p>` : ''}
 <p class="muted small">Injuries from the media report${MEDIA?.updated ? ' of ' + esc(fmtDate(MEDIA.updated)) : ''}; staff marks on the injury page override it.</p></section>`;
       html = html.replace('<section class="card"><h2>The week ahead</h2>', card + '\n<section class="card"><h2>The week ahead</h2>');
       writeFileSync(wf, html); console.log('✓ Weekly brief: next game at a glance');

@@ -384,6 +384,32 @@ const teamGameMetrics = (g, side) => {
  *  Each key: { k, label, thr, dir: 'under'|'over' (for Hapoel's game), recA, recB, val(g) }. */
 // [metric (from their side), label, decimals, the direction that is good for Hapoel]
 const KEYDEF = [['ppp', 'their points per possession', 2, 'under'], ['efg', 'their eFG%', 1, 'under'], ['oefg', 'our eFG%', 1, 'over'], ['tov', 'their turnovers', 1, 'over'], ['oTov', 'our turnovers', 1, 'under'], ['orebPct', 'their offensive rebound %', 1, 'under'], ['drebPct', 'their defensive rebound %', 1, 'under'], ['fta', 'their free-throw attempts', 1, 'under'], ['oFta', 'our free-throw attempts', 1, 'over'], ['fg3m', 'their made threes', 1, 'under'], ['o3m', 'our made threes', 1, 'over'], ['p3', 'their 3P%', 1, 'under'], ['ast', 'their assists', 1, 'under']];
+// ---- Rematch report: earlier meetings with Hapoel this season, and what has changed for both teams since ----
+function rematchHtml(oc) {
+  const me = HAP_GAME_CODE; if (!me || !oc) return '';
+  const meet = sortedGames.filter((g) => (g.home.code === me && g.away.code === oc) || (g.away.code === me && g.home.code === oc));
+  if (!meet.length) return '';
+  const last = meet[meet.length - 1], ON = titleCase((last.home.code === oc ? last.home : last.away).name);
+  const sideOf2 = (g, c) => (g.home.code === c ? g.home : g.away), efg = (t) => (t.fga2 + t.fga3 ? 100 * (t.fgm2 + 1.5 * t.fgm3) / (t.fga2 + t.fga3) : 0);
+  const mRows = meet.map((g) => { const H = sideOf2(g, me), O = sideOf2(g, oc), top = (s) => s.players.filter((p) => p.min > 0).sort((a, b) => b.pts - a.pts).slice(0, 3).map((p) => `${esc(p.name)} ${p.pts}`).join(', ');
+    return `<tr><td><a href="${gameHref(g.gameCode)}">${esc(fmtDate(g.date))}</a></td><td>${g.home.code === me ? 'home' : 'away'}</td><td class="num"><strong class="${H.score > O.score ? 'pos' : 'neg'}">${H.score > O.score ? 'W' : 'L'} ${H.score}–${O.score}</strong></td><td class="num">${efg(H.totals).toFixed(1)} / ${efg(O.totals).toFixed(1)}</td><td class="num">${H.totals.tov} / ${O.totals.tov}</td><td class="num">${H.totals.oreb} / ${O.totals.oreb}</td><td class="small">${top(O)}</td><td class="small">${top(H)}</td></tr>`; }).join('');
+  const since = (c) => {
+    const gs = sortedGames.filter((g) => (g.home.code === c || g.away.code === c) && g.date > last.date);
+    const w = gs.filter((g) => sideOf2(g, c).score > (g.home.code === c ? g.away : g.home).score).length;
+    const mg = gs.length ? gs.reduce((a, g) => { const s = sideOf2(g, c), o = g.home.code === c ? g.away : g.home; return a + s.score - o.score; }, 0) / gs.length : null;
+    const inMeet = new Map(sideOf2(last, c).players.filter((p) => p.min > 0).map((p) => [p.id, p]));
+    const after = new Map(); for (const g of gs) for (const p of sideOf2(g, c).players) if (p.min > 0) { const o = after.get(p.id) || { p, n: 0, min: 0, pts: 0 }; o.n++; o.min += p.min; o.pts += p.pts; after.set(p.id, o); }
+    const recent = new Set(gs.slice(-3).flatMap((g) => sideOf2(g, c).players.filter((p) => p.min > 0).map((p) => p.id)));
+    const added = [...after.values()].filter((o) => !inMeet.has(o.p.id) && o.min / o.n >= 8).sort((a, b) => b.min - a.min).map((o) => `${esc(o.p.name)} <span class="muted small">(${(o.min / o.n).toFixed(1)} min, ${(o.pts / o.n).toFixed(1)} pts in ${o.n})</span>`);
+    const gone = gs.length >= 2 ? [...inMeet.values()].filter((p) => p.min >= 10 && !recent.has(p.id)).map((p) => `${esc(p.name)} <span class="muted small">(${Math.round(p.min)} min, ${p.pts} pts in the meeting)</span>`) : [];
+    const up = [...after.values()].filter((o) => inMeet.has(o.p.id) && o.n >= 2).map((o) => ({ o, d: o.pts / o.n - inMeet.get(o.p.id).pts })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+    return { gs, w, mg, added, gone, up };
+  };
+  const block = (c, label) => { const s = since(c); return `<div><h3>${esc(label)} since then</h3><p>${s.gs.length ? `<strong>${s.w}–${s.gs.length - s.w}</strong> in ${s.gs.length} game${s.gs.length === 1 ? '' : 's'}, average margin <strong>${s.mg > 0 ? '+' : s.mg < 0 ? '−' : ''}${Math.abs(s.mg).toFixed(1)}</strong>.` : 'No games since.'}</p>
+${s.gs.length ? `<ul class="small"><li><strong>Playing now, not in the meeting:</strong> ${s.added.join(', ') || 'nobody new'}</li><li><strong>Played in the meeting, not in the last 3 games:</strong> ${s.gone.join(', ') || 'nobody'}</li>${s.up.length ? `<li><strong>Scoring since vs in the meeting:</strong> ${s.up.map(({ o, d }) => `${esc(o.p.name)} ${(o.pts / o.n).toFixed(1)} (${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)})`).join(', ')}</li>` : ''}</ul>` : ''}</div>`; };
+  return `<section class="card" id="rematch"><h2>Rematch — what changed since we last played ${esc(ON)}</h2><div class="scroll"><table class="rtab"><thead><tr><th>Meeting</th><th></th><th class="num">Result</th><th class="num">eFG% us / them</th><th class="num">TOV us / them</th><th class="num">OREB us / them</th><th>Their top scorers</th><th>Ours</th></tr></thead><tbody>${mRows}</tbody></table></div>
+<div class="split-2">${block(oc, ON)}${block(me, 'Hapoel')}</div><p class="muted small">From the box scores of this season’s ${esc(LEAGUE === 'il' ? 'Winner League' : 'EuroLeague')} games; injuries and staff marks are on the <a href="injuries.html">injury page</a>.</p></section>`;
+}
 function keysFor(code, excludeGame) {
   const gl = games.filter((g) => (g.home.code === code || g.away.code === code) && g.gameCode !== excludeGame);
   const rows = gl.map((g) => { const side = g.home.code === code ? 'H' : 'A'; const me = side === 'H' ? g.home : g.away, op = side === 'H' ? g.away : g.home; return { m: teamGameMetrics(g, side), w: me.score > op.score }; });
@@ -1945,7 +1971,19 @@ const FORECAST = (() => {
     }
     return out;
   };
-  return { prob, table, cut, sigma, HCA, left: left.length, N, whatIf, leftGames: left };
+  // chance that `code` finishes in the top `topN` if one game (gc) goes to the home team or the away team
+  const raceIf = (code, gc, homeWins, topN, n = 2000) => {
+    let s2 = 4242, hit = 0; const rnd2 = () => ((s2 = (s2 * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (let i = 0; i < n; i++) {
+      const w = new Map(teams.map((t) => [t.code, t.w]));
+      for (let k = 0; k < pr.length; k++) { const [h, a, p] = pr[k]; const hw = String(left[k].c) === String(gc) ? homeWins : rnd2() < p; if (hw) w.set(h, w.get(h) + 1); else w.set(a, w.get(a) + 1); }
+      const order = teams.map((t) => [t.code, w.get(t.code) + rnd2() * 0.5 + (T.get(t.code).o - T.get(t.code).d) * 0.001]).sort((x, y) => y[1] - x[1]);
+      if (order.findIndex(([c]) => c === code) < topN) hit++;
+    }
+    return hit / n;
+  };
+  const sosLeft = (code) => { const o = left.filter((x) => x.h.code === code || x.a.code === code).map((x) => { const oc = x.h.code === code ? x.a.code : x.h.code; return T.get(oc).o - T.get(oc).d; }); return o.length ? { n: o.length, r: o.reduce((a, b) => a + b, 0) / o.length } : null; };
+  return { prob, table, cut, sigma, HCA, left: left.length, N, whatIf, leftGames: left, raceIf, sosLeft };
 })();
 if (!FORECAST) writePage('forecast.html', 'Forecast', '<section class="card"><p class="muted">The forecast starts once enough games have been played.</p></section>', HOME, cover({ kicker: esc(roundLine), title: 'Forecast', lede: 'Not enough games yet.' }));
 if (FORECAST) {
@@ -1960,6 +1998,17 @@ if (FORECAST) {
 ${FORECAST.table.map((r) => `<tr${r.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td>${crests.has(r.code) ? `<img class="crest small" src="${esc(crests.get(r.code))}" alt="" width="20" height="20"> ` : ''}<a href="${teamHref(r.code)}">${esc(titleCase(r.name))}</a></td><td class="num">${r.w}–${r.l}</td><td class="num">${r.rating > 0 ? '+' : ''}${r.rating.toFixed(1)}</td><td class="num"><strong>${r.expW.toFixed(1)}–${(r.games - r.expW).toFixed(1)}</strong></td>${r.p.map((v) => `<td class="num" ${heat(v)}>${pc(v)}</td>`).join('')}</tr>`).join('')}
 </tbody></table></div><p class="muted small">Rating = expected points per 100 possessions against an average team. A forecast, not a certainty: injuries, trades and coaching changes are not in the numbers.</p></section>
 ${hapNext.length && IS_EL ? (() => { const rows = hapNext.slice(0, 5).filter((x) => FORECAST.leftGames.some((l) => String(l.c) === String(x.c))).map((x) => { const w = FORECAST.whatIf(HAP_GAME_CODE, x.c), p = FORECAST.prob(x.h.code, x.a.code), hw = x.h.code === HAP_GAME_CODE ? p.win : 1 - p.win, o = x.h.code === HAP_GAME_CODE ? x.a : x.h; return `<tr><td>${timeTag(x)}</td><td>${x.h.code === HAP_GAME_CODE ? 'vs' : 'at'} ${esc(titleCase(o.name))}</td><td class="num">${pc(hw)}</td><td class="num"><strong>${pc(w.win.top6)}</strong> / ${pc(w.loss.top6)}</td><td class="num"><strong>${Math.round(100 * (w.win.top6 - w.loss.top6))}</strong> pts</td><td class="num"><strong>${pc(w.win.top10)}</strong> / ${pc(w.loss.top10)}</td><td class="num"><strong>${Math.round(100 * (w.win.top10 - w.loss.top10))}</strong> pts</td></tr>`; }).join(''); return rows ? `<section class="card"><h2>What each Hapoel game is worth</h2><p class="muted">Hapoel’s chances of finishing in the top 6 (playoffs) and top 10 (play-in) if we win the game / if we lose it, from the same simulations as below.</p><div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th class="num">Win chance</th><th class="num">Top 6: win / loss</th><th class="num">Swing</th><th class="num">Top 10: win / loss</th><th class="num">Swing</th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''; })() : ''}
+${HAP_GAME_CODE && FORECAST.table.some((r) => r.code === HAP_GAME_CODE) ? (() => {
+  const topN = IS_EL ? 6 : 4, j = FORECAST.cut.indexOf(topN), me = FORECAST.table.find((r) => r.code === HAP_GAME_CODE), base = me.p[j];
+  const rivals = FORECAST.table.filter((r) => r.code !== HAP_GAME_CODE && Math.abs(r.w - me.w) <= 3).slice(0, 8);
+  const rRows = [me, ...rivals].sort((a, b) => b.expW - a.expW).map((r) => { const s = FORECAST.sosLeft(r.code); return `<tr${r.code === HAP_GAME_CODE ? ' class="hap-row"' : ''}><td>${esc(titleCase(r.name))}</td><td class="num">${r.w}–${r.l}</td><td class="num">${r.w - me.w > 0 ? '+' : r.w - me.w < 0 ? '−' : ''}${Math.abs(r.w - me.w)}</td><td class="num">${s ? s.n : 0}</td><td class="num">${s ? (s.r > 0 ? '+' : '') + s.r.toFixed(1) : '–'}</td><td class="num"><strong>${pc(r.p[j])}</strong></td></tr>`; }).join('');
+  const r1 = upcoming.length ? upcoming[0].r : null, soon = FORECAST.leftGames.filter((x) => x.h.code !== HAP_GAME_CODE && x.a.code !== HAP_GAME_CODE).slice(0, IS_EL ? 18 : 12);
+  const watch = soon.map((x) => { const ph = FORECAST.raceIf(HAP_GAME_CODE, x.c, true, topN, 4000), pa = FORECAST.raceIf(HAP_GAME_CODE, x.c, false, topN, 4000); return { x, ph, pa, d: Math.abs(ph - pa) }; }).filter((w) => w.d >= 0.005).sort((a, b) => b.d - a.d).slice(0, 8);
+  const wRows = watch.map(({ x, ph, pa }) => { const root = ph >= pa ? x.h : x.a; return `<tr><td>${timeTag(x)}</td><td>${esc(titleCase(x.h.name))} <span class="muted">vs</span> ${esc(titleCase(x.a.name))}</td><td class="num">${pc(ph)}</td><td class="num">${pc(pa)}</td><td><strong>${esc(titleCase(root.name))}</strong> <span class="muted small">(+${Math.round(100 * Math.abs(ph - pa))} pts)</span></td></tr>`; }).join('');
+  return `<section class="card" id="race"><h2>The race for the top ${topN}</h2><p>Hapoel’s chance today: <strong>${pc(base)}</strong>. The teams within three wins of us, the strength of the opponents each has left, and the other games that move our chances most.</p>
+<div><h3>Teams around us</h3><div class="scroll"><table class="rtab"><thead><tr><th>Team</th><th class="num">Now</th><th class="num">Wins ahead of us</th><th class="num">Games left</th><th class="num">Opponents left (rating)</th><th class="num">Top ${topN}</th></tr></thead><tbody>${rRows}</tbody></table><p class="muted small">Opponents left = average rating of the teams each still has to play; higher is a harder schedule.</p></div>
+<h3>Games to watch — who to root for</h3>${wRows ? `<div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th class="num">Our chance if home team wins</th><th class="num">… if away team wins</th><th>Root for</th></tr></thead><tbody>${wRows}</tbody></table></div>` : '<p class="muted">No upcoming game moves our chances by a point or more.</p>'}<p class="muted small">The next ${soon.length} games not involving Hapoel, each simulated both ways (4,000 runs each, same random draws both ways).</p></div></section>`;
+})() : ''}
 ${nextRound.length ? `<section class="card"><h2>Next round: predictions</h2><div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th class="num">Expected score</th><th class="num">Win chance (home – away)</th></tr></thead><tbody>${nextRound.map(predRow).join('')}</tbody></table></div><p class="muted small">Typical miss: about ±${FORECAST.sigma.toFixed(0)} points on the margin.</p></section>` : ''}`, HOME,
     cover({ kicker: esc(roundLine), title: 'Forecast', lede: 'Expected scores and win chances for the next games, and how the final standings are likely to look — simulated from this season’s numbers.' }));
   writeFileSync(join(OUT, 'forecast-hapoel.json'), JSON.stringify(hapNext.map((x) => { const p = FORECAST.prob(x.h.code, x.a.code); return { c: x.c, h: x.h.code, a: x.a.code, ph: Math.round(p.ph), pa: Math.round(p.pa), win: x.h.code === HAP_GAME_CODE ? p.win : 1 - p.win }; })));
@@ -2450,7 +2499,7 @@ ${starRows.map((r) => `<tr><td>${pl(r.id)}</td><td class="num">${Math.round(r.o.
     const luHead = '<thead><tr><th>Five</th><th class="num">Min</th><th class="num">Poss</th><th class="num">Score</th><th class="num">Net / 100</th></tr></thead>';
     const luHtml = `<section class="card" id="lineup-alerts"><h2>Lineup alerts</h2><p class="ft-explain">Team net rating overall: <strong>${sg(teamNet)}</strong> per 100 possessions. <strong>Watch</strong> = fives with 60+ possessions that are 15+ points per 100 worse than the team: they keep getting minutes but lose them. <strong>Worth more minutes?</strong> = fives with 15–60 possessions that are 15+ better than the team — small samples, but worth a look.</p>
 <div class="split-2"><div><h3 class="neg">Watch</h3>${bad.length ? `<div class="scroll"><table class="rtab">${luHead}<tbody>${bad.slice(0, 6).map(luRow).join('')}</tbody></table></div>` : '<p class="muted">No five with a lot of minutes is clearly losing.</p>'}</div><div><h3 class="pos">Worth more minutes?</h3>${good.length ? `<div class="scroll"><table class="rtab">${luHead}<tbody>${good.slice(0, 6).map(luRow).join('')}</tbody></table></div>` : '<p class="muted">None stands out yet.</p>'}</div></div><p class="muted small">From the play-by-play games. All fives: <a href="lineups.html">Lineups</a>.</p></section>`;
-    writePage(`team-${safe(HAP_GAME_CODE)}-rotation.html`, 'Rotation, fatigue & fouls', `<div class="split-page"><nav class="hap-toc"><a href="#lineup-alerts">Lineup alerts</a><a href="#fatigue">Fatigue curve</a>${restHtml ? '<a href="#rest">Opponent rest times</a>' : ''}${bonusHtml ? '<a href="#bonus">Team fouls &amp; bonus</a>' : ''}${htHtml ? '<a href="#halftime">Around halftime</a>' : ''}${starHtml ? '<a href="#stars">Their best scorer</a>' : ''}</nav>${luHtml}${fatHtml}${restHtml}${bonusHtml}${htHtml}${starHtml}</div>`, HOME,
+    writePage(`team-${safe(HAP_GAME_CODE)}-rotation.html`, 'Rotation, fatigue & fouls', `<div class="split-page"><nav class="hap-toc"><a href="#lineup-alerts">Lineup alerts</a><a href="#fatigue">Fatigue curve</a>${restHtml ? '<a href="#rest">Opponent rest times</a>' : ''}${bonusHtml ? '<a href="#bonus">Team fouls &amp; bonus</a>' : ''}${htHtml ? '<a href="#halftime">Around halftime</a>' : ''}${starHtml ? '<a href="#stars">Their best scorer</a>' : ''}<a href="team-${safe(HAP_GAME_CODE)}-inside.html#fouls">Foul trouble →</a></nav>${luHtml}${fatHtml}${restHtml}${bonusHtml}${htHtml}${starHtml}</div>`, HOME,
       cover({ kicker: 'Hapoel', title: 'Rotation, fatigue & fouls', lede: 'When our players fade, when the next opponent rests its players, how early we reach the bonus, the minutes around halftime, and how their best scorer does against each of our players.' }));
     console.log(`✓ Rotation, fatigue & fouls (team fouls match the box score in ${foulChk}/${foulN})`);
   }
@@ -2676,13 +2725,85 @@ ${pRows.some((x) => x.p.team === HAP_GAME_CODE) ? `<section class="card"><h2>Hap
     const FT = { '2FGM': 'Made 2', '2FGA': 'Missed 2', '3FGM': 'Made 3', '3FGA': 'Missed 3', FTM: 'Free throws', FTA: 'Free throws', TO: 'Turnover' };
     const adjRows = [...ADJ.entries()].filter(([, r]) => r.nL + r.nW).map(([c, r]) => `<tr${hl(c)}><td data-v="${esc(TM(c)?.name || c)}">${tn(c)}</td>${td(r.tr, r.tr)}${td(r.tr ? r.trQ3 / r.tr : null, r.tr ? sg(r.trQ3 / r.tr) : '–')}${td(r.ld ? r.ldQ3 / r.ld : null, r.ld ? sg(r.ldQ3 / r.ld) : '–')}${td(r.aL ? r.aLm / r.aL : null, r.aL ? `${sg(r.aLm / r.aL)} <small class="muted">(${r.aL})</small>` : '–')}${td(r.aW ? r.aWm / r.aW : null, r.aW ? `${sg(r.aWm / r.aW)} <small class="muted">(${r.aW})</small>` : '–')}${td(r.nL ? r.chL / r.nL : null, pc(r.chL, r.nL))}${td(r.nW ? r.chW / r.nW : null, pc(r.chW, r.nW))}</tr>`).join('');
     const nx = upcoming.find((u) => u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE), nOpp = nx ? (nx.h.code === HAP_GAME_CODE ? nx.a.code : nx.h.code) : null;
+    // ---------- (e) timeout effect: when the opponent is on a 6-0 run, does a timeout stop it? (next 3 minutes, timeout vs no timeout) ----------
+    const TE = new Map(TL.map((o) => [o.code, { to: 0, toNet: 0, toStop: 0, no: 0, noNet: 0, noStop: 0 }]));
+    const ptsOf = (p) => (p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0);
+    const TEL = [];
+    for (const x of per) {
+      const P = x.plays, endT = P.length ? P[P.length - 1][7] : 0;
+      for (const sd of ['H', 'A']) {
+        const os = sd === 'H' ? 'A' : 'H', me = TE.get(codeOf(x.g, sd)); if (!me) continue;
+        let run = 0, open = false;
+        for (let i = 0; i < P.length; i++) {
+          const p = P[i], pts = ptsOf(p); if (!pts) continue;
+          if (p[2] === sd) { run = 0; open = false; continue; }
+          if (p[2] !== os) continue;
+          run += pts; if (run < 6 || open) continue; open = true;
+          const tau = p[7]; if (endT - tau < 60) continue;
+          // the team's reaction: a timeout of its own before it scores again (within 60 s of game time)
+          let d = null; for (let j = i + 1; j < P.length; j++) { const q = P[j]; if (q[7] - tau > 60) break; if (q[2] === sd && ptsOf(q)) break; if (q[2] === sd && q[4] === 'TOUT') { d = q[7]; break; } }
+          const from = d ?? tau, win = P.filter((q) => q[7] > from && q[7] <= from + 180);
+          const f = win.filter((q) => q[2] === sd).reduce((a, q) => a + ptsOf(q), 0), a = win.filter((q) => q[2] === os).reduce((a2, q) => a2 + ptsOf(q), 0);
+          const firstScore = win.find((q) => ptsOf(q)), stopped = firstScore ? firstScore[2] === sd : true;
+          if (d != null) { me.to++; me.toNet += f - a; if (stopped) me.toStop++; } else { me.no++; me.noNet += f - a; if (stopped) me.noStop++; }
+          if (codeOf(x.g, sd) === HAP_GAME_CODE) TEL.push({ g: x.g, q: p[0], clock: p[1], run, to: d != null, f, a, stopped });
+        }
+      }
+    }
+    // ---------- (f) substitution impact: the 3 minutes after each one-for-one change ----------
+    const SUB = new Map(), SUBP = new Map(), baseNet = { pts: 0, secs: 0 };
+    for (const x of per) {
+      const sd = sideOf(x.g, HAP_GAME_CODE); if (!sd) continue; const os = sd === 'H' ? 'A' : 'H', P = x.plays;
+      const byT = new Map(); for (const p of P) { if (p[2] !== sd || (p[4] !== 'IN' && p[4] !== 'OUT') || !p[3]) continue; const k = p[7]; if (!byT.has(k)) byT.set(k, { inn: [], out: [] }); byT.get(k)[p[4] === 'IN' ? 'inn' : 'out'].push(p[3]); }
+      for (const [t, c] of byT) {
+        if (c.inn.length !== 1 || c.out.length !== 1) continue; if (t >= 2400 - 30) continue;
+        const win = P.filter((q) => q[7] > t && q[7] <= t + 180), f = win.filter((q) => q[2] === sd).reduce((a, q) => a + ptsOf(q), 0), a = win.filter((q) => q[2] === os).reduce((a2, q) => a2 + ptsOf(q), 0);
+        const k = c.inn[0] + '>' + c.out[0], o = SUB.get(k) || { inn: c.inn[0], out: c.out[0], n: 0, net: 0 }; o.n++; o.net += f - a; SUB.set(k, o);
+        for (const [id, role] of [[c.inn[0], 'in'], [c.out[0], 'out']]) { const z = SUBP.get(id) || { in: 0, inNet: 0, out: 0, outNet: 0 }; z[role]++; z[role + 'Net'] += f - a; SUBP.set(id, z); }
+      }
+      const last = P[P.length - 1]; if (last) { baseNet.pts += sd === 'H' ? last[5] - last[6] : last[6] - last[5]; baseNet.secs += Math.max(2400, last[7]); }
+    }
+    const base3 = baseNet.secs ? 180 * baseNet.pts / baseNet.secs : 0;
+    // ---------- (g) closing fives: the five each team uses most in the last 5 minutes of the 4th quarter ----------
+    const CLOSE = new Map();
+    for (const x of per) for (const sgm of x.ps) {
+      if (sgm.start == null || sgm.start < 2100 || sgm.start >= 2400) continue;
+      for (const [sd, key] of [['H', 'home'], ['A', 'away']]) { const f = sgm[key]; if (!f || f.length !== 5) continue; const code = codeOf(x.g, sd); if (!CLOSE.has(code)) CLOSE.set(code, new Map()); const m = CLOSE.get(code), k = f.slice().sort().join(','); m.set(k, (m.get(k) || 0) + sgm.secs); }
+    }
+    const closingFive = (code) => { const m = CLOSE.get(code); if (!m) return null; const b = [...m.entries()].sort((a, b2) => b2[1] - a[1])[0]; return b ? { ids: b[0].split(','), secs: b[1] } : null; };
+    // ---------- (h) clips for video: Hapoel ATO possessions, live-ball turnovers that became points, close-game late possessions, opponent runs ----------
+    const CLIPS = [];
+    const clockAt = (P, t) => { const p = P.find((q) => q[7] >= t - 0.01) || P[P.length - 1]; return p ? [p[0], p[1]] : [0, '']; };
+    for (const a of hapATO) CLIPS.push(['After our timeout', a.g, a.q, a.clock, a.margin, a.first ? nm(a.first) : '', `${FT[a.firstType] || '–'}, ${a.pts} pts`]);
+    for (const x of per) {
+      const sd = sideOf(x.g, HAP_GAME_CODE); if (!sd) continue; const os = sd === 'H' ? 'A' : 'H', pos = PPX.get(x.g.gameCode);
+      for (const ps of pos) {
+        const [q, clock] = clockAt(x.plays, ps.t0), [h, a] = scoreAt(x.plays, ps.t0), m = sd === 'H' ? h - a : a - h;
+        if (ps.team === os && ps.start === 'steal' && ps.pts > 0) CLIPS.push(['Live-ball turnover → their points', x.g, q, clock, m, nm(ps.cause?.pid) || '', `${ps.pts} pts against`]);
+        if (ps.team === sd && perOf(ps.t0 + 0.001) >= 4 && qEnd(perOf(ps.t0 + 0.001)) - ps.t0 <= 120 && Math.abs(m) <= 5) CLIPS.push(['Our late possession (close game)', x.g, q, clock, m, ps.first ? nm(ps.first) : '', `${FT[ps.firstType] || '–'}, ${ps.pts} pts`]);
+      }
+    }
+    for (const e of TEL) CLIPS.push([`Their ${e.run}–0 run: ${e.to ? 'we called a timeout' : 'no timeout'}`, e.g, e.q, e.clock, null, '', `next 3 min ${e.f}–${e.a}`]);
+    const clipJson = JSON.stringify(CLIPS.sort((a, b) => b[1].date.localeCompare(a[1].date) || a[2] - b[2]).map(([cat, g, q, clock, m, who, res]) => [cat, fmtDate(g.date), `${g.home.tv}–${g.away.tv}`, q <= 4 ? 'Q' + q : 'OT' + (q - 4), clock, m == null ? '' : m, who, res])).replace(/</g, '\\u003c');
     const lateRows = [...LATE.entries()].filter(([, r]) => r.n).map(([c, r]) => `<tr${hl(c)}><td data-v="${esc(TM(c)?.name || c)}">${tn(c)}</td>${td(r.n, r.n)}${td(r.pts / r.n, `<strong>${f2(r.pts / r.n)}</strong>`)}${td(r.dn ? r.dpts / r.dn : null, r.dn ? f2(r.dpts / r.dn) : '–')}${td(r.n ? (r.how.Three || 0) / r.n : null, pc(r.how.Three || 0, r.n))}${td(r.n ? (r.how['Free throws'] || 0) / r.n : null, pc(r.how['Free throws'] || 0, r.n))}${td(r.n ? (r.how.Turnover || 0) / r.n : null, pc(r.how.Turnover || 0, r.n))}${td(r.n ? [...r.fin.values()].reduce((a, f) => Math.max(a, f.n), 0) / r.n : null, (() => { const top = [...r.fin.entries()].sort((a, b) => b[1].n - a[1].n)[0]; return top ? `${esc(nm(top[0]))} <small class="muted">${Math.round(100 * top[1].n / r.n)}%</small>` : '–'; })())}</tr>`).join('');
-    writePage('game-management.html', 'Game management', `<div class="split-page"><nav class="hap-toc"><a href="#ato">After timeouts</a><a href="#late">Late in close games</a><a href="#eoq">End of quarters</a><a href="#up3">Up 3, last 10 seconds</a><a href="#adjust">Adjustments</a></nav>
+    writePage('game-management.html', 'Game management', `<div class="split-page"><nav class="hap-toc"><a href="#ato">After timeouts</a><a href="#timeouts">Timeout effect</a><a href="#subs">Substitutions</a><a href="#clips-export">Clips CSV</a><a href="#late">Late in close games</a><a href="#eoq">End of quarters</a><a href="#up3">Up 3, last 10 seconds</a><a href="#adjust">Adjustments</a></nav>
 <section class="card" id="ato"><h2>After timeouts (ATO): offense and defense</h2>
 <p class="ft-explain"><strong>Offense</strong> = our first possession after our own timeout (time-outs called by the coach; TV time-outs left out). <strong>Defense</strong> = the opponent’s first possession after <em>their</em> timeout — how well we defend the play they just drew up. Compared with each team’s normal points per possession. Last 2 min = 4th quarter or overtime.</p>
 <div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('ATO poss')}${sortTh('PPP')}${sortTh('Normal PPP')}${sortTh('Diff / 100')}${sortTh('Scored on')}${sortTh('TO %')}${sortTh('3PT first', true, 'Share of ATO possessions where the first shot was a three')}${sortTh('Last 2 min PPP')}${sortTh('Defense: opp ATO PPP', true, 'What opponents score after their own timeouts against this team')}${sortTh('Opp normal PPP')}${sortTh('Opp scored on')}</tr></thead><tbody>${atRows}</tbody></table></div>
 <div class="split-2"><div><h3>Hapoel: who finishes our ATO possessions</h3>${finTable(HAP_GAME_CODE)}</div>${nOpp ? `<div><h3>${esc(titleCase(TM(nOpp)?.name || nOpp))} (next opponent): who finishes their ATO possessions</h3>${finTable(nOpp)}</div>` : ''}</div>
 <details><summary>Every Hapoel ATO possession (${hapATO.length}) — for video</summary><div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th>When</th><th class="num">Margin</th><th>Finished by</th><th>How</th><th class="num">Points</th></tr></thead><tbody>${hapATO.map((a) => `<tr><td><a href="${gameHref(a.g.gameCode)}">${esc(fmtDate(a.g.date))} ${esc(a.g.home.tv)}–${esc(a.g.away.tv)}</a></td><td>${a.q <= 4 ? 'Q' + a.q : 'OT'} ${esc(a.clock)}${a.late ? ' <span class="chip">last 2 min</span>' : ''}</td><td class="num">${a.margin > 0 ? '+' + a.margin : a.margin < 0 ? '−' + Math.abs(a.margin) : '0'}</td><td>${a.first ? esc(nm(a.first)) : '–'}</td><td>${esc(FT[a.firstType] || '–')}</td><td class="num"><strong>${a.pts}</strong></td></tr>`).join('')}</tbody></table></div></details></section>
+<section class="card" id="timeouts"><h2>Timeout effect: does a timeout stop their run?</h2>
+<p class="ft-explain">Every time the opponent reached a 6–0 run (or more) — did the team call a timeout before it scored again (within 60 seconds), or let play go on? Then the next 3 minutes: points for and against, and how often the team scored first (the run stopped).</p>
+<div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Runs: timeout')}${sortTh('Next 3 min')}${sortTh('Scored first')}${sortTh('Runs: no timeout')}${sortTh('Next 3 min ')}${sortTh('Scored first ')}${sortTh('Timeout gain', true, 'Next-3-minute margin after a timeout minus without one')}</tr></thead><tbody>${[...TE.entries()].filter(([, r]) => r.to + r.no).map(([c, r]) => { const a = r.to ? r.toNet / r.to : null, b = r.no ? r.noNet / r.no : null; return `<tr${hl(c)}><td data-v="${esc(TM(c)?.name || c)}">${tn(c)}</td>${td(r.to, r.to)}${td(a, a == null ? '–' : sg(a))}${td(r.to ? r.toStop / r.to : null, pc(r.toStop, r.to))}${td(r.no, r.no)}${td(b, b == null ? '–' : sg(b))}${td(r.no ? r.noStop / r.no : null, pc(r.noStop, r.no))}${td(a != null && b != null ? a - b : null, a != null && b != null ? `<strong>${sg(a - b)}</strong>` : '–')}</tr>`; }).join('')}</tbody></table></div>
+<p class="muted small">League: after a timeout the next 3 minutes average ${(() => { let n = 0, v = 0, m = 0, w = 0; for (const r of TE.values()) { n += r.to; v += r.toNet; m += r.no; w += r.noNet; } return `${n ? sg(v / n) : '–'} (${n} runs); without one ${m ? sg(w / m) : '–'} (${m} runs)`; })()}. Small numbers per team: read the league line first.</p></section>
+<section class="card" id="subs"><h2>Substitution impact (Hapoel)</h2>
+<p class="ft-explain">Every one-for-one Hapoel change, and the margin in the 3 minutes after it, against our normal margin over 3 minutes (${sg(base3)}). By player: when he comes in, and when he goes out.</p>
+<div class="split-2"><div><h3>Changes used 3+ times</h3><div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('In', false)}${sortTh('Out', false)}${sortTh('Times')}${sortTh('Next 3 min')}${sortTh('vs normal')}</tr></thead><tbody>${[...SUB.values()].filter((o) => o.n >= 3).sort((a, b) => b.net / b.n - a.net / a.n).map((o) => `<tr><td data-v="${esc(nm(o.inn))}">${esc(nm(o.inn))}</td><td data-v="${esc(nm(o.out))}">${esc(nm(o.out))}</td>${td(o.n, o.n)}${td(o.net / o.n, sg(o.net / o.n))}${td(o.net / o.n - base3, `<strong>${sg(o.net / o.n - base3)}</strong>`)}</tr>`).join('') || '<tr><td colspan="5" class="muted">Not enough repeated changes yet.</td></tr>'}</tbody></table></div></div>
+<div><h3>By player</h3><div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Player', false)}${sortTh('Comes in')}${sortTh('Next 3 min')}${sortTh('Goes out')}${sortTh('Next 3 min ')}</tr></thead><tbody>${[...SUBP.entries()].filter(([, z]) => z.in + z.out >= 6).sort((a, b) => (b[1].in ? b[1].inNet / b[1].in : -99) - (a[1].in ? a[1].inNet / a[1].in : -99)).map(([id, z]) => `<tr><td data-v="${esc(nm(id))}"><a href="${playerHref(id)}">${esc(nm(id))}</a></td>${td(z.in, z.in)}${td(z.in ? z.inNet / z.in : null, z.in ? sg(z.inNet / z.in) : '–')}${td(z.out, z.out)}${td(z.out ? z.outNet / z.out : null, z.out ? sg(z.outNet / z.out) : '–')}</tr>`).join('')}</tbody></table></div></div></div>
+<p class="muted small">The 3 minutes after a change include whatever happens next (other changes, timeouts): a guide, not a verdict. Changes in the last 30 seconds of a game are left out.</p></section>
+<section class="card" id="clips-export"><h2>Clips for video — download</h2><p>${CLIPS.length} Hapoel moments with game, quarter and clock: our after-timeout possessions, live-ball turnovers that became points for them, our late possessions in close games, and their runs (with or without our timeout). <button type="button" class="btn" id="clip-dl">Download CSV</button></p>
+<script type="application/json" id="clip-data">${clipJson}</script>
+<script>(() => { const b = document.getElementById('clip-dl'); b.onclick = () => { const rows = JSON.parse(document.getElementById('clip-data').textContent); const q = (v) => { const s = String(v ?? ''); return /[",\\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }; const csv = '\ufeff' + [['Category', 'Date', 'Game', 'Quarter', 'Clock', 'Our margin', 'Player', 'Result'], ...rows].map((r) => r.map(q).join(',')).join('\\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'hapoel-clips.csv'; document.body.appendChild(a); a.click(); a.remove(); }; })();</script></section>
 <section class="card" id="late"><h2>Late in close games: who gets the ball and how it ends</h2>
 <p class="ft-explain">Every possession that starts in the last 2 minutes of the 4th quarter or overtime with the score within 5 points: points per possession, how it ended (the first shot, free-throw trip or turnover) and who finished it — each team’s go-to players when it matters.</p>
 <div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Possessions')}${sortTh('PPP')}${sortTh('Allowed PPP')}${sortTh('Threes')}${sortTh('Free throws')}${sortTh('Turnovers')}${sortTh('Main option', false)}</tr></thead><tbody>${lateRows}</tbody></table></div>
@@ -2698,7 +2819,7 @@ ${pRows.some((x) => x.p.team === HAP_GAME_CODE) ? `<section class="card"><h2>Hap
 <div class="scroll"><table class="rtab sortable"><thead><tr>${sortTh('Team', false)}${sortTh('Trailing at half')}${sortTh('Q3 when trailing')}${sortTh('Q3 when leading')}${sortTh('Next game after a loss')}${sortTh('After a win')}${sortTh('New starters after a loss')}${sortTh('After a win')}</tr></thead><tbody>${adjRows}</tbody></table></div></section></div>`, HOME,
       cover({ kicker: 'Coaching', title: 'Game management', lede: 'After-timeout offense and defense, who gets the ball late in close games, the end of quarters and 2-for-1, fouling up 3 at the end, and how every coach adjusts at halftime and after losses.' }));
     console.log(`✓ Game management: ${ATL.length} ATO possessions, ${UP3.length} up-3 situations`);
-    return { ato: (c) => AT.get(c), adj: (c) => ADJ.get(c), eq: (c) => EQ.get(c), finTable, lateTable };
+    return { ato: (c) => AT.get(c), adj: (c) => ADJ.get(c), eq: (c) => EQ.get(c), finTable, lateTable, late: (c) => LATE.get(c), closingFive, te: (c) => TE.get(c) };
   })();
   return { HB, T, habitFor: (code) => HB.get(code), clk, GM };
 })();
@@ -3130,6 +3251,61 @@ if (IS_EL) {
     cover({ kicker: esc(roundLine), title: 'Luck & absences', lede: 'Who is winning more (or less) than their points say, who is getting lucky shooting, and how every team does with and without its key players.' }));
   console.log(`✓ Luck & absences: ${absRows.length} player absences`);
 }
+const sgn2 = (v) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));
+// ---- Matchup planner (impact-based) and the automatic written scouting report, for every team (EuroLeague & Winner League) ----
+if (IMPACT && IMPACT_OD && (LEAGUE === 'el' || LEAGUE === 'il')) {
+  const GMX = INS?.GM;
+  const top5 = (code) => { const l = (PBP?.lineups || []).filter((x) => x.team === code).sort((a, b) => b.secs - a.secs)[0]; return l ? l.ids : null; };
+  const PJ = { home: +IMPACT_OD.homeEdge.toFixed(2), hap: HAP_GAME_CODE, teams: {} };
+  for (const t of teams) {
+    const R = players.filter((p) => p.team === t.code && p.gp >= 1).sort((a, b) => b.totalMin - a.totalMin);
+    PJ.teams[t.code] = { name: titleCase(t.name), players: R.map((p) => [p.id, p.name, +(IMPACT_OD.o.get(p.id) ?? 0).toFixed(2), +(IMPACT_OD.d.get(p.id) ?? 0).toFixed(2), +p.mpg.toFixed(1), IMPACT_OD.o.has(p.id) ? 1 : 0]), top: top5(t.code), close: GMX?.closingFive(t.code)?.ids || null };
+  }
+  const nx = upcoming.find((u) => u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE), nOpp = nx ? (nx.h.code === HAP_GAME_CODE ? nx.a.code : nx.h.code) : null;
+  PJ.next = nOpp; PJ.nextHome = nx ? nx.h.code === HAP_GAME_CODE : null;
+  writePage('matchup-planner.html', 'Matchup planner', `<section class="card"><div id="mp-app"><p class="muted">Loading…</p></div></section>
+<section class="card"><h2>How it works</h2><p class="muted">Each player’s offensive and defensive impact (O-RAPM and D-RAPM, points per 100 possessions against an average player, adjusted for teammates and opponents) from the <a href="impact.html">Impact ratings</a>. A five’s offense = the sum of its players’ offensive impact; the predicted margin = our offense − their defense, minus (their offense − our defense), plus home court (${sgn2(IMPACT_OD.homeEdge)} per 100 in this season’s data). Players with too few possessions count as 0 (average) and are marked *. A guide to compare options, not a promise: impact numbers after one season are still noisy.</p></section>
+<script type="application/json" id="mp-data">${JSON.stringify(PJ).replace(/</g, '\\u003c')}</script>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Matchup planner', lede: 'Pick our five and theirs: the predicted margin per 100 possessions, where it comes from, and the best five we have against their closing five.' }),
+    { scripts: `<script src="planner.js?v=${assetVersion()}" defer></script>` });
+  copyFileSync('static/planner.js', join(OUT, 'planner.js'));
+
+  // ---------- automatic written scouting report ----------
+  const M = [['Pace', 'pace', null, 1], ['Offensive rating', 'ortg', 1, 1], ['Defensive rating', 'drtg', 0, 1], ['eFG%', 'efg', 1, 1], ['Opponents’ eFG%', 'efgD', 0, 1], ['Turnovers / 100', 'tov100', 0, 1], ['Forced turnovers / 100', 'tov100D', 1, 1], ['Offensive rebound %', 'orebPct', 1, 1], ['Defensive rebound %', 'drebPct', 1, 1], ['Free-throw rate', 'ftr', 1, 1], ['Opponents’ free-throw rate', 'ftrD', 0, 1], ['Three-point rate', 'threeRate', null, 1], ['3P%', 'threePct', 1, 1], ['Opponents’ 3P%', 'threePctD', 0, 1]];
+  const rankOf = (k, hi, code) => { const v = teams.map((t) => [t.code, t[k]]).sort((a, b) => (hi === 0 ? a[1] - b[1] : b[1] - a[1])); return 1 + v.findIndex(([c]) => c === code); };
+  const N = teams.length;
+  const nmP = (id) => nameOf.get(id) || players.find((p) => p.id === id)?.name || id;
+  for (const t of teams) {
+    if (t.code === HAP_GAME_CODE) continue;
+    const ON = titleCase(t.name), rk = (k, hi) => rankOf(k, hi, t.code);
+    const ranked = M.filter(([, , hi]) => hi != null).map(([l, k, hi, dp]) => ({ l, k, v: t[k], r: rk(k, hi), dp }));
+    const strong = ranked.slice().sort((a, b) => a.r - b.r).slice(0, 3), weak = ranked.slice().sort((a, b) => b.r - a.r).slice(0, 3);
+    const style = [`plays at the ${ord(rk('pace', 1))}-fastest pace (${t.pace.toFixed(1)} possessions per 40)`, `takes ${t.threeRate.toFixed(0)}% of its shots from three (${ord(rk('threeRate', 1))} most)`, `scores ${t.ortg.toFixed(1)} and allows ${t.drtg.toFixed(1)} per 100 possessions (${ord(rk('ortg', 1))} offense, ${ord(rk('drtg', 0))} defense)`];
+    const R = players.filter((p) => p.team === t.code && p.gp >= 2).sort((a, b) => b.totalMin - a.totalMin).slice(0, 8);
+    const lt = GMX?.late(t.code), at = GMX?.ato(t.code), cf = GMX?.closingFive(t.code), tf = top5(t.code), ks = keysFor(t.code);
+    const lateTop = lt && lt.n ? [...lt.fin.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 2).map(([id, f]) => `${esc(nmP(id))} (${Math.round(100 * f.n / lt.n)}%)`).join(' and ') : null;
+    const rot = PBP ? rotationOf(pbpOk, t.code) : null;
+    const body = `<section class="card"><h2>Who they are</h2><p class="lead">${esc(ON)} (${t.w}–${t.l}) ${style.join(', ')}.</p>
+<div class="split-2"><div><h3 class="pos">Best at (league rank)</h3><ul>${strong.map((x) => `<li><strong>${esc(x.l)}</strong>: ${x.v.toFixed(x.dp)} — ${ord(x.r)} of ${N}</li>`).join('')}</ul></div><div><h3 class="neg">Worst at (league rank)</h3><ul>${weak.map((x) => `<li><strong>${esc(x.l)}</strong>: ${x.v.toFixed(x.dp)} — ${ord(x.r)} of ${N}</li>`).join('')}</ul></div></div></section>
+${rematchHtml(t.code)}
+${ks.length ? `<section class="card"><h2>Keys to beat them</h2><ol class="ud">${ks.map((x) => `<li>${keyText(x, ON)}</li>`).join('')}</ol></section>` : ''}
+<section class="card"><h2>Their players</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">MIN</th><th class="num">PTS</th><th class="num">3P%</th><th class="num">3PA</th><th class="num">FT%</th><th class="num">AST</th><th class="num">TOV</th><th class="num">Off. impact</th><th class="num">Def. impact</th></tr></thead><tbody>${R.map((p) => { const s = p.totals, o = IMPACT_OD.o.get(p.id), d = IMPACT_OD.d.get(p.id); return `<tr data-pname="${esc(pkey(p.name))}"><td><a href="${playerHref(p.id)}">${esc(p.name)}</a></td><td class="num">${p.mpg.toFixed(1)}</td><td class="num"><strong>${p.ppg.toFixed(1)}</strong></td><td class="num">${s.fga3 >= 10 ? (100 * s.fgm3 / s.fga3).toFixed(0) + '%' : '–'}</td><td class="num">${(s.fga3 / p.gp).toFixed(1)}</td><td class="num">${s.fta >= 8 ? (100 * s.ftm / s.fta).toFixed(0) + '%' : '–'}</td><td class="num">${(s.ast / p.gp).toFixed(1)}</td><td class="num">${(s.tov / p.gp).toFixed(1)}</td><td class="num">${o == null ? '–' : sgn2(o)}</td><td class="num">${d == null ? '–' : sgn2(d)}</td></tr>`; }).join('')}</tbody></table></div></section>
+<section class="card"><h2>Late in games and after timeouts</h2><ul>
+${lateTop ? `<li>In the last 2 minutes of close games the ball goes to ${lateTop}; they score <strong>${(lt.pts / lt.n).toFixed(2)}</strong> per possession there (${lt.n} possessions, ${Math.round(100 * (lt.how.Three || 0) / lt.n)}% end in a three).</li>` : ''}
+${at && at.n ? `<li>After their own timeouts: <strong>${(at.pts / at.n).toFixed(2)}</strong> points per possession (normally ${(at.base / at.bn).toFixed(2)}), ${at.n} times.</li>` : ''}
+${cf ? `<li>Closing five (most minutes in the last 5 minutes of 4th quarters): <strong>${cf.ids.map((id) => esc(nmP(id))).join(', ')}</strong>.</li>` : ''}
+${tf ? `<li>Most-used five: ${tf.map((id) => esc(nmP(id))).join(', ')}.</li>` : ''}</ul>
+<p class="muted small"><a href="coach-habits.html">Their coach’s habits</a> · <a href="game-management.html">Game management</a> · <a href="matchup-planner.html">Matchup planner</a></p></section>
+${rot ? `<section class="card"><h2>When they rest their players</h2>${restStrip(rot)}</section>` : ''}
+<p class="muted small">Written automatically from this season’s ${esc(LEAGUE === 'il' ? 'Winner League' : 'EuroLeague')} data after every round; the video staff add the clips.</p>`;
+    writePage(`scouting-report-${safe(t.code)}.html`, `Scouting report — ${ON}`, body, HOME,
+      cover({ kicker: 'Automatic scouting report', title: ON, lede: `${t.w}–${t.l} · ${ord(rk('ortg', 1))} offense, ${ord(rk('drtg', 0))} defense — identity, strengths and weaknesses, keys, players, late-game options and closing five.` }));
+  }
+  const list = teams.filter((t) => t.code !== HAP_GAME_CODE).sort((a, b) => (a.code === nOpp ? -1 : b.code === nOpp ? 1 : titleCase(a.name).localeCompare(titleCase(b.name))));
+  writePage('scouting-reports.html', 'Scouting reports', `<section class="card"><h2>Automatic scouting report for every team</h2><ul class="ud">${list.map((t) => `<li><a href="scouting-report-${safe(t.code)}.html">${badge(t.code, t.tv)} ${esc(titleCase(t.name))}</a>${t.code === nOpp ? ' <span class="chip">next opponent</span>' : ''}</li>`).join('')}</ul></section>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Scouting reports', lede: 'A written report on every opponent, rebuilt after every round.' }));
+  console.log(`✓ Matchup planner and ${list.length} scouting reports`);
+}
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
   const nx = upcoming.find((x) => x.h.code === HAP_GAME_CODE || x.a.code === HAP_GAME_CODE);
@@ -3212,6 +3388,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
 <section class="card"><h2>The game</h2><div class="r-grid"><div class="rs"><span>Records</span><b>Hapoel ${Hh.w}–${Hh.l} · ${esc(O.tv)} ${O.w}–${O.l}</b></div>${pr ? `<div class="rs"><span>Expected score</span><b>${home ? `Hapoel ${Math.round(pr.ph)}–${Math.round(pr.pa)}` : `Hapoel ${Math.round(pr.pa)}–${Math.round(pr.ph)}`}</b></div><div class="rs"><span>Hapoel win chance</span><b>${Math.round(100 * hapWin)}%</b></div>` : ''}<div class="rs"><span>Earlier meetings</span><b>${H2H.length ? H2H.map((g) => { const me = g.home.code === HAP_GAME_CODE ? g.home : g.away, op = me === g.home ? g.away : g.home; return `${me.score > op.score ? 'W' : 'L'} ${me.score}–${op.score}`; }).join(', ') : 'None this season'}</b></div></div>
 <h3>Team numbers</h3>${compTable}<p class="muted small">Small numbers are league ranks. Green = Hapoel better.</p></section>
 <div id="avail-note" class="no-print"></div>
+${rematchHtml(oc)}
 <section class="card gd-end"><h2>End-of-game sheet — ${esc(ON)}</h2>${endSheet}${ourFt.length ? `<h3>Our free-throw shooters — who should have the ball late</h3><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">FT</th><th class="num">FT%</th><th class="num">FTA / game</th></tr></thead><tbody>${ourFt.map((x) => `<tr data-pname="${esc(pkey(x.p.name))}"><td>${esc(x.p.name)}</td><td class="num">${x.p.totals.ftm}/${x.p.totals.fta}</td><td class="num ${x.pct < 70 ? 'neg' : x.pct >= 85 ? 'pos' : ''}"><strong>${x.pct.toFixed(0)}%</strong></td><td class="num">${(x.p.totals.fta / x.p.gp).toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Worst first. Red = under 70%: the player opponents will look to foul late in close games.</p>` : ''}</section>
 ${formHtml}
 ${(() => { const h = INS?.habitFor(oc); if (!h) return ''; return `<section class="card"><h2>${esc(ON)} coach habits</h2><div class="r-grid"><div class="rs"><span>Timeouts per game</span><b>${h.toG.toFixed(1)}</b></div><div class="rs"><span>Calls a timeout after a 6+ run</span><b>${h.run6 == null ? '–' : Math.round(100 * h.run6) + '%'}</b></div><div class="rs"><span>Our run before his timeout (avg)</span><b>${h.avgRun == null ? '–' : h.avgRun.toFixed(1)} pts</b></div><div class="rs"><span>First substitution (Q1 clock)</span><b>${INS.clk(h.firstSub)}</b></div><div class="rs"><span>Starters' Q1 minutes</span><b>${h.sq == null ? '–' : (h.sq / 60).toFixed(1)}</b></div><div class="rs"><span>Players used in last 5 min of close games</span><b>${h.lateUsed == null ? '–' : h.lateUsed.toFixed(1)}</b></div></div><p class="muted small"><a href="coach-habits.html">Every coach</a> · <a href="team-${safe(oc)}-passing.html">${esc(ON)} passing network</a></p></section>`; })()}

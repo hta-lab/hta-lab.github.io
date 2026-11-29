@@ -487,7 +487,8 @@ ${heavy.length ? `<h3>Load warning</h3><ul class="small">${heavy.map((e) => `<li
     return { c: x.c, comp: C?.short || x.c, gc: String(x.gc), utc: x.utc, opp: x.opp, oppCode: x.oc, home: x.home, players: [...oppPl].filter(([, o]) => o[1] >= 2).sort((a, b) => b[1][2] / b[1][1] - a[1][2] / a[1][1]).slice(0, 14).map(([k, o]) => [k, o[0], +(o[2] / o[1]).toFixed(1)]) };
   });
   const hap = new Map(); for (const g of games) for (const [k, v] of Object.entries(g.pl)) if (v[1] === 'H') hap.set(k, v[0]);
-  writeFileSync(join(OUT, 'hapoel-games.json'), JSON.stringify({ metrics: METRICS, games, upcoming: up, hapPlayers: [...hap] }));
+  const remaining = {}; for (const x of sched) if (!x.res && (!x.utc || Date.parse(x.utc) > Date.now() - 6 * 3600e3)) remaining[x.c] = (remaining[x.c] || 0) + 1;
+  writeFileSync(join(OUT, 'hapoel-games.json'), JSON.stringify({ metrics: METRICS, games, upcoming: up, hapPlayers: [...hap], remaining }));
   const staffCfg = JSON.stringify({ salt: base.internal?.salt, iterations: base.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: '', comp: 'hub' }).replace(/</g, '\\u003c');
   writeFileSync(join(OUT, 'keys.html'), page({ title: 'Keys to the game & season goals', cfg, info: { games: gameRows.length, lastDate: gameRows[0]?.d, lastRound: null }, active: 'index.html', sample: false,
     body: `<div id="keys-app"><p class="muted">Loading…</p></div>`,
