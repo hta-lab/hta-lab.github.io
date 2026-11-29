@@ -3132,6 +3132,109 @@ ${filt('zones')}<div class="scroll"><table class="rtab sortable" data-t="zones">
   writePage('advanced.html', 'Advanced metrics', `<div class="split-page">${toc}${allHtml}${npHtml}${zHtml}${foulHtml}${teamHtml}</div>
 <script>(() => { const sel = [...document.querySelectorAll('select[data-f]')]; const f = (id) => { const t = document.querySelector('select[data-f="' + id + '"][data-k="team"]').value, m = Number(document.querySelector('select[data-f="' + id + '"][data-k="min"]').value); document.querySelectorAll('table[data-t="' + id + '"] tbody tr').forEach((r) => { r.hidden = (t && r.dataset.team !== t) || Number(r.dataset.min) < m; }); }; sel.forEach((s) => { s.onchange = () => f(s.dataset.f); }); [...new Set(sel.map((s) => s.dataset.f))].forEach(f); })();</script>`, HOME,
     cover({ kicker: esc(roundLine), title: 'Advanced metrics', lede: `PER, win shares, box plus-minus, VORP${pbpGames ? ', net points' : ''}${zHtml ? ', shooting by zone' : ''}${pbpGames ? ', shooting fouls, kills' : ''} and strength of schedule — every player and team.` }));
+  // ---------- Player characteristics: every player of the league — role tags, strengths and weaknesses, shot diet, how to guard him ----------
+  {
+    const today0 = new Date().toISOString().slice(0, 10);
+    const grpOf = (id) => { const p = String(posOf.get(id) || '').toLowerCase(); return p.startsWith('g') ? 'Guard' : p.startsWith('f') ? 'Forward' : p.startsWith('c') ? 'Center' : ''; };
+    const p40 = (v, p) => (p.totalMin >= 1 ? 40 * v / p.totalMin : null);
+    const fga = (p) => p.totals.fga2 + p.totals.fga3;
+    const SH = new Map(); for (const s of ALLSHOTS) { const o = SH.get(s.pid) || []; o.push(s); SH.set(s.pid, o); }
+    const zOf = (id) => { const z = zAgg(SH.get(id) || []); return z.n >= 25 ? z : null; };
+    const rimFg = (id) => { const l = (SH.get(id) || []).filter((s) => s.z && groupOf(s.z) === 'rim'); return l.length >= 15 ? 100 * l.filter((s) => s.made).length / l.length : null; };
+    const fbShare = (p) => { const l = (SH.get(p.id) || []).filter((s) => s.made); if (p.totals.pts < 40 || !l.length) return null; return 100 * l.filter((s) => s.fb).reduce((a, s) => a + (s.is3 ? 3 : 2), 0) / p.totals.pts; };
+    // [key, label, group, value fn, higher is better (null = style, no good/bad), decimals]
+    const MET = [
+      ['pts40', 'Points per 40', 'Scoring', (p) => p40(p.totals.pts, p), true, 1],
+      ['ts', 'True shooting %', 'Scoring', (p) => (fga(p) + p.totals.fta >= 40 ? p.ts : null), true, 1],
+      ['p3', '3P%', 'Scoring', (p) => (p.totals.fga3 >= 20 ? 100 * p.totals.fgm3 / p.totals.fga3 : null), true, 1],
+      ['ft', 'FT%', 'Scoring', (p) => (p.totals.fta >= 15 ? 100 * p.totals.ftm / p.totals.fta : null), true, 1],
+      ['r3', 'Share of shots from three', 'Scoring', (p) => (fga(p) >= 25 ? 100 * p.totals.fga3 / fga(p) : null), null, 0],
+      ['ftr', 'Free throws per shot (FT rate)', 'Scoring', (p) => (fga(p) >= 25 ? 100 * p.totals.fta / fga(p) : null), true, 0],
+      ['rimFg', 'FG% at the rim', 'Scoring', (p) => rimFg(p.id), true, 0],
+      ['fb', 'Share of his points on fast breaks', 'Scoring', (p) => fbShare(p), null, 0],
+      ['ast40', 'Assists per 40', 'Playmaking', (p) => p40(p.totals.ast, p), true, 1],
+      ['ato', 'Assists per turnover', 'Playmaking', (p) => (p.totals.ast + p.totals.tov >= 10 ? p.totals.ast / Math.max(1, p.totals.tov) : null), true, 2],
+      ['tov40', 'Turnovers per 40', 'Playmaking', (p) => p40(p.totals.tov, p), false, 1],
+      ['usg', 'Usage %', 'Playmaking', (p) => p.usg ?? null, null, 1],
+      ['oreb40', 'Offensive rebounds per 40', 'Rebounding', (p) => p40(p.totals.oreb, p), true, 1],
+      ['dreb', 'Defensive rebound %', 'Rebounding', (p) => RATES.get(p.id)?.drebPct ?? null, true, 1],
+      ['stl', 'Steal %', 'Defense', (p) => RATES.get(p.id)?.stlPct ?? null, true, 1],
+      ['blk', 'Block %', 'Defense', (p) => RATES.get(p.id)?.blkPct ?? null, true, 1],
+      ['pf40', 'Fouls per 40', 'Defense', (p) => p40(p.totals.pf, p), false, 1],
+      ['fd40', 'Fouls drawn per 40', 'Defense', (p) => p40(p.totals.fd ?? 0, p), true, 1],
+      ['bpm', 'Box plus-minus', 'Impact', (p) => M.get(p.id)?.bpm ?? null, true, 1],
+      ['dbpm', 'Defensive box plus-minus', 'Impact', (p) => M.get(p.id)?.dbpm ?? null, true, 1],
+      ['io', 'Offensive impact (O-RAPM)', 'Impact', (p) => (IMPACT_OD?.o.has(p.id) ? IMPACT_OD.o.get(p.id) : null), true, 1],
+      ['id', 'Defensive impact (D-RAPM)', 'Impact', (p) => (IMPACT_OD?.d.has(p.id) ? IMPACT_OD.d.get(p.id) : null), true, 1]
+    ];
+    const rated = players.filter((p) => p.gp >= 3 && p.totalMin >= 60);
+    const vals = new Map(rated.map((p) => [p.id, Object.fromEntries(MET.map(([k, , , f]) => { const v = f(p); return [k, v == null || !Number.isFinite(v) ? null : v]; }))]));
+    // raw percentile (0 = lowest, 100 = highest) within his position (25+ players), else the whole league
+    const byG = new Map(); for (const p of rated) { const g = grpOf(p.id) || '_'; if (!byG.has(g)) byG.set(g, []); byG.get(g).push(p); }
+    const rawP = (p, k) => { const v = vals.get(p.id)[k]; if (v == null) return null; const g = grpOf(p.id); const ref = (g && byG.get(g)?.length >= 25 ? byG.get(g) : rated).map((q) => vals.get(q.id)[k]).filter((x) => x != null); let lo = 0, eq = 0; for (const x of ref) { if (x < v) lo++; else if (x === v) eq++; } return Math.round(100 * (lo + eq / 2) / ref.length); };
+    const out = [];
+    for (const p of players.filter((q) => q.gp >= 1)) {
+      const person = findPerson(peopleIndex, p), team = teams.find((t) => t.code === p.team);
+      const base = { id: p.id, n: p.name, t: p.team, tn: team ? titleCase(team.name) : p.team, h: playerHref(p.id), pos: person?.position || '', g: grpOf(p.id), ht: person?.height || null, age: person?.birthDate ? ageOn(person.birthDate, today0) : null, nat: person?.country || '', gp: p.gp, mpg: +p.mpg.toFixed(1), ppg: +p.ppg.toFixed(1), rpg: +p.rpg.toFixed(1), apg: +p.apg.toFixed(1), hap: p.team === HAP_GAME_CODE ? 1 : 0 };
+      if (!vals.has(p.id)) { out.push({ ...base, rated: 0 }); continue; }
+      const v = vals.get(p.id), R = Object.fromEntries(MET.map(([k]) => [k, rawP(p, k)])), good = (k) => { const m = MET.find((x) => x[0] === k); return R[k] == null || m[4] == null ? null : m[4] ? R[k] : 100 - R[k]; };
+      const z = zOf(p.id), zs = z ? Object.fromEntries(ZK.map((k) => [k, 100 * z.o[k].a / z.n])) : null;
+      const t = p.totals, sd = PSF.get(p.id) || {};
+      const tags = [], notes = [];
+      const top = (k) => Math.max(1, 100 - R[k]);
+      if (R.pts40 >= 80) tags.push('Scorer');
+      if (v.p3 != null && v.p3 >= 38 && t.fga3 >= 30) tags.push('Sharpshooter');
+      if (R.r3 != null && R.r3 >= 80 && t.fga3 >= 30) tags.push('Lives behind the arc');
+      if (zs && zs.c3 >= 20 && t.fga3 >= 20) tags.push('Corner-3 shooter');
+      if (zs && R.r3 != null && zs.rim >= 45) tags.push('Rim attacker');
+      if (zs && zs.mid >= 25) tags.push('Mid-range shooter');
+      if (R.ftr != null && R.ftr >= 80 && t.fta >= 20) tags.push('Gets to the line');
+      if (v.ft != null && v.ft < 65 && t.fta >= 20) tags.push('Poor free-throw shooter');
+      if (R.ast40 >= 80) tags.push('Playmaker');
+      if (R.ato != null && R.ato >= 80 && R.ast40 >= 50) tags.push('Takes care of the ball');
+      if (R.tov40 >= 85) tags.push('Turnover-prone');
+      if (R.usg != null && R.usg >= 85) tags.push('High usage');
+      if (R.usg != null && R.usg <= 15) tags.push('Low-usage role player');
+      if (R.oreb40 >= 80) tags.push('Offensive rebounder');
+      if (R.dreb != null && R.dreb >= 80) tags.push('Defensive rebounder');
+      if (R.blk != null && R.blk >= 85) tags.push('Shot blocker');
+      if (R.stl != null && R.stl >= 85) tags.push('Active hands (steals)');
+      if (R.pf40 >= 85) tags.push('Foul-prone');
+      if (R.fd40 >= 85) tags.push('Draws fouls');
+      if (R.fb != null && R.fb >= 80 && t.pts >= 60) tags.push('Transition scorer');
+      if ((sd.dA || 0) >= 5) tags.push('And-one finisher');
+      if (v.bpm != null && v.bpm >= 3 && p.totalMin >= 150) tags.push('High impact');
+      if (R.dbpm != null && R.dbpm >= 85 && p.totalMin >= 150) tags.push('Defensive anchor');
+      // how to guard him (rules on his numbers)
+      if (v.p3 != null && t.fga3 >= 30 && v.p3 >= 38) notes.push(`Shooter: ${v.p3.toFixed(0)}% from three on ${t.fga3} attempts — close out hard, don’t help off him.`);
+      else if (v.p3 != null && t.fga3 >= 30 && v.p3 < 30) notes.push(`Weak from three: ${v.p3.toFixed(0)}% on ${t.fga3} attempts — go under screens, give him that shot.`);
+      if (zs && zs.rim >= 45) notes.push(`${zs.rim.toFixed(0)}% of his shots are at the rim${v.rimFg != null ? ` (${v.rimFg.toFixed(0)}% there)` : ''} — keep him out of the paint, build a wall.`);
+      if (R.fd40 >= 85) notes.push(`Draws ${v.fd40.toFixed(1)} fouls per 40 (top ${top('fd40')}% at his position) — no reach-ins, stay vertical.`);
+      if (v.ft != null && v.ft < 65 && t.fta >= 20) notes.push(`${v.ft.toFixed(0)}% from the line (${t.ftm}/${t.fta}) — a foul target late in close games.`);
+      if (R.tov40 >= 85) notes.push(`${v.tov40.toFixed(1)} turnovers per 40 — pressure the ball, trap him.`);
+      if (R.ast40 >= 85) notes.push(`Creates for others: ${v.ast40.toFixed(1)} assists per 40 — take away his passing lanes, make him score.`);
+      if (R.oreb40 >= 85) notes.push(`${v.oreb40.toFixed(1)} offensive rebounds per 40 — box him out on every shot.`);
+      if (R.pf40 >= 85) notes.push(`${v.pf40.toFixed(1)} fouls per 40 — attack him early to get him in foul trouble.`);
+      if (R.blk != null && R.blk >= 85) notes.push(`Shot blocker (block % top ${top('blk')}%) — pump fakes, pull him away from the rim.`);
+      if (R.fb != null && R.fb >= 80 && t.pts >= 60) notes.push(`${v.fb.toFixed(0)}% of his points on fast breaks — get back in transition.`);
+      const pts = MET.map(([k, l, grp, , hi, dp]) => [k, l, grp, v[k] == null ? null : +v[k].toFixed(dp), hi == null ? null : good(k), R[k], hi == null ? 1 : 0]);
+      const graded = pts.filter((x) => x[4] != null && x[3] != null);
+      const strengths = graded.filter((x) => x[4] >= 75).sort((a, b) => b[4] - a[4]).slice(0, 3).map((x) => [x[1], x[3], x[4]]);
+      const weak = graded.filter((x) => x[4] <= 25).sort((a, b) => a[4] - b[4]).slice(0, 3).map((x) => [x[1], x[3], x[4]]);
+      out.push({ ...base, rated: 1, tags, notes, s: strengths, w: weak, m: pts, z: zs ? ZK.map((k) => +zs[k].toFixed(0)) : null, zn: z ? z.n : 0, pps: z ? ZK.map((k) => (z.o[k].a >= 5 ? +(z.o[k].pts / z.o[k].a).toFixed(2) : null)) : null });
+    }
+    out.sort((a, b) => b.mpg * b.gp - a.mpg * a.gp);
+    const TAGS = [...new Set(out.flatMap((x) => x.tags || []))].sort();
+    const nxU = upcoming.find((u) => u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE), nOpp = nxU ? (nxU.h.code === HAP_GAME_CODE ? nxU.a.code : nxU.h.code) : '';
+    const CJ = { players: out, tags: TAGS, zones: ZONES.map(([, l]) => l), teams: teams.map((t) => [t.code, titleCase(t.name)]).sort((a, b) => a[1].localeCompare(b[1])), next: nOpp, hap: HAP_GAME_CODE };
+    writePage('characteristics.html', 'Player characteristics', `<section class="card"><div id="ch-app"><p class="muted">Loading…</p></div></section>
+<section class="card"><h2>How the characteristics are made</h2><p class="muted">Every number is compared with the other players <strong>at his position</strong> (guards with guards, forwards with forwards, centers with centers; 3+ games and 60+ minutes). The bar shows where he stands: <strong>top 10%</strong> means only one in ten players at his position is better. <strong>Tags</strong> are given automatically from those comparisons (for example “Playmaker” = top 20% in assists per 40; “Foul-prone” = top 15% in fouls per 40; “Sharpshooter” = 38%+ from three on 30+ attempts). <strong>How to guard him</strong> is written from his numbers with fixed rules — a starting point for the video, not a replacement for it.${hasZones ? ' Shot diet = where his shots come from (from the official shot locations).' : ''} Updated after every round.</p></section>
+<script type="application/json" id="ch-data">${JSON.stringify(CJ).replace(/</g, '\\u003c')}</script>`, HOME,
+      cover({ kicker: esc(roundLine), title: 'Player characteristics', lede: `Every ${LEAGUE === 'il' ? 'Winner League' : 'EuroLeague'} player: role tags, strengths and weaknesses at his position, shot diet and how to guard him.` }),
+      { scripts: `<script src="characteristics.js?v=${assetVersion()}" defer></script>` });
+    copyFileSync('static/characteristics.js', join(OUT, 'characteristics.js'));
+    console.log(`✓ Player characteristics: ${out.length} players (${out.filter((x) => x.rated).length} rated), ${TAGS.length} tags`);
+  }
   console.log(`✓ Advanced metrics: ${M.size} players${pbpGames ? `, ${pbpGames} play-by-play games` : ''}${zHtml ? ', shot zones' : ''}`);
 }
 // ---- Discipline & challenges (EuroLeague): coach's challenges, technical fouls (players, coaches, bench), disruptive and unsportsmanlike fouls ----
