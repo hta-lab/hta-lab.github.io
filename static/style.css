@@ -1172,3 +1172,8 @@ td.cal-now{outline:2px solid var(--accent,#c8102e);outline-offset:-2px}td.cal-no
 @media print{.cal-month{display:block!important;break-after:page}}
 table.cal td,table.cal td *{white-space:normal;overflow-wrap:anywhere}
 .cal-g strong,.cal-b strong{font-size:.8rem}
+.sf-boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem;margin:.6rem 0 1.2rem}
+.sf-b h4{margin:0 0 .3rem;font-size:.9rem;text-transform:uppercase;letter-spacing:.03em}
+.sf-b ol{list-style:none;margin:0;padding:0}.sf-b li{display:flex;gap:.45rem;align-items:baseline;padding:.18rem .3rem;border-bottom:1px solid var(--line,#eee)}
+.sf-b li .small{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sf-b li .num.muted{width:1.6em}
+.sf-b li.hap-row{background:rgba(200,16,46,.08);font-weight:600}
