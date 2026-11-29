@@ -3557,6 +3557,7 @@ if (IS_EL) {
     }), 'END:VCALENDAR'].join('\r\n');
   writeFileSync(join(OUT, 'hapoel-schedule.ics'), ics);
   writePage('hapoel-schedule.html', 'Hapoel schedule', `
+<p class="no-print"><a class="btn" href="${IS_EL ? '' : '../'}calendar.html">📅 Monthly calendar view, with the players’ birthdays</a></p>
 <div class="tiles">
 <div class="tile"><span class="label">Season record</span><span class="big">${rec()}</span><span class="sub">EuroLeague ${rec('EL')} · Winner League ${rec('IL')}</span></div>
 ${next ? `<div class="tile mvp-tile"><span class="label">Next game</span><span class="big hs-next">${next.home ? 'vs' : '@'} ${esc(next.opp.name)}</span><span class="sub"><time data-utc="${esc(next.utc)}">${esc(next.utc.slice(0, 10))}</time> · ${COMP[next.comp]}</span></div>` : ''}
