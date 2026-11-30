@@ -111,6 +111,19 @@ function boxTable(side, onCourt) {
       BOX.map(([k]) => el('td', { class: `num ${k === 'pm' ? (p.pm > 0 ? 'pos' : p.pm < 0 ? 'neg' : '') : ''}` }, k === 'pts' ? el('strong', {}, cell(p, k)) : cell(p, k)))))),
     el('tfoot', {}, el('tr', {}, el('td'), el('th', { scope: 'row' }, 'Team'), BOX.map(([k]) => el('td', { class: 'num' }, k === 'min' || k === 'pm' ? '' : cell(side.totals, k)))))));
 }
+// Live win chance: a simple model on the margin and the time left (game-to-game spread about 13 points per 40 minutes).
+const PHI = (z) => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
+function winAt(m, tSec, end) { const left = Math.max(0, end - tSec), f = left / 2400; if (f < 0.0004) return m > 0 ? 1 : m < 0 ? 0 : 0.5; return PHI(m / (13 * Math.sqrt(f))); }
+function winCard(line, periods, hTv, aTv, margin, h) {
+  const end = periods <= 4 ? 2400 : 2400 + (periods - 4) * 300, last = line[line.length - 1], now = Math.max(last[0], 0);
+  const pts = line.map(([tt, m]) => [tt, winAt(m, tt, end)]), w = 560, H = 120, x = (tt) => (tt / end) * w, y = (p) => H - p * H;
+  const path = pts.map(([tt, p], i) => `${i ? 'L' : 'M'}${x(tt).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
+  const p = winAt(margin, now, end), lead = p >= 0.5 ? hTv : aTv, pp = Math.round(100 * Math.max(p, 1 - p)), proj = margin;
+  const box = el('section', { class: 'card live-win' }, el('h2', {}, 'Win chance now'), el('p', { class: 'lw-big' }, el('strong', {}, `${lead} ${pp}%`), el('span', { class: 'muted' }, ` · margin now ${proj > 0 ? hTv + ' +' + proj : proj < 0 ? aTv + ' +' + -proj : 'tied'}`)));
+  const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${H}" class="lw-svg"><rect width="${w}" height="${H / 2}" fill="#fdecee"/><rect y="${H / 2}" width="${w}" height="${H / 2}" fill="#eef0f4"/><line x1="0" x2="${w}" y1="${H / 2}" y2="${H / 2}" stroke="#9aa1ad" stroke-dasharray="3 3"/><path d="${path}" fill="none" stroke="#d7182a" stroke-width="2.5"/><text x="4" y="12" font-size="10" fill="#5b6270">${hTv} 100%</text><text x="4" y="${H - 4}" font-size="10" fill="#5b6270">${aTv} 100%</text></svg>`, 'image/svg+xml').documentElement;
+  box.append(svg, el('p', { class: 'muted small' }, 'From the score margin and the time left only (it does not know the teams or fouls). A guide for the bench, not a prediction to bet on.'));
+  return box;
+}
 function flowChart(line, periods, hTv, aTv) {
   const W = 900, H = 220, L = 40, R = 10, T = 12, B = 24;
   const total = periods <= 4 ? 2400 : 2400 + (periods - 4) * 300;
@@ -169,6 +182,7 @@ function gameView(code, raw, updated) {
         el('div', { class: 'tile' }, el('span', { class: 'label' }, 'Biggest run'), el('span', { class: 'big' }, `${Math.max(flow.bestRun.H, flow.bestRun.A)}–0`), el('span', { class: 'sub' }, `${t(h.TVCodeA)} ${flow.bestRun.H}–0 · ${t(h.TVCodeB)} ${flow.bestRun.A}–0`))] : null),
     st === 'live' && onCourt.size ? el('section', { class: 'card' }, el('h2', {}, 'On the court now'), el('div', { class: 'row two' }, [g.home, g.away].map((s) => el('div', {}, sideH(s), el('ul', { class: 'oc-list' }, onList(s).map((p) => el('li', {}, el('span', {}, `#${p.number} ${p.name}`), el('span', { class: 'muted' }, `${p.pts} pts · ${p.pf} PF · ${p.pm > 0 ? '+' : ''}${p.pm}`)))))))) : null,
     flow && flow.line.length > 1 ? el('section', { class: 'card' }, el('h2', {}, 'Game flow'), flowChart(flow.line, periods, t(h.TVCodeA), t(h.TVCodeB))) : null,
+    flow && flow.line.length > 1 && st !== 'final' ? winCard(flow.line, periods, t(h.TVCodeA), t(h.TVCodeB), sA - sB, h) : null,
     el('div', { class: 'row' },
       el('section', { class: 'card' }, el('h2', {}, 'Top performers'), el('div', { class: 'perf-head' }, el('span', {}, t(h.TVCodeA)), el('span'), el('span', {}, t(h.TVCodeB))), perf),
       el('section', { class: 'card' }, el('h2', {}, 'Team comparison'), el('div', { class: 'perf-head' }, el('span', {}, t(h.TVCodeA)), el('span'), el('span', {}, t(h.TVCodeB))), compare(g))),
@@ -246,13 +260,14 @@ function benchView(h, g, raw, onCourt, log, st) {
   const team = (s, w) => {
     const on = s.players.filter((p) => onCourt.has(p.id)), bench = s.players.filter((p) => !onCourt.has(p.id) && (p.min > 0 || p.pf > 0)).sort((a, b) => b.min - a.min);
     const row = (p, big) => el('tr', { class: big ? 'bs-on' : '' }, el('td', { class: 'bs-num' }, p.number || ''), el('td', { class: 'bs-name' }, p.name), el('td', {}, mmss(p.min)), el('td', {}, el('strong', {}, String(p.pts))), el('td', { class: p.pf >= 4 ? 'bs-f4' : p.pf >= 3 ? 'bs-f3' : '' }, `${p.pf}F`), el('td', { class: p.pm > 0 ? 'pos' : p.pm < 0 ? 'neg' : '' }, `${p.pm > 0 ? '+' : ''}${p.pm}`));
-    return el('div', { class: 'bs-team' }, el('div', { class: 'bs-th' }, crest(s.code, 34), el('span', {}, titleCase(s.name)), el('span', { class: 'bs-tf' }, `Team fouls ${t(h['Foults' + w]) || 0} · TO left ${t(h['Timeouts' + w]) || 0}`)),
+    return el('div', { class: 'bs-team' }, el('div', { class: 'bs-th' }, crest(s.code, 34), el('span', {}, titleCase(s.name)), el('span', { class: 'bs-tf' }, `Team fouls ${t(h['Foults' + w]) || 0} · TO left ${t(h['Timeouts' + w]) || 0}`, Number(t(h['Foults' + w])) >= 4 ? el('b', { class: 'bs-pen' }, ' · PENALTY: next foul = free throws') : null)),
       el('table', { class: 'bs-table' }, el('thead', {}, el('tr', {}, ['#', 'On the court', 'MIN', 'PTS', 'PF', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, on.map((p) => row(p, true)))),
       el('table', { class: 'bs-table bs-bench' }, el('thead', {}, el('tr', {}, ['#', 'Bench', 'MIN', 'PTS', 'PF', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, bench.map((p) => row(p, false)))));
   };
   return [el('section', { class: 'bench-screen' },
     el('div', { class: 'bs-top' }, el('a', { href: `?game=${selected}`, class: 'lb-back' }, '← Full view'), el('button', { type: 'button', class: 'btn ghost small', onclick: () => document.documentElement.requestFullscreen?.() }, 'Full screen'), el('span', { class: 'lb-upd' }, st === 'live' ? 'LIVE · refreshes every 15 s' : st === 'final' ? 'FINAL' : 'Not started')),
     el('div', { class: 'bs-score' }, el('span', {}, `${t(h.TVCodeA)} ${Number(h.ScoreA) || 0}`), el('span', { class: 'bs-clock' }, st === 'live' ? `${quarterName(h)} ${t(h.RemainingPartialTime) || ''}` : st === 'final' ? 'Final' : ''), el('span', {}, `${Number(h.ScoreB) || 0} ${t(h.TVCodeB)}`)),
+    (() => { if (!log) return null; let side = null, run = 0, other = 0; for (let i = log.plays.length - 1; i >= 0; i--) { const p = log.plays[i], v = p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0; if (!v) continue; if (!side) side = p[2]; if (p[2] !== side) break; run += v; } return run >= 6 ? el('div', { class: 'bs-run' }, `${side === 'H' ? t(h.TVCodeA) : t(h.TVCodeB)} run: ${run}–0`) : null; })(),
     el('div', { class: 'bs-grid' }, team(g.home, 'A'), team(g.away, 'B')),
     recent.length ? el('ol', { class: 'bs-plays' }, recent.map((p) => el('li', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]} · ${p[2] === 'H' ? t(h.TVCodeA) : p[2] === 'A' ? t(h.TVCodeB) : ''} ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]} · ${p[5]}–${p[6]}`))) : null)];
 }

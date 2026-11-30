@@ -139,3 +139,23 @@ document.querySelectorAll('.board-more').forEach((b) => b.addEventListener('clic
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
+
+// "Save for offline" (game-day pack): a small service worker keeps copies of this pack and the pages it links to.
+(() => {
+  const btn = document.getElementById('offline-btn'), msg = document.getElementById('offline-msg');
+  if (!btn || !('serviceWorker' in navigator)) { if (btn) btn.hidden = true; return; }
+  const root = new URL(/\/il\//.test(location.pathname) ? '../' : './', location.href).href;
+  btn.addEventListener('click', async () => {
+    msg.textContent = 'Saving…';
+    try {
+      const reg = await navigator.serviceWorker.register(root + 'sw.js', { scope: root });
+      const sw = reg.active || reg.waiting || reg.installing || (await navigator.serviceWorker.ready).active;
+      const urls = new Set([location.href.split('#')[0], root + 'access.json', root + 'lock.js']);
+      document.querySelectorAll('link[rel=stylesheet][href], script[src]').forEach((n) => { const u = new URL(n.getAttribute('href') || n.getAttribute('src'), location.href); if (u.origin === location.origin) urls.add(u.href); });
+      document.querySelectorAll('a[href]').forEach((a) => { const u = new URL(a.getAttribute('href'), location.href); if (u.origin === location.origin && /(scouting-report-|characteristics|matchup-planner|team-HTA-|game-\d+)/.test(u.pathname) && urls.size < 40) urls.add(u.href.split('#')[0]); });
+      navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.saved != null) msg.textContent = `✓ Saved ${e.data.saved} pages and files on this device. They open without internet (unlock once while online).`; }, { once: true });
+      (sw || navigator.serviceWorker.controller)?.postMessage({ cache: [...urls] });
+      setTimeout(() => { if (msg.textContent === 'Saving…') navigator.serviceWorker.ready.then((r) => r.active.postMessage({ cache: [...urls] })); }, 1500);
+    } catch (err) { msg.textContent = 'Could not save for offline: ' + err.message; }
+  });
+})();

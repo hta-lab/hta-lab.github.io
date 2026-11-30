@@ -33,3 +33,21 @@
   }
   show();
 })();
+// Staff events (practices, video, travel…) from the encrypted staff store, shown after unlocking.
+(() => {
+  const top = document.querySelector('.cal-top'); if (!top) return;
+  const base = new URL('.', document.currentScript?.src || location.href).href;
+  const note = document.createElement('span'); note.className = 'cal-staff'; top.append(note);
+  const load = async () => {
+    if (!window.HTA_STAFF_CFG) { const c = await (await fetch(base + 'staff-cfg.json', { cache: 'no-store' })).json(); window.HTA_STAFF_CFG = { ...c, root: base }; }
+    if (!window.HTAStaff) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = base + 'staff.js'; s.onload = res; s.onerror = rej; document.head.append(s); });
+    return window.HTAStaff;
+  };
+  const show = (plan) => {
+    document.querySelectorAll('.cal-e').forEach((x) => x.remove());
+    const E = Object.values(plan?.events || {}).filter((e) => !e.deleted);
+    for (const e of E) { const td = document.querySelector(`td[data-day="${e.date}"]`); if (!td) continue; const d = document.createElement('div'); d.className = 'cal-e ev-' + String(e.type).split(' ')[0].toLowerCase(); d.textContent = `${e.time ? e.time + ' ' : ''}${e.title}`; d.title = e.type; td.append(d); }
+    note.textContent = E.length ? `${E.length} staff event${E.length === 1 ? '' : 's'} shown · ` : ''; const a = document.createElement('a'); a.href = 'staff-room.html'; a.textContent = 'Add staff events'; note.append(a);
+  };
+  load().then(async (S) => { const plan = await S.ready(); if (plan) show(plan); else { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost small'; b.textContent = '🔒 Show staff events'; b.onclick = () => { note.replaceChildren(S.unlockForm((pl) => show(pl), 'Staff events are locked.')); }; note.replaceChildren(b); } }).catch(() => {});
+})();
