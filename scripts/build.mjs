@@ -3299,6 +3299,7 @@ ${filt('zones')}<div class="scroll"><table class="rtab sortable" data-t="zones">
     const TAGS = [...new Set(out.flatMap((x) => x.tags || []))].sort();
     const nxU = upcoming.find((u) => u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE), nOpp = nxU ? (nxU.h.code === HAP_GAME_CODE ? nxU.a.code : nxU.h.code) : '';
     const CJ = { players: out, tags: TAGS, zones: ZONES.map(([, l]) => l), teams: teams.map((t) => [t.code, titleCase(t.name)]).sort((a, b) => a[1].localeCompare(b[1])), next: nOpp, hap: HAP_GAME_CODE };
+    writeFileSync(join(OUT, 'characteristics.json'), JSON.stringify({ players: out.map(({ id, tags, s, w, nt, notes }) => ({ id, tags: tags || [], s: s || [], w: w || [], nt: nt || null, notes: notes || [] })) }));
     writePage('characteristics.html', 'Player characteristics', `<section class="card"><div id="ch-app"><p class="muted">Loading…</p></div></section>
 <section class="card"><h2>How the characteristics are made</h2><p class="muted">Every number is compared with the other players <strong>at his position</strong> (guards with guards, forwards with forwards, centers with centers; 3+ games and 60+ minutes). The bar shows where he stands: <strong>top 10%</strong> means only one in ten players at his position is better. <strong>Tags</strong> are given automatically from those comparisons (for example “Playmaker” = top 20% in assists per 40; “Foul-prone” = top 15% in fouls per 40; “Sharpshooter” = 38%+ from three on 30+ attempts). <strong>How to guard him</strong> is written from his numbers with fixed rules — a starting point for the video, not a replacement for it.${hasZones ? ' Shot diet = where his shots come from (from the official shot locations).' : ''} Updated after every round.</p></section>
 <script type="application/json" id="ch-data">${JSON.stringify(CJ).replace(/</g, '\\u003c')}</script>`, HOME,
@@ -3884,4 +3885,10 @@ function boardsJson() {
 function writePage(file, title, body, active, hero, extra = {}) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, file), page({ title, cfg, info, active, sample, body, hero, ...extra }));
+}
+
+if (process.env.ONOFF_DUMP && IS_EL && PBP) {
+  const all = [...PBP.onoff.keys()].map((id) => { const o = PBP.onoff.get(id), off = { secs: o.teamTot.secs - o.on.secs, poss: o.teamTot.poss - o.on.poss, pf: o.teamTot.pf - o.on.pf, pa: o.teamTot.pa - o.on.pa }; const p = players.find((q) => q.id === id); return { id, name: p?.name, team: p?.team, gp: p?.gp, on: o.on, off, imp: IMPACT_OD ? { o: IMPACT_OD.o.get(id) ?? null, d: IMPACT_OD.d.get(id) ?? null } : null }; });
+  writeFileSync(process.env.ONOFF_DUMP, JSON.stringify({ hap: HAP_GAME_CODE, roundLine, players: all, lineups: PBP.lineups.filter((l) => l.team === HAP_GAME_CODE), games: pbpOk.filter((x) => x.game.home.code === HAP_GAME_CODE || x.game.away.code === HAP_GAME_CODE).length, gamesAll: games.filter(isHapGame).length, names: Object.fromEntries(players.filter((p) => p.team === HAP_GAME_CODE).map((p) => [p.id, p.name])) }));
+  console.log('dumped on/off');
 }

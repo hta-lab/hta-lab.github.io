@@ -9,6 +9,8 @@
 (function () {
   'use strict';
   const CFG = window.HTA_SCOUT || {};
+  // Local preview only (never on the real site): ?demo opens an empty, unsaved database without the password.
+  const DEMO = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo');
   const root = document.getElementById('scouting-app');
   if (!root || !window.crypto?.subtle) { if (root) root.textContent = 'This browser cannot open the scouting section. Please use an up-to-date Chrome, Safari, Edge or Firefox.'; return; }
 
@@ -85,6 +87,7 @@
   }
   /** Returns { sha, text } of scouting/db.enc, or { sha: null, text: null } when there is no database yet. */
   async function readRemote() {
+    if (DEMO) return { sha: null, text: null };
     // The repository is public, so reading works without a key. A saved key is used when it works
     // (higher GitHub limits); an old, expired or wrong key never blocks reading.
     const path = '/contents/' + CFG.path + '?ref=' + (CFG.branch || 'main');
@@ -111,7 +114,7 @@
   const emptyDb = () => ({ v: 1, players: {}, folders: {} });
   let KEY = null, DB = emptyDb(), SHA = null, dirty = false, saving = false, POOL = [], POOL_BY = new Map();
   const toInternal = [];
-  const S = { view: 'all', folder: null, q: '', league: '', team: '', pos: '', ageMax: '', minGp: '', minMin: '', status: '', sort: 'ppg', dir: -1, limit: 150, sel: new Set(), open: null };
+  const S = { view: 'all', folder: null, q: '', league: '', team: '', pos: '', ageMax: '', minGp: '', minMin: '', status: '', tag: '', sort: 'ppg', dir: -1, limit: 60, sel: new Set(), open: null };
 
   /** Merge two databases record by record: the newest change wins; deletions are kept as tombstones. */
   function merge(a, b) {
@@ -168,11 +171,13 @@
   }
   async function save() {
     if (!dirty || saving) return;
+    if (DEMO) { await uploadPhotos(); dirty = false; paintStatus(); return; }
     if (!getToken()) { paintStatus(); openConnect(); return; }
     saving = true; paintStatus();
     try {
       const remote = await readRemote();
       if (remote.sha && remote.sha !== SHA) DB = merge(DB, await decryptJson(KEY, remote.text));
+      await uploadPhotos();
       const text = await encryptJson(KEY, DB);
       SHA = await writeRemote(text, `Scouting update (${getWho() || 'staff'})`);
       dirty = false; saving = false; paintStatus(); render();
@@ -207,15 +212,16 @@
     let remote;
     try { remote = await readRemote(); } catch (err) { put(root, el('div', { class: 'card' }, el('p', { class: 'form-msg' }, 'Could not load the scouting database: ' + err.message + '.'), el('button', { class: 'btn', onclick: () => open(key) }, 'Try again'))); return true; }
     if (remote.text) { try { DB = await decryptJson(key, remote.text); } catch { return false; } }
-    else if (!(await keyMatchesInternal(key))) return false;
+    else if (!DEMO && !(await keyMatchesInternal(key))) return false;
     KEY = key; SHA = remote.sha; await saveKey(key);
     try { const pool = await (await fetch('scouting-pool.json', { cache: 'no-store' })).json(); POOL = pool.players.map(fromPool); CFG.poolNote = pool.note; } catch { POOL = []; }
     POOL_BY = new Map(POOL.map((p) => [p.id, p]));
+    await loadAuto();
     DB.players ||= {}; DB.folders ||= {};
     shell();
     // Opened from a player page: show that player, ready for a note
     const qp = new URLSearchParams(location.search), want = qp.get('player');
-    if (want && allPlayers().some((x) => x.id === want)) { S.open = want; render(); if (qp.get('note')) setTimeout(() => drawer.querySelector('textarea')?.focus(), 50); }
+    if (want && allPlayers().some((x) => x.id === want)) { S.open = want; S.tab = qp.get('note') ? 'notes' : 'overview'; render(); if (qp.get('note')) setTimeout(() => drawer.querySelector('textarea')?.focus(), 50); }
     return true;
   }
   // Every scouting note is also kept in Hapoel Internal (category "Player note"), encrypted with the same team password.
@@ -227,35 +233,110 @@
     return 'ok';
   }
 
+  // ---------- photos (encrypted, one file per player: scouting/photos/<id>.enc) ----------
+  const PHOTOS = new Map(), PENDING = new Map();
+  const photoPath = (id) => 'scouting/photos/' + id.replace(/[^A-Za-z0-9_-]/g, '_') + '.enc';
+  async function photoOf(rec) {
+    if (!rec?.photo?.path) return null;
+    const k = rec.photo.path + '#' + rec.photo.v;
+    if (PHOTOS.has(k)) return PHOTOS.get(k);
+    if (PENDING.has(rec.photo.path)) { PHOTOS.set(k, PENDING.get(rec.photo.path)); return PENDING.get(rec.photo.path); }
+    if (DEMO) return null;
+    const job = (async () => {
+      try {
+        const r = await fetch(`https://raw.githubusercontent.com/${CFG.repo}/${CFG.branch || 'main'}/${rec.photo.path}?v=${rec.photo.v}`, { cache: 'no-store' });
+        if (!r.ok) return null;
+        return (await decryptJson(KEY, await r.text())).data || null;
+      } catch { return null; }
+    })();
+    PHOTOS.set(k, job); return job;
+  }
+  function resizeImage(file, max = 640) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85)); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('this file is not an image')); };
+      img.src = url;
+    });
+  }
+  async function setPhoto(p, file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { alert('Please choose an image file (JPG, PNG, HEIC from the phone gallery).'); return; }
+    const data = await resizeImage(file);
+    const rec = touchRec(p.id, p.official ? null : { src: 'M' }), path = photoPath(p.id);
+    rec.photo = { path, v: Date.now() }; PENDING.set(path, data); PHOTOS.set(path + '#' + rec.photo.v, data);
+    render();
+  }
+  async function uploadPhotos() {
+    for (const [path, data] of [...PENDING]) {
+      if (DEMO) { PENDING.delete(path); continue; }
+      const meta = await gh('/contents/' + path + '?ref=' + (CFG.branch || 'main'), { allow404: true });
+      await gh('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message: 'Scouting photo', content: b64(enc.encode(await encryptJson(KEY, { data }))), branch: CFG.branch || 'main', ...(meta?.sha ? { sha: meta.sha } : {}) }) });
+      PENDING.delete(path);
+    }
+  }
+  const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+  /** Avatar: the staff photo when there is one, else initials on a colour from the name. */
+  function avatar(p, size = 'md') {
+    const box = el('div', { class: `sc-av ${size}`, style: `--h:${hue(p.name)}` }, el('span', {}, initials(p.name)));
+    if (p.rec?.photo) photoOf(p.rec).then((src) => { if (src) put(box, el('img', { src, alt: p.name, loading: 'lazy' })); });
+    return box;
+  }
+
+  // ---------- automatic profile from HTA LAB (EuroLeague and Winner League players) ----------
+  let AUTO = new Map();
+  async function loadAuto() {
+    for (const [src, url] of [['EL', 'characteristics.json'], ['IL', 'il/characteristics.json']]) {
+      try { const j = await (await fetch(url, { cache: 'no-store' })).json(); for (const x of j.players) AUTO.set(src + ':' + x.id, x); } catch { /* not built for this league */ }
+    }
+  }
+
+  // ---------- skills (staff grades, 1–5) ----------
+  const SKILLS = [['shoot', 'Shooting'], ['finish', 'Finishing'], ['create', 'Creating / playmaking'], ['iq', 'Basketball IQ'], ['onball', 'On-ball defense'], ['team', 'Team defense'], ['reb', 'Rebounding'], ['ath', 'Athleticism']];
+  function radar(sk, size = 220) {
+    const n = SKILLS.length, c = size / 2, R = size / 2 - 34, pt = (i, v) => { const a = -Math.PI / 2 + (2 * Math.PI * i) / n; return [c + Math.cos(a) * R * v / 5, c + Math.sin(a) * R * v / 5]; };
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', `-46 -6 ${size + 92} ${size + 12}`); svg.setAttribute('class', 'sc-radar');
+    const add = (tag, a) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); svg.append(e); return e; };
+    for (const lv of [1, 2, 3, 4, 5]) add('polygon', { points: SKILLS.map((_, i) => pt(i, lv).join(',')).join(' '), class: 'g' + (lv === 5 ? ' o' : '') });
+    SKILLS.forEach(([k, l], i) => { const [x, y] = pt(i, 5.9); const t = add('text', { x, y, 'text-anchor': Math.abs(x - c) < 6 ? 'middle' : x > c ? 'start' : 'end', 'dominant-baseline': 'middle' }); t.textContent = l.split(' /')[0]; });
+    if (Object.values(sk || {}).some((v) => v > 0)) add('polygon', { points: SKILLS.map(([k], i) => pt(i, sk?.[k] || 0).join(',')).join(' '), class: 'v' });
+    return svg;
+  }
+
   // ---------- layout ----------
   const side = el('nav', { class: 'sc-side', 'aria-label': 'Scouting folders' });
   const main = el('div', { class: 'sc-main' });
   const drawer = el('aside', { class: 'sc-drawer', hidden: true, 'aria-label': 'Player' });
   const modal = el('div', { class: 'sc-modal', hidden: true, role: 'dialog', 'aria-modal': 'true' });
+  S.mode = (() => { try { return localStorage.getItem('hta-scout-mode') || 'cards'; } catch { return 'cards'; } })();
+  S.tab = 'overview'; S.cmp = new Set();
   function shell() {
     const who = el('input', { type: 'text', maxlength: '24', placeholder: 'Your name / initials', value: getWho(), 'aria-label': 'Your name or initials (shown on your notes)', onchange: (e) => setWho(e.target.value.trim()) });
-    put(root, 
-      el('div', { class: 'sc-top card' }, el('div', { class: 'sc-top-l' }, status, el('button', { type: 'button', class: 'btn', onclick: save }, 'Save now')),
-        el('div', { class: 'sc-top-r' }, who, el('button', { type: 'button', class: 'btn ghost', onclick: () => openAdd() }, '+ Add player'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openImport() }, 'Import CSV / Excel'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openConnect() }, getToken() ? '✓ Device connected' : 'Connect this device'))),
+    put(root,
+      el('div', { class: 'sc-top' }, el('div', { class: 'sc-top-l' }, status, el('button', { type: 'button', class: 'btn ghost', onclick: save }, 'Save now')),
+        el('div', { class: 'sc-top-r' }, who, el('button', { type: 'button', class: 'btn sc-add', onclick: () => openAdd() }, '＋ Add a player'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openImport() }, 'Import CSV / Excel'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openConnect() }, getToken() || DEMO ? '✓ Device connected' : 'Connect this device'))),
       el('div', { class: 'sc-layout' }, side, main));
-    // The panel and pop-ups live directly in <body>, above the sticky header (inside <main> they were under it).
     document.body.append(drawer, modal);
     paintStatus(); render();
   }
   function render() { renderSide(); renderMain(); if (S.open) renderDrawer(); }
-  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!modal.hidden) { modal.hidden = true; return; } if (!drawer.hidden) { S.open = null; drawer.hidden = true; renderMain(); } });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!modal.hidden) { modal.hidden = true; return; } if (!drawer.hidden) closeDrawer(); });
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+  const closeDrawer = () => { S.open = null; drawer.hidden = true; document.body.classList.remove('sc-noscroll'); renderMain(); };
+  const isScouted = (p) => p.rec && (p.rec.notes?.some((n) => !n.deleted) || p.rec.rating || p.rec.status || p.rec.photo || foldersOf(p.id).length || !p.official);
 
   function renderSide() {
     const all = allPlayers();
-    const scouted = all.filter((p) => p.rec && (p.rec.notes?.length || p.rec.rating || p.rec.status || foldersOf(p.id).length || !p.official)).length;
-    const item = (view, folder, label, n, color) => el('button', { type: 'button', class: 'sc-f' + (S.view === view && S.folder === folder ? ' on' : ''), onclick: () => { S.view = view; S.folder = folder; S.sel.clear(); S.limit = 150; render(); } },
+    const item = (view, folder, label, n, color) => el('button', { type: 'button', class: 'sc-f' + (S.view === view && S.folder === folder ? ' on' : ''), onclick: () => { S.view = view; S.folder = folder; S.sel.clear(); S.limit = 60; render(); } },
       el('span', { class: 'dot', style: color ? `background:${color}` : null }), el('span', { class: 'nm' }, label), el('span', { class: 'n' }, String(n)));
-    const fs = folders();
+    const fs = folders(), counts = Object.fromEntries(STATUSES.filter(Boolean).map((s) => [s, all.filter((p) => p.rec?.status === s).length]));
     put(side, ...[
       el('h3', {}, 'Database'),
-      item('all', null, 'All players', all.length), item('scouted', null, 'My scouted players', scouted),
-      item('manual', null, 'Added / imported', all.filter((p) => !p.official).length),
+      item('all', null, 'All players', all.length), item('scouted', null, '★ My scouted players', all.filter(isScouted).length),
+      item('manual', null, 'Added by the staff', all.filter((p) => !p.official).length),
+      el('h3', {}, 'Pipeline'),
+      STATUSES.filter(Boolean).map((s) => item('status', s, s, counts[s], `var(--st-${s.toLowerCase()})`)),
       el('h3', {}, 'Folders'),
       fs.length ? fs.map((f) => item('folder', f.id, f.name, f.ids.filter((id) => all.some((p) => p.id === id)).length, f.color)) : el('p', { class: 'muted small' }, 'No folders yet.'),
       el('button', { type: 'button', class: 'btn ghost sc-newf', onclick: () => { const name = prompt('Folder name (e.g. “PG targets 2027”)'); if (!name?.trim()) return; const id = uid('F'); DB.folders[id] = { id, name: name.trim(), color: ['#d7182a', '#14161b', '#e8a317', '#2f6fdb', '#0f7a3a', '#7a3dd1'][fs.length % 6], ids: [], updatedAt: now() }; markDirty(); S.view = 'folder'; S.folder = id; render(); } }, '+ New folder'),
@@ -267,128 +348,251 @@
   const val = (p, k) => (['name', 'league', 'team', 'pos', 'age', 'height', 'nat'].includes(k) ? p[k] : k === 'rating' ? (p.rec?.rating || 0) : k === 'status' ? (p.rec?.status || '') : num(p.stats?.[k]));
   function filtered() {
     let list = allPlayers();
-    if (S.view === 'scouted') list = list.filter((p) => p.rec && (p.rec.notes?.length || p.rec.rating || p.rec.status || foldersOf(p.id).length || !p.official));
+    if (S.view === 'scouted') list = list.filter(isScouted);
     if (S.view === 'manual') list = list.filter((p) => !p.official);
+    if (S.view === 'status') list = list.filter((p) => p.rec?.status === S.folder);
     if (S.view === 'folder') { const f = DB.folders[S.folder]; const ids = new Set(f?.ids || []); list = list.filter((p) => ids.has(p.id)); }
     const q = S.q.toLowerCase();
-    return list.filter((p) => (!q || (p.name + ' ' + p.team + ' ' + (p.nat || '') + ' ' + (p.rec?.tags || []).join(' ')).toLowerCase().includes(q))
-      && (!S.league || p.league === S.league) && (!S.team || p.team === S.team) && (!S.pos || (p.pos || '').startsWith(S.pos))
+    return list.filter((p) => (!q || (p.name + ' ' + p.team + ' ' + (p.nat || '') + ' ' + (p.rec?.tags || []).join(' ') + ' ' + (AUTO.get(p.id)?.tags || []).join(' ')).toLowerCase().includes(q))
+      && (!S.league || p.league === S.league) && (!S.team || p.team === S.team) && (!S.pos || (p.pos || '').toUpperCase().startsWith(S.pos))
       && (!S.ageMax || (p.age != null && p.age <= +S.ageMax)) && (!S.minGp || (num(p.stats?.gp) || 0) >= +S.minGp) && (!S.minMin || (num(p.stats?.mpg) || 0) >= +S.minMin)
-      && (!S.status || (p.rec?.status || '') === S.status));
+      && (!S.status || (p.rec?.status || '') === S.status) && (!S.tag || (AUTO.get(p.id)?.tags || []).includes(S.tag) || (p.rec?.tags || []).includes(S.tag)));
   }
+  const sorted = (L) => L.sort((a, b) => { const x = val(a, S.sort), y = val(b, S.sort); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * S.dir; });
+  const openPlayer = (id) => { S.open = id; S.tab = 'overview'; renderDrawer(); };
+
+  function card(p) {
+    const s = p.stats || {}, r = p.rec || {}, a = AUTO.get(p.id);
+    const chip = (t) => el('span', { class: 'sc-tag' }, t);
+    return el('article', { class: 'scp-card' + (S.cmp.has(p.id) ? ' cmp' : ''), draggable: 'true', tabindex: '0', ondragstart: (e) => e.dataTransfer.setData('text/plain', p.id), onclick: (e) => { if (e.target.closest('button,input,label')) return; openPlayer(p.id); }, onkeydown: (e) => { if (e.key === 'Enter') openPlayer(p.id); } },
+      el('div', { class: 'sc-ch' }, avatar(p), el('div', { class: 'sc-cn' }, el('strong', {}, p.name), el('span', {}, [p.team, p.league].filter(Boolean).join(' · ') || '—'), el('span', { class: 'meta' }, [p.pos, p.age ? p.age + ' y' : null, p.height ? p.height + ' cm' : null, p.nat].filter(Boolean).join(' · '))),
+        el('label', { class: 'sc-cmpbox', title: 'Compare' }, el('input', { type: 'checkbox', checked: S.cmp.has(p.id), onchange: (e) => { e.target.checked ? S.cmp.add(p.id) : S.cmp.delete(p.id); renderMain(); } }), el('span', {}, 'Compare'))),
+      el('div', { class: 'sc-cs' }, [['PTS', s.ppg], ['REB', s.rpg], ['AST', s.apg], ['3P%', s.p3], ['MIN', s.mpg]].map(([l, v]) => el('div', {}, el('b', {}, f1(v)), el('span', {}, l)))),
+      el('div', { class: 'sc-cf' }, r.status ? el('span', { class: 'sc-st st-' + r.status.toLowerCase() }, r.status) : null, r.rating ? el('span', { class: 'stars' }, '★'.repeat(r.rating)) : null,
+        ...((a?.tags || []).slice(0, 3).map(chip)), ...((r.tags || []).slice(0, 2).map(chip)),
+        r.notes?.filter((n) => !n.deleted).length ? el('span', { class: 'sc-nb', title: 'notes' }, '✎ ' + r.notes.filter((n) => !n.deleted).length) : null));
+  }
+
   function renderMain() {
-    const list = filtered();
-    list.sort((a, b) => { const x = val(a, S.sort), y = val(b, S.sort); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * S.dir; });
-    const all = allPlayers();
+    const all = allPlayers(), list = sorted(filtered());
     const opts = (k) => [...new Set(all.map((p) => p[k]).filter(Boolean))].sort();
     const f = S.view === 'folder' ? DB.folders[S.folder] : null;
-    const title = f ? f.name : { all: 'All players', scouted: 'My scouted players', manual: 'Added and imported players' }[S.view];
-    const set = (k) => (e) => { S[k] = e.target.value; S.limit = 150; renderMain(); };
-    const fsel = (k, label, options) => el('label', {}, label, ' ', el('select', { onchange: set(k), 'aria-label': label }, options.map(([v, t]) => el('option', { value: v, selected: S[k] === v ? true : null }, t))));
-    const search = el('input', { type: 'search', placeholder: 'Search name, team, country, tag…', value: S.q, 'aria-label': 'Search', oninput: (e) => { S.q = e.target.value; S.limit = 150; renderRows(); } });
-    const bulkSel = el('select', { 'aria-label': 'Add selected players to folder' }, el('option', { value: '' }, 'Add selected to folder…'), folders().map((x) => el('option', { value: x.id }, x.name)));
-    bulkSel.addEventListener('change', () => { if (!bulkSel.value || !S.sel.size) return; addToFolder(bulkSel.value, [...S.sel]); S.sel.clear(); render(); });
-    const tbody = el('tbody');
-    const more = el('div');
-    function renderRows() {
-      const L = filtered().sort((a, b) => { const x = val(a, S.sort), y = val(b, S.sort); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * S.dir; });
-      count.textContent = `${L.length} player${L.length === 1 ? '' : 's'}`;
-      put(tbody, ...L.slice(0, S.limit).map((p) => el('tr', { class: S.open === p.id ? 'on' : null },
-        el('td', {}, el('input', { type: 'checkbox', 'aria-label': 'Select ' + p.name, checked: S.sel.has(p.id), onchange: (e) => { e.target.checked ? S.sel.add(p.id) : S.sel.delete(p.id); } })),
-        COLS.map(([k, , kind]) => {
-          if (k === 'name') return el('td', { class: 'nm' }, el('button', { type: 'button', class: 'link', onclick: () => { S.open = p.id; renderDrawer(); renderRows(); } }, p.name), p.rec?.notes?.length ? el('span', { class: 'sc-nb', title: p.rec.notes.length + ' notes' }, String(p.rec.notes.length)) : null);
-          if (k === 'team') return el('td', {}, p.crest ? el('img', { class: 'crest', src: p.crest, alt: '', width: '16', height: '16', loading: 'lazy' }) : null, ' ', p.team || '–');
-          if (k === 'rating') return el('td', { class: 'num stars' }, p.rec?.rating ? '★'.repeat(p.rec.rating) : '');
-          if (k === 'status') return el('td', {}, p.rec?.status ? el('span', { class: 'sc-st st-' + p.rec.status.toLowerCase() }, p.rec.status) : '');
-          const v = val(p, k);
-          return el('td', { class: kind === 't' ? null : 'num' }, kind === 't' ? (v || '–') : kind === 'i' ? (v == null ? '–' : String(Math.round(v))) : f1(v));
-        }))));
-      put(more, L.length > S.limit ? el('button', { type: 'button', class: 'btn ghost', onclick: () => { S.limit += 300; renderRows(); } }, `Show more (${L.length - S.limit} left)`) : '');
+    const title = f ? f.name : S.view === 'status' ? 'Pipeline · ' + S.folder : { all: 'All players', scouted: 'My scouted players', manual: 'Added by the staff' }[S.view];
+    const set = (k) => (e) => { S[k] = e.target.value; S.limit = 60; renderMain(); };
+    const fsel = (k, label, options) => el('label', {}, el('span', {}, label), el('select', { onchange: set(k), 'aria-label': label }, options.map(([v, t]) => el('option', { value: v, selected: S[k] === v ? true : null }, t))));
+    const search = el('input', { type: 'search', class: 'sc-search', placeholder: 'Search a name, team, country or characteristic…', value: S.q, 'aria-label': 'Search', oninput: (e) => { S.q = e.target.value; S.limit = 60; paintList(); } });
+    const tags = [...new Set([...AUTO.values()].flatMap((x) => x.tags || []))].sort();
+    const modeBtn = (m, l) => el('button', { type: 'button', 'aria-pressed': String(S.mode === m), onclick: () => { S.mode = m; try { localStorage.setItem('hta-scout-mode', m); } catch { /* ignore */ } renderMain(); } }, l);
+    const body = el('div', { class: 'sc-body' }), count = el('span', { class: 'sc-count' });
+    function paintList() {
+      const L = sorted(filtered()); count.textContent = `${L.length} player${L.length === 1 ? '' : 's'}`;
+      if (S.mode === 'cards') put(body, el('div', { class: 'scp-cards' }, L.slice(0, S.limit).map(card)), L.length > S.limit ? el('button', { type: 'button', class: 'btn ghost sc-more', onclick: () => { S.limit += 60; paintList(); } }, `Show more (${L.length - S.limit} left)`) : null, !L.length ? empty() : null);
+      else if (S.mode === 'board') put(body, board(L));
+      else if (S.mode === 'compare') put(body, compare());
+      else put(body, table(L));
     }
-    const count = el('span', { class: 'muted small' });
-    const head = el('tr', {}, el('th', {}), COLS.map(([k, l, kind]) => el('th', { scope: 'col', class: kind === 't' ? null : 'num', 'aria-sort': S.sort === k ? (S.dir < 0 ? 'descending' : 'ascending') : null },
-      el('button', { type: 'button', onclick: () => { if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = kind === 't' ? 1 : -1; } renderMain(); } }, l))));
-    put(main, 
-      el('div', { class: 'card sc-head' },
-        el('div', { class: 'sc-title' }, el('h2', {}, title), f ? el('div', { class: 'row-btns' },
-          el('button', { type: 'button', class: 'btn ghost', onclick: () => { const n = prompt('Rename folder', f.name); if (n?.trim()) { f.name = n.trim(); f.updatedAt = now(); markDirty(); render(); } } }, 'Rename'),
-          el('button', { type: 'button', class: 'btn ghost', onclick: () => exportCsv(list, f.name) }, 'Export CSV'),
-          el('button', { type: 'button', class: 'btn ghost', onclick: () => printFolder(list, f) }, 'Print / PDF'),
-          el('button', { type: 'button', class: 'btn ghost danger', onclick: () => { if (!confirm(`Delete the folder “${f.name}”? The players and their notes stay in the database.`)) return; f.deleted = true; f.updatedAt = now(); markDirty(); S.view = 'all'; S.folder = null; render(); } }, 'Delete folder')) : el('button', { type: 'button', class: 'btn ghost', onclick: () => exportCsv(list, title) }, 'Export CSV')),
-        el('div', { class: 'filters sc-filters' }, search,
+    const empty = () => el('div', { class: 'sc-empty' }, el('p', {}, 'No players here yet.'), el('button', { type: 'button', class: 'btn', onclick: () => openAdd() }, '＋ Add a player'));
+    put(main,
+      el('div', { class: 'sc-head' },
+        el('div', { class: 'sc-title' }, el('h2', {}, title), el('div', { class: 'seg sc-modes', role: 'group', 'aria-label': 'View' }, modeBtn('cards', 'Cards'), modeBtn('board', 'Board'), modeBtn('table', 'Table'), modeBtn('compare', `Compare${S.cmp.size ? ' (' + S.cmp.size + ')' : ''}`)),
+          f ? el('div', { class: 'row-btns' },
+            el('button', { type: 'button', class: 'btn ghost', onclick: () => { const n = prompt('Rename folder', f.name); if (n?.trim()) { f.name = n.trim(); f.updatedAt = now(); markDirty(); render(); } } }, 'Rename'),
+            el('button', { type: 'button', class: 'btn ghost', onclick: () => printFolder(list, f) }, 'Print / PDF'),
+            el('button', { type: 'button', class: 'btn ghost danger', onclick: () => { if (!confirm(`Delete the folder “${f.name}”? The players and their notes stay in the database.`)) return; f.deleted = true; f.updatedAt = now(); markDirty(); S.view = 'all'; S.folder = null; render(); } }, 'Delete folder')) : null,
+          el('button', { type: 'button', class: 'btn ghost', onclick: () => exportCsv(list, title) }, 'Export CSV')),
+        search,
+        el('div', { class: 'sc-filters' },
           fsel('league', 'League', [['', 'All'], ...opts('league').map((x) => [x, x])]),
           fsel('team', 'Team', [['', 'All teams'], ...opts('team').map((x) => [x, x])]),
           fsel('pos', 'Position', [['', 'All'], ['G', 'Guard'], ['F', 'Forward'], ['C', 'Center']]),
           fsel('ageMax', 'Age', [['', 'Any'], ['21', '≤ 21'], ['23', '≤ 23'], ['25', '≤ 25'], ['28', '≤ 28'], ['31', '≤ 31']]),
-          fsel('minGp', 'Games', [['', 'Any'], ['3', '3+'], ['5', '5+'], ['10', '10+']]),
           fsel('minMin', 'Minutes', [['', 'Any'], ['10', '10+'], ['15', '15+'], ['20', '20+'], ['25', '25+']]),
-          fsel('status', 'Status', [['', 'Any'], ...STATUSES.filter(Boolean).map((x) => [x, x])])),
-        el('div', { class: 'sc-bulk' }, count, bulkSel, f ? el('button', { type: 'button', class: 'btn ghost', onclick: () => { if (!S.sel.size) return; f.ids = f.ids.filter((id) => !S.sel.has(id)); f.updatedAt = now(); S.sel.clear(); markDirty(); render(); } }, 'Remove selected from folder') : null)),
-      el('div', { class: 'card' }, el('div', { class: 'scroll sc-scroll' }, el('table', { class: 'sc-table' }, el('thead', {}, head), tbody)), more,
-        el('p', { class: 'muted small' }, 'Per game. EuroLeague and EuroCup stats are official and update every night; other players show the stats you added or imported. Click a name to open the player card.')));
-    renderRows();
+          fsel('tag', 'Characteristic', [['', 'Any'], ...tags.map((x) => [x, x])]),
+          fsel('sort', 'Sort by', [['ppg', 'Points'], ['rpg', 'Rebounds'], ['apg', 'Assists'], ['p3', '3P%'], ['ts', 'TS%'], ['pir', 'PIR'], ['mpg', 'Minutes'], ['age', 'Age'], ['rating', 'Staff rating'], ['name', 'Name']])),
+        el('div', { class: 'sc-bulk' }, count, S.sel.size ? el('span', {}, `${S.sel.size} selected`) : null)),
+      body);
+    paintList();
+  }
+  function table(L) {
+    const tbody = el('tbody');
+    put(tbody, ...L.slice(0, S.limit * 3).map((p) => el('tr', { class: S.open === p.id ? 'on' : null },
+      COLS.map(([k, , kind]) => {
+        if (k === 'name') return el('td', { class: 'nm' }, el('button', { type: 'button', class: 'link', onclick: () => openPlayer(p.id) }, p.name));
+        if (k === 'team') return el('td', {}, p.crest ? el('img', { class: 'crest', src: p.crest, alt: '', width: '16', height: '16', loading: 'lazy' }) : null, ' ', p.team || '–');
+        if (k === 'rating') return el('td', { class: 'num stars' }, p.rec?.rating ? '★'.repeat(p.rec.rating) : '');
+        if (k === 'status') return el('td', {}, p.rec?.status ? el('span', { class: 'sc-st st-' + p.rec.status.toLowerCase() }, p.rec.status) : '');
+        const v = val(p, k); return el('td', { class: kind === 't' ? null : 'num' }, kind === 't' ? (v || '–') : kind === 'i' ? (v == null ? '–' : String(Math.round(v))) : f1(v));
+      }))));
+    const head = el('tr', {}, COLS.map(([k, l, kind]) => el('th', { scope: 'col', class: kind === 't' ? null : 'num' }, el('button', { type: 'button', onclick: () => { if (S.sort === k) S.dir = -S.dir; else { S.sort = k; S.dir = kind === 't' ? 1 : -1; } renderMain(); } }, l))));
+    return el('div', { class: 'card' }, el('div', { class: 'scroll sc-scroll' }, el('table', { class: 'sc-table' }, el('thead', {}, head), tbody)));
+  }
+  // Pipeline board: drag a card to another column to change its status
+  function board(L) {
+    const pool = S.view === 'all' ? L.filter((p) => p.rec?.status) : L;
+    const loose = allPlayers().filter((p) => isScouted(p) && !p.rec?.status && (S.view !== 'folder' || L.includes(p)));
+    const looseCol = el('section', { class: 'sc-col loose', ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const rec = recOf(id); if (rec) { rec.status = ''; rec.updatedAt = now(); markDirty(); render(); } } },
+      el('h3', {}, el('span', {}, 'Scouted, no status'), el('span', { class: 'n' }, String(loose.length))),
+      loose.slice(0, 60).map((p) => el('div', { class: 'sc-bc', draggable: 'true', ondragstart: (e) => e.dataTransfer.setData('text/plain', p.id), onclick: () => openPlayer(p.id) }, avatar(p, 'sm'), el('div', {}, el('strong', {}, p.name), el('span', {}, [p.team, p.pos].filter(Boolean).join(' · '))), el('span', { class: 'sc-mv' }, el('button', { type: 'button', 'aria-label': 'Move to Watch', onclick: (e) => { e.stopPropagation(); touchRec(p.id).status = 'Watch'; render(); } }, '›')))),
+      !loose.length ? el('p', { class: 'muted small' }, 'Players you rate, note or put in a folder appear here.') : null);
+    return el('div', { class: 'sc-board' }, looseCol, STATUSES.filter(Boolean).map((st) => {
+      const col = pool.filter((p) => p.rec?.status === st);
+      return el('section', { class: 'sc-col', ondragover: (e) => { e.preventDefault(); e.currentTarget.classList.add('over'); }, ondragleave: (e) => e.currentTarget.classList.remove('over'),
+        ondrop: (e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const p = allPlayers().find((x) => x.id === id); if (!p) return; touchRec(id, p.official ? null : { src: 'M' }).status = st; render(); } },
+        el('h3', {}, el('span', { class: 'sc-st st-' + st.toLowerCase() }, st), el('span', { class: 'n' }, String(col.length))),
+        col.map((p) => { const SL = STATUSES.filter(Boolean), i = SL.indexOf(st), mv = (d) => (e) => { e.stopPropagation(); const n = SL[i + d]; if (!n) return; touchRec(p.id).status = n; render(); };
+          return el('div', { class: 'sc-bc', draggable: 'true', ondragstart: (e) => e.dataTransfer.setData('text/plain', p.id), onclick: () => openPlayer(p.id) }, avatar(p, 'sm'), el('div', {}, el('strong', {}, p.name), el('span', {}, [p.team, p.pos].filter(Boolean).join(' · ')), p.rec?.rating ? el('span', { class: 'stars' }, ' ' + '★'.repeat(p.rec.rating)) : null),
+            el('span', { class: 'sc-mv' }, i > 0 ? el('button', { type: 'button', 'aria-label': 'Move back', onclick: mv(-1) }, '‹') : null, i < SL.length - 1 ? el('button', { type: 'button', 'aria-label': 'Move forward', onclick: mv(1) }, '›') : null)); }),
+        !col.length ? el('p', { class: 'muted small' }, 'Drag players here') : null);
+    }), el('p', { class: 'muted small sc-boardnote' }, 'Drag a card between columns to move a player along the pipeline. On a phone, change the status in his profile.'));
+  }
+  function compare() {
+    const L = allPlayers().filter((p) => S.cmp.has(p.id)).slice(0, 4);
+    if (L.length < 2) return el('div', { class: 'sc-empty' }, el('p', {}, 'Tick “Compare” on two to four player cards, then come back here.'));
+    const rows = [['ppg', 'Points'], ['rpg', 'Rebounds'], ['apg', 'Assists'], ['spg', 'Steals'], ['bpg', 'Blocks'], ['tpg', 'Turnovers', true], ['p2', '2P%'], ['p3', '3P%'], ['p3a', '3PA'], ['ft', 'FT%'], ['ts', 'TS%'], ['usg', 'Usage %'], ['pir', 'PIR'], ['mpg', 'Minutes']];
+    return el('div', { class: 'sc-cmp card' },
+      el('div', { class: 'sc-cmp-h', style: `--n:${L.length}` }, el('div', {}), L.map((p) => el('div', { class: 'sc-cmp-p', onclick: () => openPlayer(p.id) }, avatar(p, 'lg'), el('strong', {}, p.name), el('span', {}, [p.team, p.league].filter(Boolean).join(' · ')), el('span', { class: 'meta' }, [p.pos, p.age ? p.age + ' y' : null, p.height ? p.height + ' cm' : null].filter(Boolean).join(' · ')), el('button', { type: 'button', class: 'link small', onclick: (e) => { e.stopPropagation(); S.cmp.delete(p.id); renderMain(); } }, 'remove')))),
+      rows.map(([k, l, low]) => { const v = L.map((p) => num(p.stats?.[k])), ok = v.filter((x) => x != null), mx = ok.length ? Math.max(...ok) : 0, best = ok.length ? (low ? Math.min(...ok) : mx) : null;
+        return el('div', { class: 'sc-cmp-r', style: `--n:${L.length}` }, el('span', { class: 'l' }, l), v.map((x) => el('div', { class: 'c' + (x != null && x === best && ok.length > 1 ? ' best' : '') }, el('b', {}, f1(x)), el('i', { style: `width:${x == null || !mx ? 0 : Math.max(4, 100 * x / mx)}%` })))); }),
+      el('div', { class: 'sc-cmp-r sk', style: `--n:${L.length}` }, el('span', { class: 'l' }, 'Staff grades'), L.map((p) => el('div', { class: 'c' }, radar(p.rec?.skills, 170)))));
   }
 
-  // ---------- player card ----------
+  // ---------- player profile ----------
   function renderDrawer() {
     const p = allPlayers().find((x) => x.id === S.open);
     if (!p) { drawer.hidden = true; return; }
-    drawer.hidden = false;
-    const r = p.rec;
-    const s = p.stats || {};
-    const stat = (l, v) => el('div', { class: 'sc-s' }, el('span', {}, l), el('b', {}, v));
-    const statusSel = el('select', { 'aria-label': 'Status', onchange: (e) => { touchRec(p.id, p.official ? {} : null).status = e.target.value; render(); } }, STATUSES.map((x) => el('option', { value: x, selected: (r?.status || '') === x ? true : null }, x || '— status —')));
+    drawer.hidden = false; document.body.classList.add('sc-noscroll');
+    const r = p.rec, s = p.stats || {}, a = AUTO.get(p.id);
+    const fileIn = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: (e) => setPhoto(p, e.target.files[0]) });
+    const ph = el('button', { type: 'button', class: 'sc-ph', title: 'Add or change the photo', onclick: () => fileIn.click(), ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); setPhoto(p, e.dataTransfer.files[0]); } }, avatar(p, 'xl'), el('span', { class: 'sc-ph-t' }, r?.photo ? 'Change photo' : '＋ Photo'));
+    const statusSel = el('select', { 'aria-label': 'Status', onchange: (e) => { touchRec(p.id, p.official ? null : { src: 'M' }).status = e.target.value; render(); } }, STATUSES.map((x) => el('option', { value: x, selected: (r?.status || '') === x ? true : null }, x || '— pipeline status —')));
     const stars = el('div', { class: 'sc-stars', role: 'group', 'aria-label': 'Rating' }, [1, 2, 3, 4, 5].map((n) => el('button', { type: 'button', 'aria-label': n + ' stars', class: (r?.rating || 0) >= n ? 'on' : null, onclick: () => { const rec = touchRec(p.id); rec.rating = rec.rating === n ? 0 : n; render(); } }, '★')));
-    const noteBox = el('textarea', { rows: '4', placeholder: 'Write a scouting note… (strengths, weaknesses, fit, contract, agent, video timestamps)' });
-    const tagIn = el('input', { type: 'text', placeholder: 'Add tag and press Enter (e.g. shooter, defender, EU passport)', onkeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const t = e.target.value.trim(); if (!t) return; const rec = touchRec(p.id); rec.tags = [...new Set([...(rec.tags || []), t])]; render(); } });
-    const linkIn = el('input', { type: 'url', placeholder: 'Paste a video or profile link and press Enter', onkeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const u = safeUrl(e.target.value.trim()); if (!u) { alert('Please paste a full link starting with https://'); return; } const rec = touchRec(p.id); rec.links = [...(rec.links || []), u]; render(); } });
-    put(drawer, 
-      el('div', { class: 'sc-dh' }, el('div', {}, el('h2', {}, p.name), el('p', { class: 'muted' }, [p.team, p.league, p.pos, p.age ? p.age + ' yrs' : null, p.height ? p.height + ' cm' : null, p.nat].filter(Boolean).join(' · '))),
-        el('button', { type: 'button', class: 'sc-x', 'aria-label': 'Close', onclick: () => { S.open = null; drawer.hidden = true; renderMain(); } }, '×')),
+    const tab = (k, l) => el('button', { type: 'button', role: 'tab', 'aria-selected': String(S.tab === k), onclick: () => { S.tab = k; renderDrawer(); } }, l);
+    const nNotes = (r?.notes || []).filter((n) => !n.deleted).length;
+    put(drawer,
+      el('header', { class: 'sc-hero', style: `--h:${hue(p.name)}` }, fileIn, ph,
+        el('div', { class: 'sc-hero-t' }, el('div', { class: 'kick' }, p.official ? `${p.league} · official stats` : 'Added by the staff'), el('h2', {}, p.name),
+          el('p', {}, [p.team, p.pos, p.age ? p.age + ' years' : null, p.height ? p.height + ' cm' : null, r?.weight ? r.weight + ' kg' : null, p.nat || r?.nat].filter(Boolean).join(' · ')),
+          el('div', { class: 'sc-row' }, statusSel, stars)),
+        el('div', { class: 'sc-hero-a' }, el('button', { type: 'button', class: 'sc-x', 'aria-label': 'Close', onclick: closeDrawer }, '×'),
+          el('button', { type: 'button', class: 'btn ghost small', onclick: () => printProfile(p) }, 'Print / PDF'),
+          el('button', { type: 'button', class: 'btn ghost small', onclick: () => openAdd(p) }, p.official ? 'Add details' : 'Edit'))),
+      el('nav', { class: 'sc-tabs', role: 'tablist' }, tab('overview', 'Overview'), tab('report', 'Scouting report'), tab('stats', 'Stats'), tab('notes', `Notes${nNotes ? ' (' + nNotes + ')' : ''}`)),
+      el('div', { class: 'sc-tabp' }, S.tab === 'overview' ? overview(p, s, a, r) : S.tab === 'report' ? report(p, r) : S.tab === 'stats' ? statsTab(p, s, r) : notesTab(p, r)));
+  }
+  const tile = (l, v, sub) => el('div', { class: 'sc-tile' }, el('b', {}, v), el('span', {}, l), sub ? el('small', {}, sub) : null);
+  function overview(p, s, a, r) {
+    return [
+      el('div', { class: 'sc-tiles' }, tile('Points', f1(s.ppg)), tile('Rebounds', f1(s.rpg)), tile('Assists', f1(s.apg)), tile('3P%', f1(s.p3), s.p3a != null ? f1(s.p3a) + ' att.' : null), tile('TS%', f1(s.ts)), tile('Minutes', f1(s.mpg), s.gp != null ? s.gp + ' games' : null)),
+      a?.tags?.length ? el('div', { class: 'sc-chips big' }, a.tags.map((t) => el('span', { class: 'sc-tag dark' }, t))) : null,
+      el('div', { class: 'sc-two' },
+        el('div', {}, el('h3', {}, 'Staff grades'), radar(r?.skills), el('button', { type: 'button', class: 'link small', onclick: () => { S.tab = 'report'; renderDrawer(); } }, r?.skills ? 'Change the grades →' : 'Grade him →')),
+        el('div', {}, el('h3', {}, 'At a glance'),
+          r?.report?.role ? el('p', {}, el('strong', {}, 'Projection: '), r.report.role) : null,
+          a?.s?.length ? el('div', {}, el('h4', { class: 'pos' }, 'Best at (vs his position)'), el('ul', {}, a.s.map(([l, v]) => el('li', {}, `${l}: ${v}`)))) : null,
+          a?.w?.length ? el('div', {}, el('h4', { class: 'neg' }, 'Worst at'), el('ul', {}, a.w.map(([l, v]) => el('li', {}, `${l}: ${v}`)))) : null,
+          r?.contract || r?.agent ? el('p', { class: 'small' }, [r.contract ? 'Contract: ' + r.contract : null, r.agent ? 'Agent: ' + r.agent : null, r.passport ? 'Passport: ' + r.passport : null].filter(Boolean).join(' · ')) : null,
+          !a?.s?.length && !a?.w?.length && !r?.report?.role && !r?.contract && !r?.agent ? el('p', { class: 'muted small' }, 'Write a scouting report (projection, contract, agent) to fill this card.') : null)),
+      a?.nt?.length ? el('div', { class: 'sc-media' }, el('h3', {}, 'Scouting notes (HTA LAB)'), el('ul', {}, a.nt.map((b) => el('li', {}, b)))) : null,
+      a?.notes?.length ? el('div', { class: 'sc-media' }, el('h3', {}, 'How to guard him (from his numbers)'), el('ul', {}, a.notes.map((b) => el('li', {}, b)))) : null,
       p.href ? el('p', {}, el('a', { href: p.href }, 'Full HTA LAB player page →')) : null,
-      el('div', { class: 'sc-row' }, statusSel, stars),
-      el('h3', {}, `Stats${s.season ? ' · ' + s.season : ''}${p.official ? ' (official, per game)' : ''}`),
-      el('div', { class: 'sc-stats' }, stat('GP', s.gp ?? '–'), stat('MIN', f1(s.mpg)), stat('PTS', f1(s.ppg)), stat('REB', f1(s.rpg)), stat('AST', f1(s.apg)), stat('STL', f1(s.spg)), stat('BLK', f1(s.bpg)), stat('TOV', f1(s.tpg)),
-        stat('2P%', f1(s.p2)), stat('3P%', f1(s.p3)), stat('3PA', f1(s.p3a)), stat('FT%', f1(s.ft)), stat('TS%', f1(s.ts)), stat('USG%', f1(s.usg)), stat('PIR', f1(s.pir))),
-      !p.official ? el('button', { type: 'button', class: 'btn ghost', onclick: () => openAdd(p) }, 'Edit details and stats') : null,
       el('h3', {}, 'Folders'),
-      el('div', { class: 'sc-chips' }, folders().length ? folders().map((f) => el('label', { class: 'chip-check' }, el('input', { type: 'checkbox', checked: f.ids.includes(p.id), onchange: (e) => { if (e.target.checked) addToFolder(f.id, [p.id]); else { f.ids = f.ids.filter((x) => x !== p.id); f.updatedAt = now(); markDirty(); } if (!recOf(p.id) && p.official) touchRec(p.id); render(); } }), ' ', f.name)) : el('span', { class: 'muted small' }, 'Create a folder on the left first.')),
+      el('div', { class: 'sc-chips' }, folders().length ? folders().map((f) => el('label', { class: 'chip-check' }, el('input', { type: 'checkbox', checked: f.ids.includes(p.id), onchange: (e) => { if (e.target.checked) addToFolder(f.id, [p.id]); else { f.ids = f.ids.filter((x) => x !== p.id); f.updatedAt = now(); markDirty(); } if (!recOf(p.id) && p.official) touchRec(p.id); render(); } }), ' ', f.name)) : el('span', { class: 'muted small' }, 'Create a folder on the left first.'))];
+  }
+  function report(p, r) {
+    const rep = r?.report || {};
+    const area = (k, l, ph) => el('label', { class: 'sc-fi wide' }, el('span', {}, l), el('textarea', { rows: '3', placeholder: ph, value: rep[k] || '', onchange: (e) => { const rec = touchRec(p.id, p.official ? null : { src: 'M' }); rec.report = { ...(rec.report || {}), [k]: e.target.value.trim() }; } }));
+    const sk = r?.skills || {};
+    const radarBox = el('div', {}, radar(sk));
+    return [
+      el('h3', {}, 'Grades (1 = weak, 5 = elite)'),
+      el('div', { class: 'sc-two' }, el('div', { class: 'sc-sliders' }, SKILLS.map(([k, l]) => el('label', {}, el('span', {}, l), el('input', { type: 'range', min: '0', max: '5', step: '1', value: sk[k] || 0, oninput: (e) => { const rec = touchRec(p.id, p.official ? null : { src: 'M' }); rec.skills = { ...(rec.skills || {}), [k]: +e.target.value }; e.target.nextSibling.textContent = e.target.value === '0' ? '–' : e.target.value; put(radarBox, radar(rec.skills)); } }), el('b', {}, sk[k] ? String(sk[k]) : '–')))), radarBox),
+      el('div', { class: 'sc-grid' },
+        el('label', { class: 'sc-fi wide' }, el('span', {}, 'Projection / role for us'), el('select', { onchange: (e) => { const rec = touchRec(p.id, p.official ? null : { src: 'M' }); rec.report = { ...(rec.report || {}), role: e.target.value }; render(); } }, ['', 'EuroLeague star', 'EuroLeague starter', 'EuroLeague rotation', 'Winner League starter', 'Development / future', 'Not for us'].map((x) => el('option', { value: x, selected: (rep.role || '') === x ? true : null }, x || '— choose —')))),
+        area('strengths', 'Strengths', 'What he does well…'), area('weaknesses', 'Weaknesses', 'What to worry about…'), area('fit', 'Fit with Hapoel', 'How he would fit our system and roster…'), area('summary', 'Summary / recommendation', 'One paragraph for the head coach…')),
+      el('p', { class: 'muted small' }, 'Saved automatically for the whole staff, encrypted with the team password.')];
+  }
+  function statsTab(p, s, r) {
+    const seasons = r?.seasons || [];
+    const H = ['Season', 'Team / league', 'GP', 'MIN', 'PTS', 'REB', 'AST', '3P%', 'FT%', 'PIR'];
+    const row = (x) => el('tr', {}, el('td', {}, x.season || '–'), el('td', {}, [x.team, x.league].filter(Boolean).join(' · ') || '–'), ...['gp', 'mpg', 'ppg', 'rpg', 'apg', 'p3', 'ft', 'pir'].map((k) => el('td', { class: 'num' }, k === 'gp' ? (x[k] ?? '–') : f1(x[k]))));
+    const cur = p.official ? [{ season: s.season || '2026–27', team: p.team, league: '', ...s }] : (Object.values(s).some((v) => v != null && v !== '') ? [{ season: s.season || 'Current', team: p.team, league: p.league, ...s }] : []);
+    return [
+      el('div', { class: 'scroll' }, el('table', { class: 'rtab sc-seasons' }, el('thead', {}, el('tr', {}, H.map((h, i) => el('th', { class: i > 1 ? 'num' : null }, h)))), el('tbody', {}, [...cur, ...seasons].map(row)))),
+      !cur.length && !seasons.length ? el('p', { class: 'muted' }, 'No stats yet.') : null,
+      el('div', { class: 'row-btns' }, el('button', { type: 'button', class: 'btn ghost', onclick: () => openSeason(p) }, '＋ Add a season'), seasons.length ? el('button', { type: 'button', class: 'btn ghost', onclick: () => { if (!confirm('Remove the last added season?')) return; const rec = touchRec(p.id); rec.seasons = rec.seasons.slice(0, -1); render(); } }, 'Remove last season') : null),
+      p.official ? el('h3', {}, 'All official numbers (per game)') : null,
+      p.official ? el('div', { class: 'sc-stats' }, [['GP', s.gp ?? '–'], ['MIN', f1(s.mpg)], ['PTS', f1(s.ppg)], ['REB', f1(s.rpg)], ['OREB', f1(s.orpg)], ['DREB', f1(s.drpg)], ['AST', f1(s.apg)], ['STL', f1(s.spg)], ['BLK', f1(s.bpg)], ['TOV', f1(s.tpg)], ['2P%', f1(s.p2)], ['3P%', f1(s.p3)], ['3PA', f1(s.p3a)], ['FT%', f1(s.ft)], ['TS%', f1(s.ts)], ['USG%', f1(s.usg)], ['PIR', f1(s.pir)]].map(([l, v]) => el('div', { class: 'sc-s' }, el('span', {}, l), el('b', {}, v)))) : null];
+  }
+  function notesTab(p, r) {
+    const noteBox = el('textarea', { rows: '4', placeholder: 'Write a scouting note… (game watched, strengths, weaknesses, contract, agent, video timestamps)' });
+    const tagIn = el('input', { type: 'text', placeholder: 'Add a tag and press Enter (e.g. shooter, EU passport)', onkeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const t = e.target.value.trim(); if (!t) return; const rec = touchRec(p.id); rec.tags = [...new Set([...(rec.tags || []), t])]; render(); } });
+    const linkIn = el('input', { type: 'url', placeholder: 'Paste a video or profile link and press Enter', onkeydown: (e) => { if (e.key !== 'Enter') return; e.preventDefault(); const u = safeUrl(e.target.value.trim()); if (!u) { alert('Please paste a full link starting with https://'); return; } const rec = touchRec(p.id); rec.links = [...(rec.links || []), u]; render(); } });
+    return [
+      noteBox, el('button', { type: 'button', class: 'btn', onclick: () => { const t = noteBox.value.trim(); if (!t) return; const rec = touchRec(p.id, p.official ? null : { src: 'M' }); const n = { id: uid('N'), t: now(), by: getWho() || 'Staff', text: t }; rec.notes = [n, ...(rec.notes || [])]; render(); toInternal.push({ p, n }); } }, 'Add note'),
+      el('ol', { class: 'sc-notes' }, (r?.notes || []).filter((n) => !n.deleted).map((n) => el('li', {}, el('div', { class: 'meta' }, el('span', { class: 'sc-av xs', style: `--h:${hue(n.by)}` }, el('span', {}, initials(n.by))), el('strong', {}, n.by || 'Staff'), ' · ', new Date(n.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        el('button', { type: 'button', class: 'link small', onclick: () => { if (!confirm('Delete this note?')) return; n.deleted = true; touchRec(p.id); render(); } }, 'delete')), el('p', {}, n.text)))),
       el('h3', {}, 'Tags'), el('div', { class: 'sc-chips' }, (r?.tags || []).map((t) => el('span', { class: 'chip' }, t, el('button', { type: 'button', 'aria-label': 'Remove tag ' + t, onclick: () => { const rec = touchRec(p.id); rec.tags = rec.tags.filter((x) => x !== t); render(); } }, '×')))), tagIn,
       el('h3', {}, 'Video & links'), el('ul', { class: 'sc-links' }, (r?.links || []).map((u, i) => el('li', {}, el('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, u.replace(/^https?:\/\//, '').slice(0, 60)), el('button', { type: 'button', 'aria-label': 'Remove link', onclick: () => { const rec = touchRec(p.id); rec.links = rec.links.filter((_, j) => j !== i); render(); } }, '×')))), linkIn,
-      el('h3', {}, 'Scouting notes'), noteBox,
-      el('button', { type: 'button', class: 'btn', onclick: () => {
-        const t = noteBox.value.trim(); if (!t) return;
-        const rec = touchRec(p.id, p.official ? null : null); const n = { id: uid('N'), t: now(), by: getWho() || 'Staff', text: t };
-        rec.notes = [n, ...(rec.notes || [])]; render();
-        toInternal.push({ p, n }); // copied to Hapoel Internal right after the scouting database is saved
-      } }, 'Add note'),
-      el('ol', { class: 'sc-notes' }, (r?.notes || []).filter((n) => !n.deleted).map((n) => el('li', {}, el('div', { class: 'meta' }, el('strong', {}, n.by || 'Staff'), ' · ', new Date(n.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
-        el('button', { type: 'button', class: 'link small', onclick: () => { if (!confirm('Delete this note?')) return; n.deleted = true; touchRec(p.id); render(); } }, 'delete')), el('p', {}, n.text)))),
-      !p.official ? el('button', { type: 'button', class: 'btn ghost danger', onclick: () => { if (!confirm(`Delete ${p.name} and all notes about him?`)) return; const rec = touchRec(p.id); rec.deleted = true; for (const f of folders()) f.ids = f.ids.filter((x) => x !== p.id); S.open = null; drawer.hidden = true; render(); } }, 'Delete player') : null);
+      !p.official ? el('button', { type: 'button', class: 'btn ghost danger sc-del', onclick: () => { if (!confirm(`Delete ${p.name} and all notes about him?`)) return; const rec = touchRec(p.id); rec.deleted = true; for (const f of folders()) f.ids = f.ids.filter((x) => x !== p.id); closeDrawer(); render(); } }, 'Delete this player') : null];
+  }
+  function printProfile(p) {
+    const w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups for this site to print.'); return; }
+    const r = p.rec || {}, s = p.stats || {}, a = AUTO.get(p.id), d = w.document, esc2 = (t) => String(t ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const sk = r.skills ? SKILLS.filter(([k]) => r.skills[k]).map(([k, l]) => `<tr><td>${l}</td><td>${'●'.repeat(r.skills[k])}${'○'.repeat(5 - r.skills[k])}</td></tr>`).join('') : '';
+    const rp = r.report || {};
+    photoOf(r).then((src) => {
+      d.write(`<!doctype html><title>${esc2(p.name)} — HTA LAB scouting</title><style>body{font:12px/1.45 system-ui,sans-serif;color:#14161b;margin:0}@page{size:A4;margin:14mm}.top{display:flex;gap:16px;align-items:center;border-bottom:4px solid #d7182a;padding-bottom:10px}img{width:96px;height:96px;object-fit:cover;border-radius:12px}h1{margin:0;font-size:24px}.m{color:#555}.t{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0}.t div{background:#f3f4f7;border-radius:8px;padding:6px 8px}.t b{display:block;font-size:17px}h2{font-size:14px;margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em;color:#d7182a}table{border-collapse:collapse}td{padding:2px 10px 2px 0}.n{border-left:3px solid #ddd;padding-left:8px;margin:6px 0}</style>
+<div class="top">${src ? `<img src="${src}">` : ''}<div><h1>${esc2(p.name)}</h1><div class="m">${esc2([p.team, p.league, p.pos, p.age ? p.age + ' years' : '', p.height ? p.height + ' cm' : '', p.nat].filter(Boolean).join(' · '))}</div><div>${r.status ? '<b>' + esc2(r.status) + '</b> ' : ''}${r.rating ? '★'.repeat(r.rating) : ''}${rp.role ? ' · ' + esc2(rp.role) : ''}</div></div></div>
+<div class="t">${[['PTS', s.ppg], ['REB', s.rpg], ['AST', s.apg], ['3P%', s.p3], ['TS%', s.ts], ['MIN', s.mpg]].map(([l, v]) => `<div><b>${f1(v)}</b>${l}</div>`).join('')}</div>
+${a?.tags?.length ? `<div><b>Characteristics:</b> ${esc2(a.tags.join(' · '))}</div>` : ''}
+${sk ? `<h2>Staff grades</h2><table>${sk}</table>` : ''}
+${['strengths', 'weaknesses', 'fit', 'summary'].filter((k) => rp[k]).map((k) => `<h2>${{ strengths: 'Strengths', weaknesses: 'Weaknesses', fit: 'Fit with Hapoel', summary: 'Summary' }[k]}</h2><p>${esc2(rp[k])}</p>`).join('')}
+${a?.nt?.length ? `<h2>Scouting notes (HTA LAB)</h2><ul>${a.nt.map((b) => `<li>${esc2(b)}</li>`).join('')}</ul>` : ''}
+${(r.notes || []).filter((n) => !n.deleted).length ? `<h2>Staff notes</h2>${r.notes.filter((n) => !n.deleted).map((n) => `<div class="n"><b>${esc2(n.by)}</b>, ${new Date(n.t).toLocaleDateString('en-GB')}: ${esc2(n.text)}</div>`).join('')}` : ''}
+${r.contract || r.agent ? `<h2>Contract</h2><p>${esc2([r.contract ? 'Contract: ' + r.contract : '', r.agent ? 'Agent: ' + r.agent : '', r.buyout ? 'Buy-out: ' + r.buyout : '', r.passport ? 'Passport: ' + r.passport : ''].filter(Boolean).join(' · '))}</p>` : ''}
+<p class="m" style="margin-top:18px">HTA LAB scouting · ${new Date().toLocaleDateString('en-GB')} · confidential</p>`);
+      d.close(); w.setTimeout(() => w.print(), 400);
+    });
   }
 
   // ---------- add / edit player ----------
-  const FIELDS = [['name', 'Name *'], ['team', 'Team'], ['league', 'League'], ['nat', 'Nationality'], ['pos', 'Position (G / F / C or PG, SG…)'], ['age', 'Age'], ['height', 'Height (cm)']];
+  const FIELDS = [['name', 'Full name *'], ['team', 'Team'], ['league', 'League'], ['nat', 'Nationality'], ['passport', 'Passports (e.g. USA, BUL)'], ['pos', 'Position (PG, SG, SF, PF, C)'], ['born', 'Birth date (YYYY-MM-DD)'], ['height', 'Height (cm)'], ['weight', 'Weight (kg)'], ['hand', 'Shooting hand'], ['contract', 'Contract until'], ['buyout', 'Buy-out / clause'], ['agent', 'Agent']];
   const SFIELDS = [['season', 'Season'], ['gp', 'GP'], ['mpg', 'MIN'], ['ppg', 'PTS'], ['rpg', 'REB'], ['apg', 'AST'], ['spg', 'STL'], ['bpg', 'BLK'], ['tpg', 'TOV'], ['p2', '2P%'], ['p3', '3P%'], ['p3a', '3PA'], ['ft', 'FT%'], ['ts', 'TS%'], ['usg', 'USG%'], ['pir', 'PIR']];
+  const ageFrom = (b) => { const d = Date.parse(b); if (!Number.isFinite(d)) return null; const n = new Date(), x = new Date(d); let a = n.getFullYear() - x.getFullYear(); if (n < new Date(n.getFullYear(), x.getMonth(), x.getDate())) a--; return a; };
   function openModal(...kids) { modal.hidden = false; put(modal, el('div', { class: 'sc-mbox card' }, el('button', { type: 'button', class: 'sc-x', 'aria-label': 'Close', onclick: () => { modal.hidden = true; } }, '×'), kids)); }
   function openAdd(p) {
-    const r = p ? recOf(p.id) : null;
-    const inputs = {};
+    const r = p ? recOf(p.id) : null, official = !!p?.official;
+    const inputs = {}; let photoFile = null;
     const field = ([k, l], v, small) => { inputs[k] = el('input', { type: 'text', value: v ?? '', id: 'sc-' + k }); return el('div', { class: small ? 'sc-fi sm' : 'sc-fi' }, el('label', { for: 'sc-' + k }, l), inputs[k]); };
     const msg = el('p', { class: 'form-msg', role: 'alert' });
-    openModal(el('h2', {}, p ? 'Edit ' + p.name : 'Add a player'), el('p', { class: 'muted small' }, 'Any player in the world. Stats are per game; leave blank what you don’t know.'),
-      el('div', { class: 'sc-grid' }, FIELDS.map((f) => field(f, r?.[f[0]]))),
-      el('h3', {}, 'Stats (per game)'), el('div', { class: 'sc-grid sm' }, SFIELDS.map((f) => field(f, r?.stats?.[f[0]], true))), msg,
-      el('button', { type: 'button', class: 'btn', onclick: () => {
-        const name = inputs.name.value.trim(); if (!name) { msg.textContent = 'The name is required.'; return; }
+    const prev = el('div', { class: 'sc-av xl', style: `--h:${hue(p?.name || 'new')}` }, el('span', {}, p ? initials(p.name) : '＋'));
+    if (r?.photo) photoOf(r).then((src) => { if (src) put(prev, el('img', { src, alt: '' })); });
+    const fileIn = el('input', { type: 'file', accept: 'image/*', id: 'sc-photo', onchange: async (e) => { photoFile = e.target.files[0]; if (photoFile) put(prev, el('img', { src: await resizeImage(photoFile, 320), alt: '' })); } });
+    const fieldsShown = official ? FIELDS.filter(([k]) => !['name', 'team', 'league', 'nat', 'pos', 'height'].includes(k)) : FIELDS;
+    openModal(el('h2', {}, p ? (official ? 'Details for ' : 'Edit ') + p.name : 'Add a player'), el('p', { class: 'muted small' }, official ? 'His official stats come from the league. Add what only the staff knows.' : 'Any player in the world. Leave blank what you don’t know — you can add more later.'),
+      el('div', { class: 'sc-addtop' }, el('label', { for: 'sc-photo', class: 'sc-ph' }, prev, el('span', { class: 'sc-ph-t' }, 'Photo')), fileIn, el('p', { class: 'muted small' }, 'Photo from your phone or computer. It is shrunk and encrypted on this device before it is saved.')),
+      el('div', { class: 'sc-grid' }, fieldsShown.map((f) => field(f, r?.[f[0]] ?? (f[0] === 'name' ? p?.name : null)))),
+      official ? null : el('h3', {}, 'Current season (per game)'), official ? null : el('div', { class: 'sc-grid sm' }, SFIELDS.map((f) => field(f, r?.stats?.[f[0]], true))), msg,
+      el('button', { type: 'button', class: 'btn', onclick: async () => {
+        const name = official ? p.name : inputs.name.value.trim(); if (!name) { msg.textContent = 'The name is required.'; return; }
         const id = p ? p.id : uid('M:');
-        const rec = touchRec(id, { src: 'M' });
-        for (const [k] of FIELDS) rec[k] = inputs[k].value.trim();
-        rec.stats = Object.fromEntries(SFIELDS.map(([k]) => [k, k === 'season' ? inputs[k].value.trim() : num(inputs[k].value)]));
+        const rec = touchRec(id, official ? null : { src: 'M' });
+        for (const [k] of fieldsShown) rec[k] = inputs[k].value.trim();
+        if (!official) { rec.stats = Object.fromEntries(SFIELDS.map(([k]) => [k, k === 'season' ? inputs[k].value.trim() : num(inputs[k].value)])); const ag = ageFrom(rec.born); if (ag != null) rec.age = String(ag); }
         if (!p && S.view === 'folder' && S.folder) addToFolder(S.folder, [id]);
-        modal.hidden = true; S.open = id; render();
-      } }, p ? 'Save changes' : 'Add player'));
-    inputs.name.focus();
+        modal.hidden = true;
+        if (photoFile) await setPhoto({ id, official, name, rec }, photoFile);
+        S.open = id; S.tab = 'overview'; render();
+      } }, p ? 'Save' : 'Add player'));
+    (official ? fileIn : inputs.name).focus?.();
+  }
+  function openSeason(p) {
+    const inputs = {};
+    const field = ([k, l]) => { inputs[k] = el('input', { type: 'text', id: 'ss-' + k }); return el('div', { class: 'sc-fi sm' }, el('label', { for: 'ss-' + k }, l), inputs[k]); };
+    const F = [['season', 'Season'], ['team', 'Team'], ['league', 'League'], ...SFIELDS.filter(([k]) => k !== 'season')];
+    openModal(el('h2', {}, 'Add a season — ' + p.name), el('p', { class: 'muted small' }, 'Per game. For example a past season, the national team or a summer league.'), el('div', { class: 'sc-grid sm' }, F.map(field)),
+      el('button', { type: 'button', class: 'btn', onclick: () => { const x = Object.fromEntries(F.map(([k]) => [k, ['season', 'team', 'league'].includes(k) ? inputs[k].value.trim() : num(inputs[k].value)])); if (!x.season) { alert('Write the season (e.g. 2025–26).'); return; } const rec = touchRec(p.id, p.official ? null : { src: 'M' }); rec.seasons = [...(rec.seasons || []), x]; modal.hidden = true; S.tab = 'stats'; render(); } }, 'Add season'));
+    inputs.season.focus();
   }
 
   // ---------- import CSV / Excel ----------
@@ -556,5 +760,5 @@
   }
 
   // ---------- start ----------
-  (async () => { const k = await loadKey(); if (k && await open(k)) return; lock(); })();
+  (async () => { if (DEMO) { await open(await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])); return; } const k = await loadKey(); if (k && await open(k)) return; lock(); })();
 })();
