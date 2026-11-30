@@ -547,6 +547,8 @@ ${lines.sort((a, b) => b.p.min - a.p.min).map(({ p, s }) => { const d = s ? p.pi
       EXT.push(['Game flow', `<div class="r-tiles"><div><b>${F.leadChanges}</b><span>lead changes</span></div><div><b>${F.ties}</b><span>ties</span></div><div><b>+${bl}</b><span>our biggest lead</span></div><div><b>+${ol}</b><span>their biggest lead</span></div><div><b>${mmss(us)}</b><span>we led</span></div><div><b>${mmss(them)}</b><span>they led</span></div><div><b>${F.bestRun[side]}–0</b><span>our best run</span></div><div><b>${F.bestRun[o]}–0</b><span>their best run</span></div></div>
 ${flowSvg(F.line, per, g.home.tv, g.away.tv)}<p class="muted small">Score margin after every basket: red = ${esc(g.home.tv)} ahead, dark = ${esc(g.away.tv)} ahead. Tied for ${mmss(tie)}.</p>`]);
     }
+    { const best = me.players.filter((p) => p.min > 0).sort((a, b) => b.pir - a.pir || (b.pm ?? 0) - (a.pm ?? 0) || b.pts - a.pts)[0];
+      if (best) EXT.unshift(['Player of the game', `<p class="potg-one"><span>★</span> <strong>${esc(best.name)}</strong> — ${best.pts} pts, ${best.reb} reb, ${best.ast} ast, PIR <strong>${best.pir}</strong>${best.pm != null ? `, ${best.pm > 0 ? '+' : ''}${best.pm} on the court` : ''}. <a href="team-${safe(me.code)}-potg.html">Season race →</a></p>`]); }
     // B. runs
     if (plays && pst) {
       const R = runsOf(plays, pst, 8).sort((a, b) => a.t0 - b.t0);
@@ -2152,6 +2154,7 @@ writeFileSync(join(OUT, 'gamelog.json'), JSON.stringify({ league: LEAGUE, name: 
   games: sortedGames.map((g) => [g.date, g.gameCode, g.round ?? null, g.home.code, g.home.score, g.away.code, g.away.score, [...g.home.players.map((q) => [q.name, g.home.code, +(q.min || 0).toFixed(1), q.pts, q.reb, q.ast, q.pir, q.id]), ...g.away.players.map((q) => [q.name, g.away.code, +(q.min || 0).toFixed(1), q.pts, q.reb, q.ast, q.pir, q.id])], VENUES.get(g.gameCode) || null]) }));
 // Staff store (availability marks, keys to the game, season goals): encrypted with the team password, see static/staff.js
 const STAFF_CFG = JSON.stringify({ salt: cfg.internal?.salt, iterations: cfg.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || cfg.internal?.repo || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: IS_EL ? '' : '../', comp: LEAGUE }).replace(/</g, '\\u003c');
+if (IS_EL) { mkdirSync(OUT, { recursive: true }); writeFileSync(join(OUT, 'staff-cfg.json'), JSON.stringify({ ...JSON.parse(STAFF_CFG), root: '' })); }
 const STAFF_TAG = `<script>window.HTA_STAFF_CFG = ${STAFF_CFG};</script><script src="${IS_EL ? '' : '../'}staff.js?v=${assetVersion()}" defer></script>`;
 // ---- Insights: inside our games (runs, foul trouble, quarter edges, score situations), coach habits, passing, shot quality, clip list ----
 /** When each player of a team usually plays: a 40-minute strip per player (darker = on the court more often, in the games he played) and the stretches he usually sits. */
@@ -3467,6 +3470,7 @@ if (IMPACT && IMPACT_OD && (LEAGUE === 'el' || LEAGUE === 'il')) {
     const rot = PBP ? rotationOf(pbpOk, t.code) : null;
     const body = `<section class="card"><h2>Who they are</h2><p class="lead">${esc(ON)} (${t.w}–${t.l}) ${style.join(', ')}.</p>
 <div class="split-2"><div><h3 class="pos">Best at (league rank)</h3><ul>${strong.map((x) => `<li><strong>${esc(x.l)}</strong>: ${x.v.toFixed(x.dp)} — ${ord(x.r)} of ${N}</li>`).join('')}</ul></div><div><h3 class="neg">Worst at (league rank)</h3><ul>${weak.map((x) => `<li><strong>${esc(x.l)}</strong>: ${x.v.toFixed(x.dp)} — ${ord(x.r)} of ${N}</li>`).join('')}</ul></div></div></section>
+<p class="no-print"><button type="button" class="btn" onclick="window.print()">Download the PDF pack</button></p>
 ${rematchHtml(t.code)}
 ${ks.length ? `<section class="card"><h2>Keys to beat them</h2><ol class="ud">${ks.map((x) => `<li>${keyText(x, ON)}</li>`).join('')}</ol></section>` : ''}
 <section class="card"><h2>Their players</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">MIN</th><th class="num">PTS</th><th class="num">3P%</th><th class="num">3PA</th><th class="num">FT%</th><th class="num">AST</th><th class="num">TOV</th><th class="num">Off. impact</th><th class="num">Def. impact</th></tr></thead><tbody>${R.map((p) => { const s = p.totals, o = IMPACT_OD.o.get(p.id), d = IMPACT_OD.d.get(p.id); return `<tr data-pname="${esc(pkey(p.name))}"><td><a href="${playerHref(p.id)}">${esc(p.name)}</a></td><td class="num">${p.mpg.toFixed(1)}</td><td class="num"><strong>${p.ppg.toFixed(1)}</strong></td><td class="num">${s.fga3 >= 10 ? (100 * s.fgm3 / s.fga3).toFixed(0) + '%' : '–'}</td><td class="num">${(s.fga3 / p.gp).toFixed(1)}</td><td class="num">${s.fta >= 8 ? (100 * s.ftm / s.fta).toFixed(0) + '%' : '–'}</td><td class="num">${(s.ast / p.gp).toFixed(1)}</td><td class="num">${(s.tov / p.gp).toFixed(1)}</td><td class="num">${o == null ? '–' : sgn2(o)}</td><td class="num">${d == null ? '–' : sgn2(d)}</td></tr>`; }).join('')}</tbody></table></div></section>
@@ -3477,6 +3481,7 @@ ${cf ? `<li>Closing five (most minutes in the last 5 minutes of 4th quarters): <
 ${tf ? `<li>Most-used five: ${tf.map((id) => esc(nmP(id))).join(', ')}.</li>` : ''}</ul>
 <p class="muted small"><a href="coach-habits.html">Their coach’s habits</a> · <a href="game-management.html">Game management</a> · <a href="matchup-planner.html">Matchup planner</a></p></section>
 ${rot ? `<section class="card"><h2>When they rest their players</h2>${restStrip(rot)}</section>` : ''}
+${oppScheduleHtml(t.code, upcoming.find((u) => (u.h.code === t.code || u.a.code === t.code) && (u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE))?.utc?.slice(0, 10))}${oppHistoryHtml(t.code)}${oppFtHtml(t.code)}${oppDefenseHtml(t.code)}${(() => { let N = {}; try { N = IS_EL ? JSON.parse(readFileSync('media/player-notes-el.json', 'utf8')) : {}; } catch { N = {}; } const L = R.filter((p) => N[p.id]?.bullets?.length); return L.length ? `<section class="card pdf-break" id="their-notes"><h2>Their players — scouting notes</h2><div class="notes-grid">${L.map((p) => `<div><h3>${esc(p.name)} <span class="muted small">${p.mpg.toFixed(1)} min · ${p.ppg.toFixed(1)} pts</span></h3><ul>${N[p.id].bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>`).join('')}</div><p class="muted small">From media research and this season’s numbers — see <a href="characteristics.html?team=${esc(t.code)}">Player characteristics</a>.</p></section>` : ''; })()}
 <p class="muted small">Written automatically from this season’s ${esc(LEAGUE === 'il' ? 'Winner League' : 'EuroLeague')} data after every round; the video staff add the clips.</p>`;
     writePage(`scouting-report-${safe(t.code)}.html`, `Scouting report — ${ON}`, body, HOME,
       cover({ kicker: 'Automatic scouting report', title: ON, lede: `${t.w}–${t.l} · ${ord(rk('ortg', 1))} offense, ${ord(rk('drtg', 0))} defense — identity, strengths and weaknesses, keys, players, late-game options and closing five.` }));
@@ -3486,6 +3491,261 @@ ${rot ? `<section class="card"><h2>When they rest their players</h2>${restStrip(
     cover({ kicker: esc(roundLine), title: 'Scouting reports', lede: 'A written report on every opponent, rebuilt after every round.' }));
   console.log(`✓ Matchup planner and ${list.length} scouting reports`);
 }
+// =====================================================================================================
+// Night batch (Dec 2026): on/off & combinations, game swings, shot-making, defense, player of the game,
+// practice focus & trend alerts, compare two games. EuroLeague and Winner League (each in its own build).
+// =====================================================================================================
+const NB = (() => {
+  if (!HAP_GAME_CODE || !PBP) return null;
+  const HC = HAP_GAME_CODE, NM = new Map(players.map((p) => [p.id, p.name]));
+  const nm = (id) => esc(NM.get(id) || id || '');
+  const last = (id) => esc(String(NM.get(id) || id || '').split(' ').slice(-1)[0]);
+  const sd = (g, c) => (g.home.code === c ? 'H' : g.away.code === c ? 'A' : null);
+  const PER = pbpOk.map((e) => { const raw = rawPbp.get(e.game.gameCode); return raw ? { g: e.game, plays: playLog(e.game, raw).plays, st: e.stints } : null; }).filter(Boolean);
+  const HG = PER.filter((x) => sd(x.g, HC)).sort((a, b) => a.g.date.localeCompare(b.g.date));
+  const pv = (t) => (t === '2FGM' ? 2 : t === '3FGM' ? 3 : t === 'FTM' ? 1 : 0);
+  const sg = (v, dp = 1) => (v == null || !Number.isFinite(v) ? '–' : Math.abs(v) < 0.05 ? '0.0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(dp));
+  const per100 = (pf, pa, poss) => (poss > 0 ? 100 * (pf - pa) / poss : null);
+  const cls = (v) => (v == null ? '' : v > 0.05 ? 'pos' : v < -0.05 ? 'neg' : '');
+  const oppOf = (g) => (g.home.code === HC ? g.away : g.home), meOf = (g) => (g.home.code === HC ? g.home : g.away);
+  const clkS = (p, c) => `${p <= 4 ? 'Q' + p : 'OT' + (p > 5 ? p - 4 : '')} ${c}`;
+  const gLink = (g) => `<a href="${gameHref(g.gameCode)}">${esc(fmtDate(g.date))} ${g.home.code === HC ? 'vs' : '@'} ${esc(oppOf(g).tv)}</a>`;
+  const res = (g) => { const a = meOf(g).score, b = oppOf(g).score; return `<span class="${a > b ? 'pos' : 'neg'}"><strong>${a > b ? 'W' : 'L'} ${a}–${b}</strong></span>`; };
+  const isC = (id) => /^c/i.test(String(posOf.get(id) || ''));
+  const HP = players.filter((p) => p.team === HC);
+  const printBtn = `<p class="no-print"><button type="button" class="btn" onclick="window.print()">Download PDF / print</button></p>`;
+  const out = {};
+
+  // ---------- 1+3+B5. On/off, pairs, trios, big/small, bench units ----------
+  {
+    const OO = HP.map((p) => ({ p, o: onOffOf(p.id), imp: IMPACT_OD ? { o: IMPACT_OD.o.get(p.id), d: IMPACT_OD.d.get(p.id) } : null, raw: PBP.onoff.get(p.id) })).filter((x) => x.o && x.raw);
+    const r1 = (x, k) => (x.poss > 0 ? 100 * x[k] / x.poss : null);
+    const rows = OO.sort((a, b) => b.o.onMin - a.o.onMin).map(({ p, o, imp, raw }) => { const off = { poss: raw.teamTot.poss - raw.on.poss, pf: raw.teamTot.pf - raw.on.pf, pa: raw.teamTot.pa - raw.on.pa }, small = raw.on.poss < 200;
+      return `<tr${small ? ' class="muted"' : ''}><td><a href="${playerHref(p.id)}">${esc(p.name)}</a>${small ? ' *' : ''}</td><td class="num">${Math.round(o.onMin)}</td><td class="num">${r1(raw.on, 'pf')?.toFixed(1) ?? '–'}</td><td class="num">${r1(raw.on, 'pa')?.toFixed(1) ?? '–'}</td><td class="num ${cls(o.onNet)}">${sg(o.onNet)}</td><td class="num">${r1(off, 'pf')?.toFixed(1) ?? '–'}</td><td class="num">${r1(off, 'pa')?.toFixed(1) ?? '–'}</td><td class="num ${cls(o.offNet)}">${sg(o.offNet)}</td><td class="num ${cls(o.swing)}"><strong>${sg(o.swing)}</strong></td><td class="num ${cls(imp?.o)}">${sg(imp?.o)}</td><td class="num ${cls(imp?.d)}">${sg(imp?.d)}</td></tr>`; }).join('');
+    const mx = Math.max(1, ...OO.filter((x) => x.o.swing != null).map((x) => Math.abs(x.o.swing)));
+    const bars = OO.filter((x) => x.o.swing != null).sort((a, b) => b.o.swing - a.o.swing).map(({ p, o, raw }) => `<div class="ob-r${raw.on.poss < 200 ? ' light' : ''}"><span>${esc(p.name)}</span><div class="ob-t"><i class="${o.swing >= 0 ? 'p' : 'n'}" style="${o.swing >= 0 ? 'left:50%' : `right:50%`};width:${(50 * Math.abs(o.swing) / mx).toFixed(1)}%"></i></div><b class="${cls(o.swing)}">${sg(o.swing)}</b></div>`).join('');
+    // combinations from stints
+    const combo = new Map(), units = new Map(), bigs = new Map(), benchStar = new Map();
+    for (const x of HG) {
+      const s0 = sd(x.g, HC), code = HC, oc = oppOf(x.g).code, starters = new Set(meOf(x.g).players.filter((p) => p.starter).map((p) => p.id));
+      for (const s of x.st) {
+        const ids = s0 === 'H' ? s.home : s.away, poss = ((s.possH || 0) + (s.possA || 0)) / 2, pf = s.pts[code], pa = s.pts[oc];
+        const add = (M, k, extra) => { const o = M.get(k) || { secs: 0, poss: 0, pf: 0, pa: 0, or: 0, dr: 0, oor: 0, odr: 0 }; o.secs += s.secs; o.poss += poss; o.pf += pf; o.pa += pa; const b = s.box?.[code], ob = s.box?.[oc]; if (b && ob) { o.or += b.oreb; o.dr += b.dreb; o.oor += ob.oreb; o.odr += ob.dreb; } M.set(k, o); if (extra) extra(o); };
+        const sid = [...ids].sort();
+        for (let i = 0; i < sid.length; i++) for (let j = i + 1; j < sid.length; j++) { add(combo, sid[i] + '|' + sid[j]); for (let k = j + 1; k < sid.length; k++) add(combo, sid[i] + '|' + sid[j] + '|' + sid[k]); }
+        const nS = sid.filter((id) => starters.has(id)).length; add(units, nS >= 5 ? '5' : nS === 4 ? '4' : nS === 3 ? '3' : '≤2');
+        add(bigs, String(Math.min(2, sid.filter(isC).length)));
+        if (nS <= 2) for (const id of sid.filter((i) => starters.has(i))) add(benchStar, id);
+      }
+    }
+    const tbl = (list, n, min, label) => { const L = [...combo.entries()].filter(([k]) => k.split('|').length === n).map(([k, o]) => ({ k, o, net: per100(o.pf, o.pa, o.poss) })).filter((x) => x.o.secs / 60 >= min && x.net != null).sort((a, b) => b.net - a.net);
+      const tr = (x) => `<tr><td>${x.k.split('|').map(nm).join(' + ')}</td><td class="num">${Math.round(x.o.secs / 60)}</td><td class="num ${cls(x.net)}"><strong>${sg(x.net)}</strong></td></tr>`;
+      return { best: L.slice(0, list).map(tr).join(''), worst: L.slice(-list).reverse().filter((x) => !L.slice(0, list).includes(x)).map(tr).join(''), n: L.length }; };
+    const P2 = tbl(8, 2, 100), P3 = tbl(8, 3, 50);
+    const rebs = (o) => [o.or + o.odr ? 100 * o.or / (o.or + o.odr) : null, o.dr + o.oor ? 100 * o.dr / (o.dr + o.oor) : null];
+    const uRow = (label, o) => { if (!o) return ''; const [orp, drp] = rebs(o), ppp = o.poss ? 100 * o.pf / o.poss : null, dpp = o.poss ? 100 * o.pa / o.poss : null; return `<tr><td>${label}</td><td class="num">${Math.round(o.secs / 60)}</td><td class="num">${ppp?.toFixed(1) ?? '–'}</td><td class="num">${dpp?.toFixed(1) ?? '–'}</td><td class="num ${cls(ppp - dpp)}"><strong>${sg(ppp - dpp)}</strong></td><td class="num">${orp?.toFixed(1) ?? '–'}%</td><td class="num">${drp?.toFixed(1) ?? '–'}%</td></tr>`; };
+    const uHead = `<thead><tr><th></th><th class="num">Min</th><th class="num">Off. rating</th><th class="num">Def. rating</th><th class="num">Net</th><th class="num">OREB%</th><th class="num">DREB%</th></tr></thead>`;
+    const bs = [...benchStar.entries()].filter(([, o]) => o.secs / 60 >= 15).map(([id, o]) => ({ id, o, net: per100(o.pf, o.pa, o.poss) })).sort((a, b) => b.net - a.net);
+    const body = `<nav class="hap-toc no-print"><a href="#oo">On/off</a><a href="#pairs">Pairs</a><a href="#trios">Trios</a><a href="#bigs">Big or small</a><a href="#bench">Bench units</a></nav>${printBtn}
+<section class="card" id="oo"><h2>On/off — every player</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Min on</th><th class="num">Off. rtg on</th><th class="num">Def. rtg on</th><th class="num">Net on</th><th class="num">Off. rtg off</th><th class="num">Def. rtg off</th><th class="num">Net off</th><th class="num">Swing</th><th class="num">O-RAPM</th><th class="num">D-RAPM</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="ob">${bars}</div><p class="muted small">Ratings = points per 100 possessions. Swing = net with him on the court minus net with him on the bench (in the games he played). O-/D-RAPM = his own impact after adjusting for teammates and opponents. * = under 200 possessions on court: small sample.</p></section>
+<section class="card" id="pairs"><h2>Pairs (100+ minutes together)</h2><div class="split-2"><div><h3 class="pos">Best</h3><table class="rtab"><tbody>${P2.best}</tbody></table></div><div><h3 class="neg">Lowest</h3><table class="rtab"><tbody>${P2.worst}</tbody></table></div></div></section>
+<section class="card" id="trios"><h2>Trios (50+ minutes together)</h2>${P3.n ? `<div class="split-2"><div><h3 class="pos">Best</h3><table class="rtab"><tbody>${P3.best}</tbody></table></div><div><h3 class="neg">Lowest</h3><table class="rtab"><tbody>${P3.worst}</tbody></table></div></div>` : '<p class="muted">No trio has 50 minutes together yet.</p>'}<p class="muted small">Net per 100 possessions with all of them on the court together.</p></section>
+<section class="card" id="bigs"><h2>Big or small</h2><table class="rtab">${uHead}<tbody>${uRow('No center', bigs.get('0'))}${uRow('One center', bigs.get('1'))}${uRow('Two centers', bigs.get('2'))}</tbody></table><p class="muted small">Center = listed as center in the official roster.</p></section>
+<section class="card" id="bench"><h2>Bench units</h2><table class="rtab">${uHead}<tbody>${uRow('All five starters', units.get('5'))}${uRow('Four starters', units.get('4'))}${uRow('Three starters', units.get('3'))}${uRow('Two or fewer starters (second unit)', units.get('≤2'))}</tbody></table>
+${bs.length ? `<h3>Which starter works best with the second unit</h3><table class="rtab"><tbody>${bs.map((x) => `<tr><td>${nm(x.id)}</td><td class="num">${Math.round(x.o.secs / 60)} min</td><td class="num ${cls(x.net)}"><strong>${sg(x.net)}</strong></td></tr>`).join('')}</tbody></table><p class="muted small">Minutes with at most two starters on the court, 15+ minutes.</p>` : ''}</section>`;
+    writePage(`team-${safe(HC)}-onoff.html`, 'On/off and combinations', body, HOME, cover({ kicker: esc(roundLine), title: 'On/off and combinations', lede: 'Every player on and off the court, the best and worst pairs and trios, big against small lineups, and how the second unit plays.' }));
+  }
+
+  // ---------- 4+5+6+B4+B6: game swings ----------
+  {
+    // comebacks and lost leads (Hapoel) + league table
+    const swingsOf = (x, code) => { const s0 = sd(x.g, code); let maxUs = 0, maxThem = 0, tUs = null, tThem = null, lostAfter = null, backAfter = null; let mUsAt = null;
+      for (const p of x.plays) { const m = s0 === 'H' ? p[5] - p[6] : p[6] - p[5]; if (m > maxUs) { maxUs = m; tUs = p; } if (-m > maxThem) { maxThem = -m; tThem = p; } }
+      return { maxUs, maxThem, tUs, tThem }; };
+    const LG = new Map(teams.map((t) => [t.code, { blown: 0, comeback: 0 }]));
+    for (const x of PER) for (const code of [x.g.home.code, x.g.away.code]) { const w = swingsOf(x, code), me = code === x.g.home.code ? x.g.home : x.g.away, op = code === x.g.home.code ? x.g.away : x.g.home; const o = LG.get(code); if (!o) continue; if (w.maxUs >= 10 && me.score < op.score) o.blown++; if (w.maxThem >= 10 && me.score > op.score) o.comeback++; }
+    const hRows = HG.map((x) => { const w = swingsOf(x, HC), won = meOf(x.g).score > oppOf(x.g).score; return { x, w, won }; });
+    const lost = hRows.filter((r) => r.w.maxUs >= 8 && !r.won), back = hRows.filter((r) => r.w.maxThem >= 8 && r.won), close = hRows.filter((r) => r.w.maxUs >= 8 && r.won && r.w.maxThem >= 1);
+    const stretch = (x, from, sign) => { // points from the moment of the max lead until the end
+      const s0 = sd(x.g, HC); let a = 0, b = 0, to = 0, ms = 0; for (const p of x.plays) { if (p[7] <= from[7]) continue; const v = pv(p[4]); if (p[2] === s0) { a += v; if (p[4] === 'TO') to++; if (p[4] === '2FGA' || p[4] === '3FGA') ms++; } else b += v; } return { a, b, to, ms }; };
+    const lostRows = lost.map(({ x, w }) => { const s = stretch(x, w.tUs); return `<tr><td>${gLink(x.g)}</td><td class="num">+${w.maxUs}</td><td>${clkS(w.tUs[0], w.tUs[1])}</td><td class="num">${s.a}–${s.b}</td><td class="num">${s.to}</td><td class="num">${s.ms}</td><td>${res(x.g)}</td></tr>`; }).join('');
+    const backRows = back.map(({ x, w }) => { const s = stretch(x, w.tThem); return `<tr><td>${gLink(x.g)}</td><td class="num">−${w.maxThem}</td><td>${clkS(w.tThem[0], w.tThem[1])}</td><td class="num">${s.a}–${s.b}</td><td>${res(x.g)}</td></tr>`; }).join('');
+    const lgRows = [...LG.entries()].map(([c, o]) => ({ c, ...o, t: teams.find((t) => t.code === c) })).filter((r) => r.t).sort((a, b) => b.comeback - b.blown - (a.comeback - a.blown)).map((r) => `<tr${r.c === HC ? ' class="hap-row"' : ''}><td>${esc(titleCase(r.t.name))}</td><td class="num">${r.comeback}</td><td class="num">${r.blown}</td></tr>`).join('');
+    // reaction after runs (6+ unanswered by the opponent) — the next 3 Hapoel possessions
+    let rn = 0, rp = 0, rposs = 0; const stop = new Map(), runList = [];
+    let allP = 0, allN = 0;
+    for (const x of HG) {
+      const s0 = sd(x.g, HC), PO = possessions(x.plays).filter((q) => q.team === s0); allP += PO.reduce((a, q) => a + q.pts, 0); allN += PO.length;
+      let run = 0, start = null, counted = false;
+      for (let i = 0; i < x.plays.length; i++) { const p = x.plays[i], v = pv(p[4]); if (!v) continue;
+        if (p[2] !== s0) { if (!run) { start = p; counted = false; } run += v;
+          if (run >= 6 && !counted) { counted = true; const nx = PO.filter((q) => q.t0 >= p[7]).slice(0, 3); rn++; rposs += nx.length; rp += nx.reduce((a, q) => a + q.pts, 0); }
+          continue; }
+        if (run >= 6) { stop.set(p[3], (stop.get(p[3]) || 0) + 1); runList.push({ g: x.g, run, start, end: p }); }
+        run = 0; }
+    }
+    const stopRows = [...stop.entries()].filter(([id]) => id).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => `<tr><td>${nm(id)}</td><td class="num">${n}</td></tr>`).join('');
+    // costly turnovers: opponent possessions that start from our turnover
+    const TOP = new Map(), byQ = [0, 0, 0, 0, 0], worst = [];
+    let liveN = 0, liveP = 0, deadN = 0, deadP = 0, quickP = 0;
+    for (const x of HG) {
+      const s0 = sd(x.g, HC), PO = possessions(x.plays);
+      for (const q of PO) { if (q.team === s0 || !(q.start === 'steal' || q.start === 'dead' || q.start === 'offfoul')) continue;
+        const to = [...x.plays].reverse().find((p) => p[7] <= q.t0 + 0.01 && p[2] === s0 && p[4] === 'TO'); const id = to?.[3];
+        const live = q.start === 'steal'; if (live) { liveN++; liveP += q.pts; } else { deadN++; deadP += q.pts; } quickP += q.quick || 0;
+        const o = TOP.get(id) || { n: 0, live: 0, pts: 0, quick: 0 }; o.n++; if (live) o.live++; o.pts += q.pts; o.quick += q.quick || 0; TOP.set(id, o);
+        const per0 = to ? to[0] : 1; byQ[Math.min(4, per0) - 1] += q.pts;
+        if (q.pts >= 2) worst.push({ g: x.g, to, pts: q.pts, quick: q.quick, live }); }
+    }
+    const topRows = [...TOP.entries()].filter(([id]) => id).sort((a, b) => b[1].pts - a[1].pts).map(([id, o]) => `<tr><td>${nm(id)}</td><td class="num">${o.n}</td><td class="num">${o.live}</td><td class="num"><strong>${o.pts}</strong></td><td class="num">${o.quick}</td><td class="num">${(o.pts / o.n).toFixed(2)}</td></tr>`).join('');
+    const worstRows = worst.filter((w) => w.quick >= 2).slice(-12).reverse().map((w) => `<tr><td>${gLink(w.g)}</td><td>${w.to ? clkS(w.to[0], w.to[1]) : '–'}</td><td>${w.to ? nm(w.to[3]) : '–'}</td><td>${w.live ? 'live ball' : 'dead ball'}</td><td class="num"><strong>${w.pts}</strong></td></tr>`).join('');
+    // quarters: won/lost, starts of halves, last 2 minutes before halftime
+    const Q = [1, 2, 3, 4].map(() => ({ w: 0, l: 0, t: 0, m: 0 })); let st1 = 0, st3 = 0, ht2 = 0, end4 = 0; const nG = HG.length;
+    const mAt = (x, t) => { const s0 = sd(x.g, HC); let a = 0, b = 0; for (const p of x.plays) { if (p[7] > t) break; const v = pv(p[4]); if (p[2] === s0) a += v; else if (p[2]) b += v; } return a - b; };
+    for (const x of HG) { for (let q = 0; q < 4; q++) { const m = mAt(x, 600 * (q + 1)) - mAt(x, 600 * q); Q[q].m += m; if (m > 0) Q[q].w++; else if (m < 0) Q[q].l++; else Q[q].t++; } st1 += mAt(x, 180); st3 += mAt(x, 1380) - mAt(x, 1200); ht2 += mAt(x, 1200) - mAt(x, 1080); end4 += mAt(x, 2400) - mAt(x, 2280); }
+    const qRows = Q.map((o, i) => `<tr><td>Q${i + 1}</td><td class="num">${o.w}–${o.l}${o.t ? ` (${o.t} even)` : ''}</td><td class="num ${cls(o.m)}"><strong>${sg(o.m / nG)}</strong></td></tr>`).join('');
+    // shot selection by game state
+    const SS = { ahead: { a: 0, a3: 0, m2: 0, m3: 0, fta: 0 }, close: { a: 0, a3: 0, m2: 0, m3: 0, fta: 0 }, behind: { a: 0, a3: 0, m2: 0, m3: 0, fta: 0 } };
+    for (const x of HG) { const s0 = sd(x.g, HC); for (const p of x.plays) { if (p[2] !== s0) continue; const m = s0 === 'H' ? p[5] - p[6] : p[6] - p[5], v = pv(p[4]); const pre = m - (v || 0); const k = pre >= 6 ? 'ahead' : pre <= -6 ? 'behind' : 'close'; const o = SS[k];
+      if (p[4] === '2FGA' || p[4] === '2FGM') { o.a++; if (p[4] === '2FGM') o.m2++; } else if (p[4] === '3FGA' || p[4] === '3FGM') { o.a++; o.a3++; if (p[4] === '3FGM') o.m3++; } else if (p[4] === 'FTA' || p[4] === 'FTM') o.fta++; } }
+    const ssRow = (l, o) => `<tr><td>${l}</td><td class="num">${o.a}</td><td class="num">${o.a ? (100 * o.a3 / o.a).toFixed(0) : '–'}%</td><td class="num">${o.a ? (100 * (o.m2 + 1.5 * o.m3) / o.a).toFixed(1) : '–'}</td><td class="num">${o.a ? (100 * o.fta / o.a).toFixed(0) : '–'}</td></tr>`;
+    const body = `<nav class="hap-toc no-print"><a href="#leads">Lost leads & comebacks</a><a href="#runs">After their runs</a><a href="#tov">Costly turnovers</a><a href="#quarters">Quarters</a><a href="#shots">Shot selection</a></nav>${printBtn}
+<section class="card" id="leads"><h2>Lost leads and comebacks</h2><h3 class="neg">Lost after leading by 8+</h3>${lostRows ? `<table class="rtab"><thead><tr><th>Game</th><th class="num">Our biggest lead</th><th>When</th><th class="num">From there</th><th class="num">Our TOV</th><th class="num">Our misses</th><th>Result</th></tr></thead><tbody>${lostRows}</tbody></table>` : '<p class="muted">None.</p>'}
+<h3 class="pos">Won after trailing by 8+</h3>${backRows ? `<table class="rtab"><thead><tr><th>Game</th><th class="num">Biggest deficit</th><th>When</th><th class="num">From there</th><th>Result</th></tr></thead><tbody>${backRows}</tbody></table>` : '<p class="muted">None.</p>'}
+<h3>The league: comebacks from 10+ down and losses after leading by 10+</h3><div class="scroll"><table class="rtab"><thead><tr><th>Team</th><th class="num">Comeback wins</th><th class="num">Lost 10+ leads</th></tr></thead><tbody>${lgRows}</tbody></table></div></section>
+<section class="card" id="runs"><h2>After their runs (6–0 or more)</h2><div class="r-tiles"><div><b>${rn}</b><span>runs of 6+ against us</span></div><div><b>${rposs ? (rp / rposs).toFixed(2) : '–'}</b><span>our points per possession in the next 3 possessions once a run reaches 6–0</span></div><div><b>${allN ? (allP / allN).toFixed(2) : '–'}</b><span>our points per possession normally</span></div></div>
+${stopRows ? `<h3>Who stops the runs (our first basket after their run)</h3><table class="rtab"><tbody>${stopRows}</tbody></table>` : ''}</section>
+<section class="card" id="tov"><h2>Turnovers that cost the most</h2><div class="r-tiles"><div><b>${liveN ? (liveP / liveN).toFixed(2) : '–'}</b><span>their points per live-ball turnover of ours (${liveN})</span></div><div><b>${deadN ? (deadP / deadN).toFixed(2) : '–'}</b><span>per dead-ball turnover (${deadN})</span></div><div><b>${quickP}</b><span>points in the first 8 seconds after our turnovers</span></div></div>
+<h3>By player</h3><table class="rtab"><thead><tr><th>Player</th><th class="num">TOV</th><th class="num">Live ball</th><th class="num">Their points</th><th class="num">Fast (8 s)</th><th class="num">Per TOV</th></tr></thead><tbody>${topRows}</tbody></table>
+<p>Their points after our turnovers by quarter: ${byQ.slice(0, 4).map((v, i) => `Q${i + 1} <strong>${v}</strong>`).join(' · ')}${byQ[4] ? ` · OT <strong>${byQ[4]}</strong>` : ''}.</p>
+${worstRows ? `<h3>Most recent turnovers that became fast points</h3><table class="rtab"><tbody>${worstRows}</tbody></table>` : ''}</section>
+<section class="card" id="quarters"><h2>Quarter by quarter</h2><table class="rtab"><thead><tr><th></th><th class="num">Won–lost</th><th class="num">Average margin</th></tr></thead><tbody>${qRows}</tbody></table>
+<div class="r-tiles"><div><b class="${cls(st1)}">${sg(st1 / nG)}</b><span>first 3 minutes of the game</span></div><div><b class="${cls(st3)}">${sg(st3 / nG)}</b><span>first 3 minutes after halftime</span></div><div><b class="${cls(ht2)}">${sg(ht2 / nG)}</b><span>last 2 minutes before halftime</span></div><div><b class="${cls(end4)}">${sg(end4 / nG)}</b><span>last 2 minutes of the 4th</span></div></div><p class="muted small">Average points margin per game in each stretch (${nG} games).</p></section>
+<section class="card" id="shots"><h2>Shot selection by the score</h2><table class="rtab"><thead><tr><th>When we are</th><th class="num">Shots</th><th class="num">From three</th><th class="num">eFG%</th><th class="num">FT att. per 100 shots</th></tr></thead><tbody>${ssRow('Ahead by 6+', SS.ahead)}${ssRow('Within 5', SS.close)}${ssRow('Behind by 6+', SS.behind)}</tbody></table><p class="muted small">The score just before each shot.</p></section>`;
+    writePage(`team-${safe(HC)}-swings.html`, 'Game swings', body, HOME, cover({ kicker: esc(roundLine), title: 'Game swings', lede: 'Leads we lost and comebacks, how we answer their runs, the turnovers that hurt most, quarter by quarter and our shot selection by the score.' }));
+  }
+
+  // ---------- 7. Shot-making per player (EuroLeague: needs shot locations) ----------
+  if (ALLSHOTS.some((s) => s.z)) {
+    const lg = zAggG(ALLSHOTS.filter((s) => s.z)), exp = Object.fromEntries(Object.entries(lg).map(([k, o]) => [k, o.a ? o.pts / o.a : 0]));
+    const by = new Map(); for (const s of ALLSHOTS) { if (!s.z) continue; const o = by.get(s.pid) || { n: 0, x: 0, pts: 0, team: s.team }; o.n++; o.x += exp[groupOf(s.z)] || 0; if (s.made) o.pts += s.is3 ? 3 : 2; by.set(s.pid, o); }
+    const L = [...by.entries()].filter(([, o]) => o.n >= 60).map(([id, o]) => ({ id, ...o, d: 100 * (o.pts - o.x) / o.n })).sort((a, b) => b.d - a.d);
+    const tr = (x, i) => `<tr${x.team === HC ? ' class="hap-row"' : ''} data-team="${esc(x.team)}"><td class="num muted">${i + 1}</td><td><a href="${playerHref(x.id)}">${nm(x.id)}</a></td><td>${esc(x.team)}</td><td class="num">${x.n}</td><td class="num">${(100 * x.x / x.n).toFixed(1)}</td><td class="num">${(100 * x.pts / x.n).toFixed(1)}</td><td class="num ${cls(x.d)}"><strong>${sg(x.d)}</strong></td></tr>`;
+    writePage('shot-making.html', 'Shot-making', `<section class="card"><h2>Who makes more (or less) than his shots are worth</h2><p>For every shot, the league’s average points from that zone is the <strong>expected</strong> value. Above zero = he scores more than an average player would from the same spots (great shot-maker, or hot — may cool down). Below zero = the shots are fine but they don’t go in (cold — may improve).</p>
+<label class="no-print">Team <select onchange="document.querySelectorAll('#sm tbody tr').forEach(r=>r.hidden=this.value&&r.dataset.team!==this.value)"><option value="">All</option>${teams.map((t) => `<option value="${esc(t.code)}"${t.code === HC ? '' : ''}>${esc(titleCase(t.name))}</option>`).join('')}</select></label>
+<div class="scroll"><table class="rtab" id="sm"><thead><tr><th></th><th>Player</th><th>Team</th><th class="num">Shots</th><th class="num">Expected pts / 100 shots</th><th class="num">Actual</th><th class="num">Difference</th></tr></thead><tbody>${L.map(tr).join('')}</tbody></table></div><p class="muted small">Field goals only (no free throws), players with 60+ located shots.</p></section>`, HOME,
+      cover({ kicker: esc(roundLine), title: 'Shot-making', lede: 'Expected points from where each player shoots against what he actually scores.' }));
+  }
+
+  // ---------- B8. Defensive impact ----------
+  {
+    const L = players.filter((p) => p.totalMin >= 100).map((p) => { const t = p.totals, m = p.totalMin, df = defOf(p.id); return { p, stl: 40 * t.stl / m, blk: 40 * t.blk / m, pf: 40 * t.pf / m, dreb: 40 * t.dreb / m, drtg: df?.onDrtg ?? null, dsw: df?.defSwing ?? null, d: IMPACT_OD?.d.get(p.id) ?? null }; });
+    const rank = (k, hi = true) => { const v = L.map((x) => x[k]).filter((x) => x != null).sort((a, b) => a - b); return (x) => (x == null ? null : Math.round(100 * v.filter((y) => (hi ? y < x : y > x)).length / v.length)); };
+    const R = { stl: rank('stl'), blk: rank('blk'), dreb: rank('dreb'), dsw: rank('dsw'), d: rank('d') };
+    for (const x of L) { const parts = ['stl', 'blk', 'dreb', 'dsw', 'd'].map((k) => R[k](x[k])).filter((v) => v != null); x.score = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null; }
+    L.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    writePage('defense.html', 'Defensive impact', `<section class="card"><h2>Defensive impact — every player (100+ minutes)</h2>
+<label class="no-print">Team <select onchange="document.querySelectorAll('#df tbody tr').forEach(r=>r.hidden=this.value&&r.dataset.team!==this.value)"><option value="">All</option>${teams.map((t) => `<option value="${esc(t.code)}">${esc(titleCase(t.name))}</option>`).join('')}</select></label>
+<div class="scroll"><table class="rtab sortable" id="df"><thead><tr>${['Player', 'Team'].map((h) => `<th><button type="button">${h}</button></th>`).join('')}${['Score', 'STL/40', 'BLK/40', 'DREB/40', 'Fouls/40', 'Def. rtg on court', 'Def. on/off', 'D-RAPM'].map((h) => `<th class="num"><button type="button">${h}</button></th>`).join('')}</tr></thead><tbody>${L.map((x) => `<tr data-team="${esc(x.p.team)}"${x.p.team === HC ? ' class="hap-row"' : ''}><td data-v="${esc(x.p.name)}"><a href="${playerHref(x.p.id)}">${esc(x.p.name)}</a></td><td data-v="${esc(x.p.team)}">${esc(x.p.team)}</td><td class="num" data-v="${x.score ?? -999}"><strong>${x.score == null ? '–' : Math.round(x.score)}</strong></td><td class="num" data-v="${x.stl ?? -999}">${x.stl.toFixed(1)}</td><td class="num" data-v="${x.blk ?? -999}">${x.blk.toFixed(1)}</td><td class="num" data-v="${x.dreb ?? -999}">${x.dreb.toFixed(1)}</td><td class="num" data-v="${x.pf ?? -999}">${x.pf.toFixed(1)}</td><td class="num" data-v="${x.drtg ?? -999}">${x.drtg == null ? '–' : x.drtg.toFixed(1)}</td><td class="num ${cls(x.dsw)}" data-v="${x.dsw ?? -999}">${sg(x.dsw)}</td><td class="num ${cls(x.d)}" data-v="${x.d ?? -999}">${sg(x.d)}</td></tr>`).join('')}</tbody></table></div>
+<p class="muted small">Score (0–100) = the average league percentile of steals, blocks, defensive rebounds per 40, defensive on/off (points allowed per 100 with him on the bench minus on the court) and D-RAPM. Tap a column title to sort. Box numbers miss a lot of defense (help, communication, screens) — use with the video.</p></section>`, HOME,
+      cover({ kicker: esc(roundLine), title: 'Defensive impact', lede: 'Steals, blocks, rebounds, fouls and what happens to the opponent with each player on the court — in one table.' }));
+  }
+
+  // ---------- 9. Player of the game & season race ----------
+  {
+    const PG = hapGamesAll().map((g) => { const me = meOf(g); const best = me.players.filter((p) => p.min > 0).sort((a, b) => b.pir - a.pir || (b.pm ?? 0) - (a.pm ?? 0) || b.pts - a.pts)[0]; return { g, best }; }).filter((x) => x.best);
+    const race = new Map(); for (const { best } of PG) { const o = race.get(best.id) || { n: 0, name: best.name, pir: 0 }; o.n++; o.pir += best.pir; race.set(best.id, o); }
+    const R = HP.map((p) => ({ p, n: race.get(p.id)?.n || 0 })).sort((a, b) => b.n - a.n || b.p.pirpg - a.p.pirpg);
+    out.potg = new Map(PG.map((x) => [x.g.gameCode, x.best]));
+    writePage(`team-${safe(HC)}-potg.html`, 'Player of the game', `<section class="card"><h2>Season race</h2><div class="potg">${R.filter((x) => x.p.gp).map((x, i) => `<div class="potg-r${i === 0 && x.n ? ' lead' : ''}"><span class="num">${i + 1}</span><a href="${playerHref(x.p.id)}">${esc(x.p.name)}</a><span class="potg-b" style="width:${x.n * 26}px"></span><b>${x.n}</b><span class="muted small">PIR ${x.p.pirpg.toFixed(1)}</span></div>`).join('')}</div></section>
+<section class="card"><h2>Game by game</h2><table class="rtab"><thead><tr><th>Game</th><th>Result</th><th>Player of the game</th><th class="num">PTS</th><th class="num">REB</th><th class="num">AST</th><th class="num">PIR</th></tr></thead><tbody>${PG.slice().reverse().map(({ g, best }) => `<tr><td>${gLink(g)}</td><td>${res(g)}</td><td><strong>${esc(best.name)}</strong></td><td class="num">${best.pts}</td><td class="num">${best.reb}</td><td class="num">${best.ast}</td><td class="num"><strong>${best.pir}</strong></td></tr>`).join('')}</tbody></table><p class="muted small">Player of the game = highest PIR (ties: plus-minus, then points).</p></section>`, HOME,
+      cover({ kicker: esc(roundLine), title: 'Player of the game', lede: 'Hapoel’s best player in every game and the season race.' }));
+  }
+
+  // ---------- 8+B7. Practice focus & trend alerts ----------
+  {
+    const G = hapGamesAll(), ff = (g) => { const me = meOf(g).totals, op = oppOf(g).totals, fga = me.fga2 + me.fga3, ofga = op.fga2 + op.fga3, poss = (t) => t.fga2 + t.fga3 - t.oreb + t.tov + 0.44 * t.fta, P = (poss(me) + poss(op)) / 2;
+      return { 'Our shooting (eFG%)': [fga ? 100 * (me.fgm2 + 1.5 * me.fgm3) / fga : 0, 1], 'Opponents’ shooting (eFG%)': [ofga ? 100 * (op.fgm2 + 1.5 * op.fgm3) / ofga : 0, -1], 'Our turnovers per 100': [P ? 100 * me.tov / P : 0, -1], 'Turnovers we force per 100': [P ? 100 * op.tov / P : 0, 1], 'Offensive rebound %': [100 * me.oreb / ((me.oreb + op.dreb) || 1), 1], 'Defensive rebound %': [100 * me.dreb / ((me.dreb + op.oreb) || 1), 1], 'Free throws per 100 shots': [fga ? 100 * me.fta / fga : 0, 1], 'Opponents’ free throws per 100 shots': [ofga ? 100 * op.fta / ofga : 0, -1], 'Our 3P%': [me.fga3 ? 100 * me.fgm3 / me.fga3 : 0, 1], 'Opponents’ 3P%': [op.fga3 ? 100 * op.fgm3 / op.fga3 : 0, -1] }; };
+    let focus = [], alerts = [];
+    if (G.length >= 5) {
+      const L3 = G.slice(0, 3), all = G.map(ff), l3 = L3.map(ff);
+      focus = Object.keys(all[0]).map((k) => { const s = all.reduce((a, x) => a + x[k][0], 0) / all.length, r = l3.reduce((a, x) => a + x[k][0], 0) / l3.length, dir = all[0][k][1]; return { k, s, r, bad: (s - r) * dir }; }).sort((a, b) => b.bad - a.bad).filter((x) => x.bad > 0).slice(0, 3);
+      for (const p of HP.filter((q) => q.gp >= 5)) {
+        const lines = G.map((g) => meOf(g).players.find((q) => q.id === p.id)).filter((q) => q && q.min > 0), l3 = lines.slice(0, 3); if (l3.length < 3) continue;
+        const a = (L, f) => L.reduce((s, q) => s + f(q), 0) / L.length, s = p.totals, gp = p.gp;
+        const dPts = a(l3, (q) => q.pts) - s.pts / gp, dMin = a(l3, (q) => q.min) - p.mpg, dTov = a(l3, (q) => q.tov) - s.tov / gp;
+        const a3 = l3.reduce((x, q) => x + q.fga3, 0), m3 = l3.reduce((x, q) => x + q.fgm3, 0), d3 = a3 >= 6 && s.fga3 >= 15 ? 100 * m3 / a3 - 100 * s.fgm3 / s.fga3 : null;
+        const msg = [];
+        if (Math.abs(dPts) >= 5) msg.push(`${dPts > 0 ? 'scoring up' : 'scoring down'}: ${a(l3, (q) => q.pts).toFixed(1)} pts in the last 3 (season ${(s.pts / gp).toFixed(1)})`);
+        if (d3 != null && Math.abs(d3) >= 15) msg.push(`3P% ${d3 > 0 ? 'hot' : 'cold'}: ${m3}/${a3} in the last 3 (season ${(100 * s.fgm3 / s.fga3).toFixed(0)}%)`);
+        if (dTov >= 1.5) msg.push(`turnovers up: ${a(l3, (q) => q.tov).toFixed(1)} per game (season ${(s.tov / gp).toFixed(1)})`);
+        if (Math.abs(dMin) >= 6) msg.push(`minutes ${dMin > 0 ? 'up' : 'down'}: ${a(l3, (q) => q.min).toFixed(1)} (season ${p.mpg.toFixed(1)})`);
+        if (msg.length) alerts.push({ p, msg, up: dPts > 0 || (d3 ?? 0) > 0 });
+      }
+    }
+    out.focus = { focus, alerts, n: G.length };
+    const body = `<section class="card"><h2>Practice focus — the last 3 games against the season</h2>${focus.length ? `<ol class="focus">${focus.map((x) => `<li><strong>${esc(x.k)}</strong>: ${x.r.toFixed(1)} in the last 3 games — season ${x.s.toFixed(1)}</li>`).join('')}</ol>` : '<p class="muted">Nothing is clearly worse in the last 3 games than in the season (or fewer than 5 games played).</p>'}<p class="muted small">The three team numbers that dropped most in the last 3 games compared with the season average.</p></section>
+<section class="card"><h2>Player trend alerts</h2>${alerts.length ? `<ul class="ud">${alerts.map((x) => `<li><strong>${esc(x.p.name)}</strong> — ${x.msg.map(esc).join('; ')}</li>`).join('')}</ul>` : '<p class="muted">No big change in the last 3 games.</p>'}<p class="muted small">Rules: points ±5 against his season average, 3P% ±15 points (6+ attempts), turnovers +1.5, minutes ±6.</p></section>`;
+    writePage(`team-${safe(HC)}-focus.html`, 'Practice focus and trends', body, HOME, cover({ kicker: esc(roundLine), title: 'Practice focus and trend alerts', lede: 'What dropped in the last three games, and which players are rising or falling.' }));
+    writeFileSync(join(OUT, 'focus.json'), JSON.stringify({ league: LEAGUE, focus: focus.map((x) => [x.k, +x.r.toFixed(1), +x.s.toFixed(1)]), alerts: alerts.map((x) => [x.p.name, x.msg]) }));
+  }
+
+  // ---------- B10. Compare two games ----------
+  {
+    const G = hapGamesAll().slice().reverse().map((g) => { const me = meOf(g), op = oppOf(g), t = me.totals, o = op.totals, q = (side) => (side.quarters || []);
+      return { c: g.gameCode, d: g.date, h: g.home.code === HC, opp: op.tv, on: titleCase(op.name), s: [me.score, op.score], q: [q(me), q(op)], t: [t, o].map((x) => ({ fgm2: x.fgm2, fga2: x.fga2, fgm3: x.fgm3, fga3: x.fga3, ftm: x.ftm, fta: x.fta, oreb: x.oreb, dreb: x.dreb, ast: x.ast, stl: x.stl, blk: x.blk, tov: x.tov, pf: x.pf })), top: me.players.filter((p) => p.min > 0).sort((a, b) => b.pir - a.pir).slice(0, 3).map((p) => [p.name, p.pts, p.pir]) }; });
+    writePage('compare-games.html', 'Compare two games', `<section class="card"><div id="cg-app"></div></section><script type="application/json" id="cg-data">${JSON.stringify(G).replace(/</g, '\\u003c')}</script>`, HOME,
+      cover({ kicker: esc(roundLine), title: 'Compare two games', lede: 'Pick any two Hapoel games and see every number side by side.' }), { scripts: `<script src="compare-games.js?v=${assetVersion()}" defer></script>` });
+    copyFileSync('static/compare-games.js', join(OUT, 'compare-games.js'));
+  }
+  console.log('✓ Night batch pages (on/off, swings, shot-making, defense, player of the game, focus, compare games)');
+  return out;
+})();
+function hapGamesAll() { return games.filter((g) => g.home.code === HAP_GAME_CODE || g.away.code === HAP_GAME_CODE).sort((a, b) => b.date.localeCompare(a.date)); }
+
+// ---------- opponent helpers for the scouting reports and the game-day pack (B1, B2, B3, A10) ----------
+function oppHistoryHtml(oc) {
+  const HC = HAP_GAME_CODE; if (!HC) return '';
+  const G = games.filter((g) => (g.home.code === HC && g.away.code === oc) || (g.away.code === HC && g.home.code === oc));
+  if (!G.length) return `<section class="card" id="vs-us"><h2>Their players against Hapoel</h2><p class="muted">We have not played them yet this season. Earlier seasons are not in our data.</p></section>`;
+  const M = new Map(); for (const g of G) { const s = g.home.code === oc ? g.home : g.away; for (const p of s.players) { if (!(p.min > 0)) continue; const o = M.get(p.id) || { name: p.name, n: 0, min: 0, pts: 0, reb: 0, ast: 0, pir: 0, m3: 0, a3: 0 }; o.n++; o.min += p.min; o.pts += p.pts; o.reb += p.reb; o.ast += p.ast; o.pir += p.pir; o.m3 += p.fgm3; o.a3 += p.fga3; M.set(p.id, o); } }
+  const sea = new Map(players.map((p) => [p.id, p]));
+  const rows = [...M.entries()].sort((a, b) => b[1].pts - a[1].pts).map(([id, o]) => { const s = sea.get(id), d = s ? o.pts / o.n - s.ppg : null; return `<tr><td><a href="${playerHref(id)}">${esc(o.name)}</a></td><td class="num">${o.n}</td><td class="num">${(o.min / o.n).toFixed(1)}</td><td class="num"><strong>${(o.pts / o.n).toFixed(1)}</strong></td><td class="num muted">${s ? s.ppg.toFixed(1) : '–'}</td><td class="num ${d == null ? '' : d >= 4 ? 'neg' : d <= -4 ? 'pos' : ''}">${d == null ? '–' : (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1)}</td><td class="num">${o.m3}/${o.a3}</td><td class="num">${(o.reb / o.n).toFixed(1)}</td><td class="num">${(o.ast / o.n).toFixed(1)}</td><td class="num">${(o.pir / o.n).toFixed(1)}</td></tr>`; }).join('');
+  return `<section class="card" id="vs-us"><h2>Their players against Hapoel this season</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">G</th><th class="num">MIN</th><th class="num">PTS vs us</th><th class="num">season</th><th class="num">diff</th><th class="num">3P</th><th class="num">REB</th><th class="num">AST</th><th class="num">PIR</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">Red = he scores clearly more against us than usual. Earlier seasons are not in our data.</p></section>`;
+}
+function perGames() { if (!perGames.v) perGames.v = pbpOk.map((e) => { const raw = rawPbp.get(e.game.gameCode); return raw ? { g: e.game, plays: playLog(e.game, raw).plays } : null; }).filter(Boolean); return perGames.v; }
+function oppFtHtml(oc) {
+  const M = new Map();
+  for (const x of perGames()) { const sdx = x.g.home.code === oc ? 'H' : x.g.away.code === oc ? 'A' : null; if (!sdx) continue;
+    for (const p of x.plays) { if (p[2] !== sdx || !(p[4] === 'FTM' || p[4] === 'FTA')) continue; const late = p[0] >= 4 && p[7] >= 2280 && Math.abs(p[5] - p[6]) <= 6; const o = M.get(p[3]) || { m: 0, a: 0, lm: 0, la: 0 }; o.a++; if (p[4] === 'FTM') o.m++; if (late) { o.la++; if (p[4] === 'FTM') o.lm++; } M.set(p[3], o); } }
+  const pl = new Map(players.map((p) => [p.id, p]));
+  const L = [...M.entries()].filter(([id, o]) => pl.get(id)?.team === oc && o.a >= 6).map(([id, o]) => ({ id, ...o, pc: 100 * o.m / o.a })).sort((a, b) => a.pc - b.pc);
+  if (!L.length) return '';
+  return `<section class="card" id="late-ft"><h2>Late-game free throws — who to foul, who to avoid</h2><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">FT</th><th class="num">FT%</th><th class="num">Last 2 min, within 6</th><th>Verdict</th></tr></thead><tbody>${L.map((x) => `<tr><td>${esc(pl.get(x.id).name)}</td><td class="num">${x.m}/${x.a}</td><td class="num"><strong>${x.pc.toFixed(0)}%</strong></td><td class="num">${x.la ? `${x.lm}/${x.la}` : '–'}</td><td>${x.pc < 65 ? '<span class="pos"><strong>Foul him</strong></span>' : x.pc < 72 ? '<span class="pos">Can foul</span>' : x.pc >= 85 ? '<span class="neg"><strong>Avoid fouling</strong></span>' : ''}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Players with 6+ free throws this season, from the play-by-play.</p></section>`;
+}
+function oppDefenseHtml(oc) {
+  const parts = [];
+  if (ALLSHOTS.some((s) => s.z)) {
+    const lg = zAggG(ALLSHOTS.filter((s) => s.z)), th = zAggG(ALLSHOTS.filter((s) => s.z && s.opp === oc)), N = ALLSHOTS.filter((s) => s.z && s.opp === oc).length || 1, LN = ALLSHOTS.filter((s) => s.z).length || 1;
+    parts.push(`<h3>Where teams score against them</h3><table class="rtab"><thead><tr><th>Zone</th><th class="num">Share of shots against them</th><th class="num">league</th><th class="num">Pts/shot allowed</th><th class="num">league</th></tr></thead><tbody>${ZONES.map(([k, l]) => { const a = th[k], b = lg[k], pa = a.a ? a.pts / a.a : null, pb = b.a ? b.pts / b.a : null; return `<tr><td>${esc(l)}</td><td class="num">${(100 * a.a / N).toFixed(0)}%</td><td class="num muted">${(100 * b.a / LN).toFixed(0)}%</td><td class="num ${pa != null && pb != null ? (pa - pb > 0.06 ? 'pos' : pa - pb < -0.06 ? 'neg' : '') : ''}"><strong>${pa == null ? '–' : pa.toFixed(2)}</strong></td><td class="num muted">${pb == null ? '–' : pb.toFixed(2)}</td></tr>`; }).join('')}</tbody></table><p class="muted small">Green = they allow clearly more there than the league: a zone to attack.</p>`);
+    const fb = ALLSHOTS.filter((s) => s.opp === oc), sc2 = (L, f) => L.filter((s) => s.made && f(s)).reduce((a, s) => a + (s.is3 ? 3 : 2), 0), nG = Math.max(1, (() => { const t = teams.find((x) => x.code === oc); return t ? t.w + t.l : 1; })());
+    parts.push(`<p>They allow <strong>${(sc2(fb, (s) => s.fb) / nG).toFixed(1)}</strong> fast-break points and <strong>${(sc2(fb, (s) => s.sc) / nG).toFixed(1)}</strong> second-chance points per game (field goals).</p>`);
+  }
+  // points allowed by position of the scorer
+  const pos = { G: 0, F: 0, C: 0 }, lgPos = { G: 0, F: 0, C: 0 }; let n = 0, ln = 0;
+  for (const g of games) for (const [me, op] of [[g.home, g.away], [g.away, g.home]]) { ln++; for (const p of op.players) { const k = String(posOf.get(p.id) || '').toUpperCase()[0]; if (lgPos[k] != null) lgPos[k] += p.pts; } if (me.code === oc) { n++; for (const p of op.players) { const k = String(posOf.get(p.id) || '').toUpperCase()[0]; if (pos[k] != null) pos[k] += p.pts; } } }
+  if (n) parts.push(`<h3>Points allowed by position</h3><table class="rtab"><thead><tr><th></th><th class="num">Against them per game</th><th class="num">League average</th></tr></thead><tbody>${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers']].map(([k, l]) => { const a = pos[k] / n, b = lgPos[k] / ln; return `<tr><td>${l}</td><td class="num ${a - b > 2 ? 'pos' : a - b < -2 ? 'neg' : ''}"><strong>${a.toFixed(1)}</strong></td><td class="num muted">${b.toFixed(1)}</td></tr>`; }).join('')}</tbody></table>`);
+  return parts.length ? `<section class="card" id="their-d"><h2>How they defend</h2>${parts.join('')}</section>` : '';
+}
+function oppScheduleHtml(oc, beforeDate) {
+  const until = beforeDate || new Date().toISOString().slice(0, 10), from = new Date(Date.parse(until) - 10 * 864e5).toISOString().slice(0, 10);
+  const G = games.filter((g) => (g.home.code === oc || g.away.code === oc) && g.date >= from && g.date < until).sort((a, b) => a.date.localeCompare(b.date));
+  const stars = players.filter((p) => p.team === oc).sort((a, b) => b.totalMin - a.totalMin).slice(0, 4);
+  if (!G.length) return `<section class="card" id="their-week"><h2>Their last 10 days</h2><p class="muted">No ${LEAGUE === 'il' ? 'Winner League' : 'EuroLeague'} games in the 10 days before ours. Domestic games are in the rest and travel card when we have them.</p></section>`;
+  return `<section class="card" id="their-week"><h2>Their last 10 days (${LEAGUE === 'il' ? 'Winner League' : 'EuroLeague'})</h2><div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Game</th><th>Result</th>${stars.map((p) => `<th class="num">${esc(p.name.split(' ').slice(-1)[0])} min</th>`).join('')}</tr></thead><tbody>${G.map((g) => { const me = g.home.code === oc ? g.home : g.away, op = g.home.code === oc ? g.away : g.home; return `<tr><td>${esc(fmtDate(g.date))}</td><td>${g.home.code === oc ? 'vs' : '@'} ${esc(op.tv)}</td><td class="${me.score > op.score ? 'pos' : 'neg'}"><strong>${me.score > op.score ? 'W' : 'L'} ${me.score}–${op.score}</strong></td>${stars.map((s) => { const q = me.players.find((x) => x.id === s.id); return `<td class="num${q && q.min >= 30 ? ' neg' : ''}">${q && q.min > 0 ? Math.round(q.min) : '–'}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table></div><p class="muted small">Red = 30+ minutes. Days between their last game and ours: <strong>${Math.round((Date.parse(until) - Date.parse(G[G.length - 1].date)) / 864e5)}</strong>.</p></section>`;
+}
+
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
   const nx = upcoming.find((x) => x.h.code === HAP_GAME_CODE || x.a.code === HAP_GAME_CODE);
@@ -3569,6 +3829,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
 <h3>Team numbers</h3>${compTable}<p class="muted small">Small numbers are league ranks. Green = Hapoel better.</p></section>
 <div id="avail-note" class="no-print"></div>
 ${rematchHtml(oc)}
+${oppScheduleHtml(oc, nx?.utc?.slice(0, 10))}${oppFtHtml(oc)}${oppHistoryHtml(oc)}
 <section class="card gd-end"><h2>End-of-game sheet — ${esc(ON)}</h2>${endSheet}${ourFt.length ? `<h3>Our free-throw shooters — who should have the ball late</h3><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">FT</th><th class="num">FT%</th><th class="num">FTA / game</th></tr></thead><tbody>${ourFt.map((x) => `<tr data-pname="${esc(pkey(x.p.name))}"><td>${esc(x.p.name)}</td><td class="num">${x.p.totals.ftm}/${x.p.totals.fta}</td><td class="num ${x.pct < 70 ? 'neg' : x.pct >= 85 ? 'pos' : ''}"><strong>${x.pct.toFixed(0)}%</strong></td><td class="num">${(x.p.totals.fta / x.p.gp).toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Worst first. Red = under 70%: the player opponents will look to foul late in close games.</p>` : ''}</section>
 ${formHtml}
 ${(() => { const h = INS?.habitFor(oc); if (!h) return ''; return `<section class="card"><h2>${esc(ON)} coach habits</h2><div class="r-grid"><div class="rs"><span>Timeouts per game</span><b>${h.toG.toFixed(1)}</b></div><div class="rs"><span>Calls a timeout after a 6+ run</span><b>${h.run6 == null ? '–' : Math.round(100 * h.run6) + '%'}</b></div><div class="rs"><span>Our run before his timeout (avg)</span><b>${h.avgRun == null ? '–' : h.avgRun.toFixed(1)} pts</b></div><div class="rs"><span>First substitution (Q1 clock)</span><b>${INS.clk(h.firstSub)}</b></div><div class="rs"><span>Starters' Q1 minutes</span><b>${h.sq == null ? '–' : (h.sq / 60).toFixed(1)}</b></div><div class="rs"><span>Players used in last 5 min of close games</span><b>${h.lateUsed == null ? '–' : h.lateUsed.toFixed(1)}</b></div></div><p class="muted small"><a href="coach-habits.html">Every coach</a> · <a href="team-${safe(oc)}-passing.html">${esc(ON)} passing network</a></p></section>`; })()}
@@ -3859,7 +4120,7 @@ copyFileSync('static/charges.js', join(OUT, 'charges.js'));
 copyFileSync('static/players.js', join(OUT, 'players.js'));
 copyFileSync('static/scouting.js', join(OUT, 'scouting.js'));
 copyFileSync('static/live.js', join(OUT, 'live.js'));
-for (const f of ['clips.js', 'staff.js', 'keys.js', 'injuries.js']) if (existsSync('static/' + f)) copyFileSync('static/' + f, join(OUT, f));
+for (const f of ['clips.js', 'staff.js', 'keys.js', 'injuries.js', 'pagenotes.js']) if (existsSync('static/' + f)) copyFileSync('static/' + f, join(OUT, f));
 mkdirSync(join(OUT, 'lib'), { recursive: true });
 for (const f of ['parse.mjs', 'pbp.mjs', 'game.mjs', 'zones.mjs']) copyFileSync(join('lib', f), join(OUT, 'lib', f));
 writeFileSync(join(OUT, 'players.json'), JSON.stringify(players.map((p) => ({
@@ -3884,7 +4145,8 @@ function boardsJson() {
 
 function writePage(file, title, body, active, hero, extra = {}) {
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, file), page({ title, cfg, info, active, sample, body, hero, ...extra }));
+  const pn = `<script src="${IS_EL ? '' : '../'}pagenotes.js?v=${assetVersion()}" defer></script>`;
+  writeFileSync(join(OUT, file), page({ title, cfg, info, active, sample, body, hero, ...extra, scripts: (extra.scripts || '') + pn }));
 }
 
 if (process.env.ONOFF_DUMP && IS_EL && PBP) {
