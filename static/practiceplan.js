@@ -64,7 +64,7 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
   }
   function list() {
     const L = Object.values(ST.practice || {}).filter((x) => !x.deleted).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    return `<div class="pp-list">${L.map((x) => `<button type="button" class="pp-li${P && x.id === P.id ? ' on' : ''}" data-open="${esc(x.id)}"><b>${esc(x.date)}</b><span>${esc(x.subject || 'Practice')}</span><small>${x.blocks?.length || 0} blocks · ${x.blocks?.reduce((a, b) => a + (+b.min || 0), 0) || 0} min</small></button>`).join('') || '<p class="muted small">No saved practices yet.</p>'}</div>`;
+    return `<div class="pp-list">${L.map((x) => `<button type="button" class="pp-li${P && x.id === P.id ? ' on' : ''}" data-open="${esc(x.id)}"><b>${new Date(x.date + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}${x.start ? ' · ' + esc(x.start) : ''}</b><span>${esc(x.subject || 'Practice')}</span><small>${x.blocks?.length || 0} blocks · ${x.blocks?.reduce((a, b) => a + (+b.min || 0), 0) || 0} min</small></button>`).join('') || '<p class="muted small">No saved practices yet.</p>'}</div>`;
   }
   function paint() {
     if (!ST) return;
@@ -169,6 +169,6 @@ ${P.notes ? `<div class="sec"><h2>Notes</h2><p>${nl(P.notes)}</p></div>` : ''}
     if (!ST) { app.replaceChildren(S.unlockForm((pl) => { ST = pl; start(); }, 'Practice plans are for the staff only.')); return; }
     start();
   }
-  function start() { if (!S.canSave()) msg = 'Viewing only — connect this device on the Scouting page to save.'; const L = Object.values(ST.practice || {}).filter((x) => !x.deleted).sort((a, b) => (b.date || '').localeCompare(a.date || '')); P = L[0] ? structuredClone(L[0]) : blank(); P.sections ||= []; if (!L[0]) { dirty = true; msg = 'New practice — not saved yet'; } paint(); }
+  function start() { if (!S.canSave()) msg = 'Viewing only — connect this device on the Scouting page to save.'; const L = Object.values(ST.practice || {}).filter((x) => !x.deleted).sort((a, b) => (b.date || '').localeCompare(a.date || '')); const want = new URLSearchParams(location.search).get('open'), W0 = want && ST.practice?.[want] && !ST.practice[want].deleted ? ST.practice[want] : null; P = W0 ? structuredClone(W0) : L[0] ? structuredClone(L[0]) : blank(); P.sections ||= []; if (!W0 && !L[0]) { dirty = true; msg = 'New practice — not saved yet'; } paint(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

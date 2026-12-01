@@ -47,6 +47,7 @@
     document.querySelectorAll('.cal-e').forEach((x) => x.remove());
     const E = Object.values(plan?.events || {}).filter((e) => !e.deleted);
     for (const e of E) { const td = document.querySelector(`td[data-day="${e.date}"]`); if (!td) continue; const d = document.createElement('div'); d.className = 'cal-e ev-' + String(e.type).split(' ')[0].toLowerCase(); d.textContent = `${e.time ? e.time + ' ' : ''}${e.title}`; d.title = e.type; td.append(d); }
+    for (const x of Object.values(plan?.practice || {}).filter((x) => !x.deleted)) { const td = document.querySelector(`td[data-day="${x.date}"]`); if (!td) continue; const d = document.createElement('a'); d.className = 'cal-e ev-practice cal-pp'; d.href = 'practice-plan.html?open=' + encodeURIComponent(x.id); d.textContent = `📋 ${x.start || ''} ${x.subject || 'Practice plan'}`; td.append(d); }
     note.textContent = E.length ? `${E.length} staff event${E.length === 1 ? '' : 's'} shown · ` : ''; const a = document.createElement('a'); a.href = 'staff-room.html'; a.textContent = 'Add staff events'; note.append(a);
   };
   load().then(async (S) => { const plan = await S.ready(); if (plan) show(plan); else { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost small'; b.textContent = '🔒 Show staff events'; b.onclick = () => { note.replaceChildren(S.unlockForm((pl) => show(pl), 'Staff events are locked.')); }; note.replaceChildren(b); } }).catch(() => {});
