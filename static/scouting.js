@@ -311,11 +311,29 @@
   const modal = el('div', { class: 'sc-modal', hidden: true, role: 'dialog', 'aria-modal': 'true' });
   S.mode = (() => { try { return localStorage.getItem('hta-scout-mode') || 'cards'; } catch { return 'cards'; } })();
   S.tab = 'overview'; S.cmp = new Set();
+  /** Many photos at once: each file is matched to a player by the name in the file name (Hapoel players first). */
+  const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const bulkIn = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: (e) => bulkPhotos([...e.target.files]).finally(() => { e.target.value = ''; }) });
+  async function bulkPhotos(files) {
+    const L = allPlayers(), ok = [], miss = [];
+    for (const f of files) {
+      const fn = normN(f.name.replace(/\.[^.]+$/, ''));
+      const score = (p) => String(p.name).split(/[ ,]+/).map(normN).filter((w) => w.length >= 4 && fn.includes(w)).length;
+      const hit = (list) => { const best = Math.max(0, ...list.map(score)); return best ? list.filter((p) => score(p) === best) : []; };
+      let m = hit(L.filter((p) => p.team === 'HTA'));
+      if (!m.length) m = hit(L);
+      const names = new Set(m.map((p) => p.name));
+      if (!m.length || names.size > 1) { miss.push(f.name); continue; }
+      for (const p of m) await setPhoto(p, f);
+      ok.push(m[0].name);
+    }
+    alert(`Photos added: ${ok.length}` + (ok.length ? `\n${ok.join(', ')}` : '') + (miss.length ? `\n\nNot matched (put the player's name in the file name): ${miss.join(', ')}` : '') + (ok.length ? '\n\nThey are saved for the whole staff in a few seconds (or press "Save now").' : ''));
+  }
   function shell() {
     const who = el('input', { type: 'text', maxlength: '24', placeholder: 'Your name / initials', value: getWho(), 'aria-label': 'Your name or initials (shown on your notes)', onchange: (e) => setWho(e.target.value.trim()) });
     put(root,
       el('div', { class: 'sc-top' }, el('div', { class: 'sc-top-l' }, status, el('button', { type: 'button', class: 'btn ghost', onclick: save }, 'Save now')),
-        el('div', { class: 'sc-top-r' }, who, el('button', { type: 'button', class: 'btn sc-add', onclick: () => openAdd() }, '＋ Add a player'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openImport() }, 'Import CSV / Excel'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openConnect() }, getToken() || DEMO ? '✓ Device connected' : 'Connect this device'))),
+        el('div', { class: 'sc-top-r' }, who, el('button', { type: 'button', class: 'btn sc-add', onclick: () => openAdd() }, '＋ Add a player'), el('button', { type: 'button', class: 'btn ghost', onclick: () => openImport() }, 'Import CSV / Excel'), el('button', { type: 'button', class: 'btn ghost', title: 'Choose many photos at once. Each file name must contain the player\'s name, e.g. 2-Blakeney.jpg', onclick: () => bulkIn.click() }, '＋ Team photos'), bulkIn, el('button', { type: 'button', class: 'btn ghost', onclick: () => openConnect() }, getToken() || DEMO ? '✓ Device connected' : 'Connect this device'))),
       el('div', { class: 'sc-layout' }, side, main));
     document.body.append(drawer, modal);
     paintStatus(); render();
