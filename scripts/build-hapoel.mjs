@@ -387,7 +387,31 @@ ${pl.length ? `<div class="scroll"><table class="hap-clutch"><thead><tr><th>Play
 <p class="small"><a href="${C.pfx}clutch.html"><strong>${esc(C.short)} clutch &amp; after-timeout rankings, every team and player →</strong></a></p></div>`; }).join('')}
 </section>` : '';
 
-const body = `${tabs}${navLinks}
+// ---- Dashboard (top of the home page): next game, form, next games, one-click staff tools ----
+const dash = (() => {
+  const nx = nextGames[0], C = nx ? COMPS.find((c) => c.key === nx.c) : null;
+  const last = sched.filter((x) => x.res).slice(-8).reverse();
+  const crest = (src, alt) => (src ? `<img src="${esc(src)}" alt="${esc(alt)}">` : `<i>${esc(String(alt).slice(0, 3).toUpperCase())}</i>`);
+  const form = (code, comp) => { const CC = COMPS.find((c) => c.key === comp); if (!CC) return ''; return CC.games.filter((g) => g.home.code === code || g.away.code === code).sort((a, b) => a.date.localeCompare(b.date)).slice(-5).map((g) => { const t = g.home.code === code ? g.home : g.away, o = g.home.code === code ? g.away : g.home; return t.score > o.score ? 'W' : 'L'; }); };
+  const chips = (L) => L.map((r) => `<i class="fm-${r === 'W' ? 'w' : 'l'}">${r}</i>`).join('');
+  const card = nx ? `<section class="dash-match" aria-label="Next game">
+<div class="dm-team">${crest('hapoel-crest.png', 'Hapoel')}<div><b>Hapoel</b><span class="dm-form">${chips(form(C.code, nx.c))}</span></div></div>
+<div class="dm-mid"><span class="dm-k">Next · ${esc(compShort[nx.c] || '')} · ${nx.home ? 'home' : 'away'}</span><b class="dm-t" data-hhmm="${esc(nx.ok ? nx.utc || '' : '')}">${esc(nx.ok && nx.utc ? nx.utc.slice(11, 16) : 'TBC')}</b><span class="dm-d" data-countdown="${esc(nx.utc || '')}">${esc(nx.utc ? nx.utc.slice(0, 10) : '')}</span>${nx.venue ? `<span class="dm-v">${esc(titleCase(nx.venue))}</span>` : ''}</div>
+<div class="dm-team dm-opp"><div><b>${esc(nx.opp)}</b><span class="dm-form">${chips(form(nx.oc, nx.c))}</span></div>${crest(nx.crest, nx.opp)}</div>
+</section>
+<div class="dash-tiles">
+<a href="strategy.html?team=${esc(nx.c)}:${esc(nx.oc)}"><b>Strategy</b><span>vs ${esc(nx.opp)}</span></a>
+<a href="${C.pfx}scouting-report-${safe(nx.oc)}.html"><b>Scouting report</b><span>keys, rotation, late game</span></a>
+<a href="${C.pfx}gameday-next.html"><b>Game-day pack</b><span>printable, offline</span></a>
+<a href="practice-plan.html"><b>Practice plan</b><span>build today’s practice</span></a>
+<a href="staff-home.html" class="dt-dark"><b>Today</b><span>due, games to watch, birthdays</span></a>
+</div>` : '';
+  const lastHtml = last.length ? `<section class="card dash-last"><h2>Form</h2><div class="fm-strip">${last.map((x) => { const w = x.res[0] > x.res[1]; return `<a href="${esc(x.href || '#')}" class="fm ${w ? 'w' : 'l'}"><b>${w ? 'W' : 'L'}</b><span class="fm-s">${x.res[0]}–${x.res[1]}</span><span class="fm-o">${x.home ? 'vs' : '@'} ${esc(x.opp)}</span>${compBadge(x.c)}</a>`; }).join('')}</div></section>` : '';
+  const upHtml = nextGames.length > 1 ? `<section class="card dash-next"><h2>Next games</h2><ul>${nextGames.slice(1, 6).map((x) => `<li>${compBadge(x.c)} ${timeTag(x)} <b>${x.home ? 'vs' : '@'} ${esc(x.opp)}</b></li>`).join('')}</ul></section>` : '';
+  return `<div class="dash">${card}<div class="dash-row">${lastHtml}${upHtml}</div></div>`;
+})();
+
+const body = `${dash}${tabs}<section class="card hap-all"><h2>Every Hapoel page</h2>${navLinks}</section>
 <section class="card" id="schedule"><h2>Schedule</h2><p class="muted">Next games and every result — EuroLeague and Winner League (times in your time zone). <a href="calendar.html"><strong>📅 Monthly calendar with birthdays →</strong></a> · <a href="hapoel-schedule.html">Full schedule list →</a></p>
 <div class="scroll"><table class="hap-sched"><thead><tr><th scope="col"></th><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Round</th></tr></thead><tbody>
 ${[...nextGames.slice(0, 4)].map(schedRow).join('')}${sched.filter((x) => x.res).reverse().slice(0, 8).map(schedRow).join('')}

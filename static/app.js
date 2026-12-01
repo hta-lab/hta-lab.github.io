@@ -166,3 +166,55 @@ document.querySelectorAll('.nav-more').forEach((d) => {
   d.addEventListener('toggle', () => { if (d.open) setTimeout(() => q.focus(), 30); });
   q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); d.querySelectorAll('.nav-more-list a:not(.nav-more-all)').forEach((a) => { a.hidden = !!v && !a.textContent.toLowerCase().includes(v); }); });
 });
+
+// ---------- Frame: phone menu drawer, dark mode, ⌘K quick search ----------
+(() => {
+  const html = document.documentElement;
+  const logo = document.querySelector('.top .logo'); const ROOT = logo ? logo.getAttribute('href').replace(/index\.html$/, '') : '';
+  // menu drawer (phones)
+  document.querySelectorAll('.nav-toggle').forEach((b) => b.addEventListener('click', () => { const on = html.classList.toggle('nav-open'); document.querySelectorAll('.nav-toggle').forEach((x) => x.setAttribute('aria-expanded', String(on))); }));
+  document.addEventListener('click', (e) => { if (html.classList.contains('nav-open') && !e.target.closest('.top, .nav-toggle')) html.classList.remove('nav-open'); });
+  // dark mode
+  const paintTheme = () => document.querySelectorAll('.theme-l').forEach((x) => { x.textContent = html.classList.contains('dark') ? 'Light mode' : 'Dark mode'; });
+  paintTheme();
+  document.querySelectorAll('.theme-btn').forEach((b) => b.addEventListener('click', () => { const on = html.classList.toggle('dark'); try { localStorage.setItem('hta-theme', on ? 'dark' : 'light'); } catch { /* */ } paintTheme(); }));
+  // quick search
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const STAFF = [['Today — staff home', 'staff-home.html'], ['Strategy', 'strategy.html'], ['Practice plan', 'practice-plan.html'], ['Game tracker', 'game-tracker.html'], ['Staff tools', 'staff-tools.html'], ['Roster planner', 'roster-planner.html'], ['Israeli market', 'israeli-market.html'], ['Scouting', 'scouting.html'], ['Bench mode', 'bench.html'], ['Calendar & birthdays', 'calendar.html'], ['Hapoel', 'index.html'], ['All pages', 'tools.html']];
+  let IDX = null, box = null, sel = 0, items = [];
+  async function load() { if (IDX) return IDX; try { IDX = await (await fetch(ROOT + 'search-index.json')).json(); } catch { IDX = { leagues: [], teams: [], players: [], pages: [] }; } return IDX; }
+  function results(q) {
+    const k = norm(q.trim()), pfx = Object.fromEntries((IDX?.leagues || []).map((l) => [l[0], l[2]])), lgName = Object.fromEntries((IDX?.leagues || []).map((l) => [l[0], l[1]]));
+    const out = [];
+    for (const [t, h] of STAFF) if (!k || norm(t).includes(k)) out.push({ t, s: 'Staff', h: ROOT + h });
+    if (k) {
+      for (const p of IDX?.players || []) if (norm(p[0]).includes(k)) out.push({ t: p[0], s: `Player · ${p[1]} · ${lgName[p[4]] || ''}`, h: ROOT + (pfx[p[4]] || '') + p[3] });
+      for (const t of IDX?.teams || []) if (norm(t[1]).includes(k)) out.push({ t: t[1], s: `Team · ${lgName[t[4]] || ''}`, h: ROOT + (pfx[t[4]] || '') + t[3] });
+      for (const p of IDX?.pages || []) { const hit = norm(p[0]).includes(k) ? null : (p[2] || []).find((x) => norm(x).includes(k)); if (norm(p[0]).includes(k) || hit) out.push({ t: p[0], s: hit ? 'Section: ' + hit : 'Page', h: ROOT + p[1] }); }
+    }
+    return out.slice(0, 40);
+  }
+  function paint(q) {
+    items = results(q); sel = Math.min(sel, Math.max(0, items.length - 1));
+    box.querySelector('.cmdk-list').innerHTML = items.map((r, i) => `<a href="${esc(r.h)}" class="${i === sel ? 'on' : ''}"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></a>`).join('') || '<p class="cmdk-none">Nothing found.</p>';
+  }
+  async function open() {
+    if (!box) { box = document.createElement('div'); box.className = 'cmdk'; box.innerHTML = '<div class="cmdk-dlg" role="dialog" aria-label="Search everything"><input type="search" placeholder="Search players, teams, pages, staff tools…" aria-label="Search"><div class="cmdk-list"></div><p class="cmdk-help">↑ ↓ to move · Enter to open · Esc to close</p></div>'; document.body.append(box);
+      const inp = box.querySelector('input');
+      inp.addEventListener('input', () => { sel = 0; paint(inp.value); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); paint(inp.value); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); paint(inp.value); e.preventDefault(); } else if (e.key === 'Enter' && items[sel]) location.href = items[sel].h; });
+      box.addEventListener('click', (e) => { if (e.target === box) close(); }); }
+    box.hidden = false; html.classList.add('cmdk-open'); const inp = box.querySelector('input'); inp.value = ''; sel = 0; await load(); paint(''); inp.focus();
+  }
+  const close = () => { if (box) box.hidden = true; html.classList.remove('cmdk-open'); };
+  document.querySelectorAll('.cmdk-btn').forEach((b) => b.addEventListener('click', open));
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); box && !box.hidden ? close() : open(); } else if (e.key === 'Escape' && box && !box.hidden) close(); else if (e.key === '/' && !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); open(); } });
+})();
+
+// countdown to the next game ("in 1 d 20 h")
+(() => {
+  const tick = () => document.querySelectorAll('[data-countdown]').forEach((el) => { const t = Date.parse(el.dataset.countdown); if (!t) return; const d = t - Date.now(); if (d < 0) { el.textContent = d > -3 * 36e5 ? 'Live now' : ''; return; } const dd = Math.floor(d / 864e5), hh = Math.floor((d % 864e5) / 36e5), mm = Math.floor((d % 36e5) / 6e4); el.textContent = new Date(t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · in ' + (dd ? dd + ' d ' + hh + ' h' : hh ? hh + ' h ' + mm + ' min' : mm + ' min'); });
+  document.querySelectorAll('[data-hhmm]').forEach((el) => { const t = Date.parse(el.dataset.hhmm); if (t) el.textContent = new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }); });
+  tick(); setInterval(tick, 30000);
+})();
