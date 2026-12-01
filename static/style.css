@@ -1515,3 +1515,11 @@ body.sc-noscroll{overflow:hidden}
 .rp-seg{display:flex;gap:4px}.rp-seg button{flex:1;border:1.5px solid #ddd;background:#fff;border-radius:10px;padding:7px 6px;font-weight:700;cursor:pointer;text-transform:none;letter-spacing:0}.rp-seg button.on{background:#c8102e;border-color:#c8102e;color:#fff}
 .rp-eb{margin-top:10px}.rp-notes{margin:16px 0}
 @media (max-width:1000px){.rp-dash{grid-template-columns:repeat(2,1fr)}.rp-kpi.big,.rp-kpi.wide{grid-column:1/-1}.rp-board{grid-template-columns:1fr}.rp-ef{grid-template-columns:1fr 1fr}.rp-bar{top:56px}}
+.rp-ph{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;background:#f1e5e7;flex:none}
+.rp-card.drag{opacity:.4}.rp-col.over{background:#ffe3e8;box-shadow:inset 0 0 0 2px #c8102e}
+.rp-tip{margin:0 0 8px}
+.rp-eh{gap:10px;flex-wrap:wrap}.rp-eh h3{flex:1}.rp-eh label.btn{cursor:pointer}
+.rp-eph img,.rp-eph span{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:top;background:#f1e5e7;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:#c8102e;box-shadow:0 0 0 3px #fff,0 2px 8px rgba(0,0,0,.15)}
+.rp-posbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.rp-posbtns>span{font-size:.78em;font-weight:700;color:#555;text-transform:uppercase;margin-right:4px}
+.rp-posbtns button{border:2px solid #ddd;background:#fff;border-radius:12px;padding:6px 14px;cursor:pointer;display:grid;text-align:center;min-width:92px}.rp-posbtns button b{font-size:1.15em}.rp-posbtns button small{font-size:.7em;color:#777}
+.rp-posbtns button.on{background:#c8102e;border-color:#c8102e;color:#fff}.rp-posbtns button.on small{color:#ffd9df}
