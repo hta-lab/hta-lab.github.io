@@ -3720,6 +3720,89 @@ ${worstRows ? `<h3>Most recent turnovers that became fast points</h3><table clas
   console.log('✓ Night batch pages (on/off, swings, shot-making, defense, player of the game, focus, compare games)');
   return out;
 })();
+// ---------- Analytics lab: lead map, starters vs bench by quarter, passer → scorer, pace, second chances ----------
+(() => {
+  const HC = HAP_GAME_CODE; if (!HC) return;
+  const PG = perGames().filter((x) => x.g.home.code === HC || x.g.away.code === HC).sort((a, b) => a.g.date.localeCompare(b.g.date));
+  const G0 = hapGamesAll().slice().reverse();
+  if (!G0.length) return;
+  const ptsOf = (t) => (t === '2FGM' ? 2 : t === '3FGM' ? 3 : t === 'FTM' ? 1 : 0);
+  const sideOf = (g) => (g.home.code === HC ? 'H' : 'A');
+  const meS = (g) => (g.home.code === HC ? g.home : g.away), opS = (g) => (g.home.code === HC ? g.away : g.home);
+  const sg = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
+  const parts = [];
+
+  // 1. lead map — the margin through every game
+  if (PG.length) {
+    const cell = (x) => { const sd = sideOf(x.g), op = opS(x.g), me = meS(x.g), T = 2400 + Math.max(0, ...x.plays.map((p) => p[0] - 4)) * 300;
+      const tm = (p) => { const m = String(p[1] || '').match(/(\d+):(\d+)/), left = m ? +m[1] * 60 + +m[2] : 0; return p[0] <= 4 ? (p[0] - 1) * 600 + (600 - left) : 2400 + (p[0] - 5) * 300 + (300 - left); };
+      const pts = [[0, 0]]; for (const p of x.plays) if (ptsOf(p[4])) pts.push([tm(p), sd === 'H' ? p[5] - p[6] : p[6] - p[5]]); pts.sort((a, b) => a[0] - b[0]);
+      const mx = Math.max(10, ...pts.map((p) => Math.abs(p[1]))), W = 220, H = 70, X = (t) => (t / T) * W, Y = (m) => H / 2 - (m / mx) * (H / 2 - 4);
+      const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
+      // biggest drop inside one quarter
+      let drop = null; for (let q = 0; q < 4; q++) { const Q = pts.filter((p) => p[0] >= q * 600 && p[0] <= (q + 1) * 600); if (Q.length < 2) continue; let hi = -99, worst = 0; for (const p of Q) { hi = Math.max(hi, p[1]); worst = Math.min(worst, p[1] - hi); } if (worst <= -8 && (!drop || worst < drop[1])) drop = [q + 1, worst]; }
+      const won = me.score > op.score;
+      return `<a class="lm ${won ? 'w' : 'l'}" href="${gameHref(x.g.gameCode)}"><span class="lm-h"><b>${won ? 'W' : 'L'} ${me.score}–${op.score}</b> ${sd === 'H' ? 'vs' : '@'} ${esc(op.tv)} <small>${esc(fmtDate(x.g.date))}</small></span>
+<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none"><rect width="${W}" height="${H / 2}" fill="rgba(26,127,55,.06)"/><rect y="${H / 2}" width="${W}" height="${H / 2}" fill="rgba(200,16,46,.06)"/>${[1, 2, 3].map((q) => `<line x1="${X(q * 600)}" x2="${X(q * 600)}" y1="0" y2="${H}" stroke="#ddd"/>`).join('')}<line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#bbb"/><path d="${d}" fill="none" stroke="${won ? '#1a7f37' : '#c8102e'}" stroke-width="1.8"/></svg>
+${drop ? `<span class="lm-d">Q${drop[0]}: a ${-drop[1]}-point swing against us</span>` : '<span class="lm-d ok">No big swing against us</span>'}</a>`; };
+    const fades = [0, 0, 0, 0]; for (const x of PG) { const sd = sideOf(x.g); for (let q = 0; q < 4; q++) { let a = 0, b = 0; for (const p of x.plays) { if (p[0] !== q + 1) continue; const v = ptsOf(p[4]); if (!v) continue; if (p[2] === sd) a += v; else b += v; } if (b - a >= 6) fades[q]++; } }
+    parts.push(`<section class="card" id="leadmap"><h2>Lead and deficit, game by game</h2><p class="muted">Green above the line = we lead. Each box is one game; click for the game page. Below each: the biggest run against us inside one quarter.</p>
+<p>Quarters we lost by 6 or more: ${fades.map((n, q) => `<strong>Q${q + 1}</strong> ${n}`).join(' · ')} (of ${PG.length} games).</p><div class="lm-grid">${PG.slice().reverse().map(cell).join('')}</div></section>`);
+  }
+
+  // 2. starters vs bench, quarter by quarter (points), us and them
+  if (PG.length) {
+    const acc = { us: [[0, 0], [0, 0], [0, 0], [0, 0]], them: [[0, 0], [0, 0], [0, 0], [0, 0]] };
+    for (const x of PG) { const sd = sideOf(x.g), st = new Set([...meS(x.g).players, ...opS(x.g).players].filter((p) => p.starter).map((p) => p.id));
+      for (const p of x.plays) { const v = ptsOf(p[4]); if (!v || p[0] > 4) continue; const who = p[2] === sd ? 'us' : 'them'; acc[who][p[0] - 1][st.has(p[3]) ? 0 : 1] += v; } }
+    const n = PG.length, f = (v) => (v / n).toFixed(1);
+    parts.push(`<section class="card" id="bench-q"><h2>Starters and bench, quarter by quarter</h2><p class="muted">Points per game scored by the starters and by the bench in each quarter — ours and the opponent’s.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th></th>${[1, 2, 3, 4].map((q) => `<th class="num">Q${q}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
+${[['Our starters', 'us', 0], ['Their starters', 'them', 0], ['Our bench', 'us', 1], ['Their bench', 'them', 1]].map(([l, w, i]) => `<tr><td>${l}</td>${acc[w].map((q) => `<td class="num">${f(q[i])}</td>`).join('')}<td class="num"><strong>${f(acc[w].reduce((a, q) => a + q[i], 0))}</strong></td></tr>`).join('')}
+<tr><td><strong>Bench difference</strong></td>${[0, 1, 2, 3].map((q) => { const d = (acc.us[q][1] - acc.them[q][1]) / n; return `<td class="num ${d >= 0 ? 'pos' : 'neg'}">${sg(d)}</td>`; }).join('')}<td class="num"><strong>${sg((acc.us.reduce((a, q) => a + q[1], 0) - acc.them.reduce((a, q) => a + q[1], 0)) / n)}</strong></td></tr></tbody></table></div></section>`);
+  }
+
+  // 3. passer → scorer pairs
+  if (PG.length) {
+    const M = new Map(), nm = (id) => nameOf.get(id) || id;
+    for (const x of PG) { const sd = sideOf(x.g), L = x.plays;
+      for (let i = 0; i < L.length; i++) { const p = L[i]; if (p[2] !== sd || p[4] !== 'AS' || !p[3]) continue;
+        for (let j = i - 1; j >= Math.max(0, i - 3); j--) { const q = L[j]; if (q[2] === sd && (q[4] === '2FGM' || q[4] === '3FGM') && Math.abs(q[7] - p[7]) <= 2 && q[3]) { const k = p[3] + '>' + q[3], o = M.get(k) || { a: p[3], s: q[3], n: 0, pts: 0, t3: 0 }; o.n++; o.pts += q[4] === '3FGM' ? 3 : 2; if (q[4] === '3FGM') o.t3++; M.set(k, o); break; } } } }
+    const L = [...M.values()].sort((a, b) => b.pts - a.pts).slice(0, 20);
+    const byP = new Map(); for (const o of M.values()) { const e = byP.get(o.a) || { n: 0, pts: 0, t: new Set() }; e.n += o.n; e.pts += o.pts; e.t.add(o.s); byP.set(o.a, e); }
+    if (L.length) parts.push(`<section class="card" id="pairs"><h2>Who creates for whom</h2><p class="muted">Assisted baskets by passer and scorer, all season.</p><div class="pair-wrap"><div class="scroll"><table class="rtab"><thead><tr><th>Passer → scorer</th><th class="num">Baskets</th><th class="num">Points</th><th class="num">Threes</th></tr></thead><tbody>${L.map((o) => `<tr><td><a href="${playerHref(o.a)}">${esc(nm(o.a))}</a> → <a href="${playerHref(o.s)}">${esc(nm(o.s))}</a></td><td class="num">${o.n}</td><td class="num"><strong>${o.pts}</strong></td><td class="num">${o.t3}</td></tr>`).join('')}</tbody></table></div>
+<div class="scroll"><table class="rtab"><thead><tr><th>Creator</th><th class="num">Points created</th><th class="num">Different scorers</th></tr></thead><tbody>${[...byP.entries()].sort((a, b) => b[1].pts - a[1].pts).slice(0, 10).map(([id, e]) => `<tr><td><a href="${playerHref(id)}">${esc(nm(id))}</a></td><td class="num"><strong>${e.pts}</strong></td><td class="num">${e.t.size}</td></tr>`).join('')}</tbody></table></div></div></section>`);
+  }
+
+  // 4. pace control — who set the tempo
+  {
+    const poss = (t) => t.fga2 + t.fga3 - t.oreb + t.tov + 0.44 * t.fta;
+    const gp = (g) => (poss(g.home.totals) + poss(g.away.totals)) / 2;
+    const teamPace = new Map(); for (const g of games) for (const s of [g.home, g.away]) { const e = teamPace.get(s.code) || [0, 0]; e[0] += gp(g); e[1]++; teamPace.set(s.code, e); }
+    const avgP = (c) => { const e = teamPace.get(c); return e ? e[0] / e[1] : null; }, ourAvg = avgP(HC);
+    const R = G0.map((g) => { const op = opS(g), me = meS(g), p = gp(g), their = avgP(op.code); const ctrl = Math.abs(p - ourAvg) <= Math.abs(p - their) ? 'us' : 'them'; return { g, p, their, ctrl, won: me.score > op.score, op }; });
+    const rec = (f) => { const L = R.filter(f); return `${L.filter((x) => x.won).length}–${L.filter((x) => !x.won).length}`; };
+    parts.push(`<section class="card" id="pace"><h2>Pace control — whose tempo?</h2><p>Our average: <strong>${ourAvg.toFixed(1)}</strong> possessions a game. A game is “ours” when its pace was closer to our average than to the opponent’s.</p>
+<p>Record when the game was played at <strong>our</strong> pace: <strong>${rec((x) => x.ctrl === 'us')}</strong> · at <strong>their</strong> pace: <strong>${rec((x) => x.ctrl === 'them')}</strong> · faster than our average: ${rec((x) => x.p > ourAvg)} · slower: ${rec((x) => x.p <= ourAvg)}</p>
+<div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th class="num">Pace</th><th class="num">Their usual</th><th>Tempo</th><th>Result</th></tr></thead><tbody>${R.slice().reverse().map((x) => `<tr><td><a href="${gameHref(x.g.gameCode)}">${esc(fmtDate(x.g.date))} ${x.g.home.code === HC ? 'vs' : '@'} ${esc(x.op.tv)}</a></td><td class="num">${x.p.toFixed(1)}</td><td class="num">${x.their ? x.their.toFixed(1) : '–'}</td><td>${x.ctrl === 'us' ? 'Ours' : 'Theirs'}</td><td class="${x.won ? 'pos' : 'neg'}">${x.won ? 'W' : 'L'} ${meS(x.g).score}–${x.op.score}</td></tr>`).join('')}</tbody></table></div></section>`);
+  }
+
+  // 5. second chances and loose balls
+  if (PG.length) {
+    const R = PG.map((x) => { const sd = sideOf(x.g), L = x.plays, sc = { us: 0, them: 0 }, ob = { us: 0, them: 0 };
+      for (let i = 0; i < L.length; i++) { const p = L[i]; if (p[4] !== 'O' || (p[2] !== 'H' && p[2] !== 'A')) continue; const w = p[2] === sd ? 'us' : 'them'; ob[w]++;
+        for (let j = i + 1; j < L.length && j < i + 12; j++) { const q = L[j]; if (q[2] !== p[2] && ['D', '2FGM', '3FGM', 'FTM', 'ST', 'O'].includes(q[4])) break; if (q[2] === p[2] && ['TO'].includes(q[4])) break; if (q[2] === p[2]) { sc[w] += ptsOf(q[4]); if (q[4] === '2FGM' || q[4] === '3FGM') break; } } }
+      return { x, sc, ob, won: meS(x.g).score > opS(x.g).score }; });
+    const n = R.length, s = (k, w) => R.reduce((a, r) => a + r[k][w], 0) / n, wonSc = R.filter((r) => r.sc.us >= r.sc.them);
+    parts.push(`<section class="card" id="second"><h2>Second chances</h2><p>Per game: offensive rebounds <strong>${s('ob', 'us').toFixed(1)}</strong> (them ${s('ob', 'them').toFixed(1)}) · second-chance points <strong>${s('sc', 'us').toFixed(1)}</strong> (them ${s('sc', 'them').toFixed(1)}). When we won the second-chance battle we are <strong>${wonSc.filter((r) => r.won).length}–${wonSc.filter((r) => !r.won).length}</strong>; when we lost it, <strong>${R.filter((r) => r.sc.us < r.sc.them && r.won).length}–${R.filter((r) => r.sc.us < r.sc.them && !r.won).length}</strong>.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th class="num">Our OREB</th><th class="num">Their OREB</th><th class="num">Our 2nd-chance pts</th><th class="num">Theirs</th><th>Result</th></tr></thead><tbody>${R.slice().reverse().map((r) => `<tr><td><a href="${gameHref(r.x.g.gameCode)}">${esc(fmtDate(r.x.g.date))} ${r.x.g.home.code === HC ? 'vs' : '@'} ${esc(opS(r.x.g).tv)}</a></td><td class="num">${r.ob.us}</td><td class="num">${r.ob.them}</td><td class="num ${r.sc.us >= r.sc.them ? 'pos' : 'neg'}">${r.sc.us}</td><td class="num">${r.sc.them}</td><td class="${r.won ? 'pos' : 'neg'}">${r.won ? 'W' : 'L'}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Second-chance points: what we scored after an offensive rebound until the other team touched the ball. From the play-by-play.</p></section>`);
+  }
+
+  if (!parts.length) return;
+  writePage(`team-${safe(HC)}-lab.html`, 'Analytics lab', `<nav class="hap-toc"><a href="#leadmap">Lead map</a><a href="#bench-q">Starters & bench by quarter</a><a href="#pairs">Who creates for whom</a><a href="#pace">Pace control</a><a href="#second">Second chances</a></nav>${parts.join('')}`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Analytics lab', lede: 'Where games turn, which unit wins each quarter, who creates for whom, whose tempo and the battle for second chances — every Hapoel game this season.' }));
+  console.log('✓ Analytics lab');
+})();
 function hapGamesAll() { return games.filter((g) => g.home.code === HAP_GAME_CODE || g.away.code === HAP_GAME_CODE).sort((a, b) => b.date.localeCompare(a.date)); }
 
 // ---------- opponent helpers for the scouting reports and the game-day pack (B1, B2, B3, A10) ----------
