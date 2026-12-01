@@ -94,3 +94,15 @@ console.log(`✓ Players in more than one competition: ${people.length} (${pages
 await import('./build-availability.mjs');
 // Site search (after every page exists)
 await import('./build-search.mjs');
+
+// Every game of every league in one list, for the staff game tracker (each league build writes games-index.json)
+{
+  const out = [];
+  for (const [k, L] of LEAGUES) {
+    const f = join(dirOf(k), 'games-index.json'); if (!existsSync(f)) continue;
+    const d = JSON.parse(readFileSync(f, 'utf8')), pfx = k === 'el' ? '' : k + '/';
+    out.push({ k, name: L.leagueName || L.shortName || k, short: L.shortName || k, g: d.g.map((r) => { const x = r.slice(); if (x[6]) x[6] = pfx + x[6]; return x; }) });
+  }
+  writeFileSync(join(SITE, 'tracker-games.json'), JSON.stringify(out));
+  console.log(`✓ Game tracker index: ${out.length} leagues, ${out.reduce((a, x) => a + x.g.length, 0)} games`);
+}

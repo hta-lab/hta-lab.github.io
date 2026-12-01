@@ -812,6 +812,12 @@ const gamesSection = `<section class="card" id="games"><h2>All games</h2><p clas
 <span class="muted small" data-g="count"></span></div>
 <div class="gcards">${upcoming.map(upcomingCard).join('')}${[...sortedGames].reverse().map(gameCard).join('')}</div></section>`;
 
+// Every game of the season (played and to come) for the staff's game tracker (combined in build-cross.mjs).
+writeFileSync(join(OUT, 'games-index.json'), JSON.stringify({ league: LEAGUE, g: [
+  ...sortedGames.map((g) => [String(g.gameCode), String(g.date || '').slice(0, 10), titleCase(g.home.name), titleCase(g.away.name), g.home.score, g.away.score, gameHref(g.gameCode), g.round || null]),
+  ...upcoming.map((x) => [String(x.c), String(x.utc || '').slice(0, 10), titleCase(x.h.name || x.h.code), titleCase(x.a.name || x.a.code), null, null, null, x.r || null])
+] }));
+
 const standingsRows = teams.map((t) => `<tr>
 <td class="num muted">${t.rank}</td>
 <td class="team"><a href="team-${esc(String(t.code).replace(/[^A-Za-z0-9]/g, ''))}.html">${badge(t.code, t.tv)} ${esc(titleCase(t.name))}</a></td>
@@ -3967,6 +3973,14 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Staff only', title: 'Practice plan', lede: 'Build the practice: who is available, the drills and times, the teams, the calls and the matchups — save it for the staff and print it.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="practiceplan.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/practiceplan.js', join(OUT, 'practiceplan.js'));
+    if (IS_EL) writePage('game-tracker.html', 'Game tracker', `<div id="gt-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Scouting · staff only', title: 'Game tracker', lede: 'Every game the staff follow, in any league: the date, the score, who watched it, notes on the game and on the players — encrypted with the team password and shared with the whole staff.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="gametracker.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/gametracker.js', join(OUT, 'gametracker.js'));
+    if (IS_EL) writePage('roster-planner.html', 'Roster planner', `<div id="rp-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Staff only · next season', title: 'Roster planner', lede: 'Build next season’s roster: the budget, the salaries, every position, Israelis and foreigners — in as many scenarios as you want, encrypted with the team password and shared with the staff.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="rosterplanner.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/rosterplanner.js', join(OUT, 'rosterplanner.js'));
   }
   console.log('✓ Night batch 2 pages');
   return true;
