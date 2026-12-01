@@ -3985,6 +3985,10 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Recruiting', title: 'Israeli market', lede: 'Every Israeli, naturalised and dual-citizen player we know of — NBA, Europe, the Winner League and the NCAA — plus Jewish players who may be eligible for Israel. Media research and the official league data, with this season’s numbers where we have them.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="israelimarket.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/israelimarket.js', join(OUT, 'israelimarket.js'));
+    if (IS_EL) writePage('staff-tools.html', 'Staff tools', `<div id="st-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Staff only', title: 'Staff tools', lede: 'Target board, contracts, agents, assignments, tasks, travel, return to play, minutes, development, video requests, draft watch, alumni, sponsors and staff votes — encrypted with the team password and shared with the staff.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="stafftools.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/stafftools.js', join(OUT, 'stafftools.js'));
   }
   console.log('✓ Night batch 2 pages');
   return true;
