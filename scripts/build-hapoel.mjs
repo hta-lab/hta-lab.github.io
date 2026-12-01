@@ -605,5 +605,15 @@ ${bdList}
     hero: `<section class="cover"><div class="wrap"><div><div class="kicker">HTA LAB</div><h1>All pages</h1><p class="lede">Every page of the site in one place — tap one, or type a word to find it.</p></div></div></section>` }));
   console.log('✓ All pages directory');
 }
+// ---- Hapoel player photos: which encrypted scouting photo files can belong to each player, and his pages ----
+try {
+  const pool = JSON.parse(readFileSync(join(OUT, 'scouting-pool.json'), 'utf8')).players || [];
+  const key = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+  const M = {};
+  for (const r of pool) { if (r[3] !== 'HTA' || !['EL', 'IL'].includes(r[0])) continue; const k = key(r[2]); M[k] ||= { n: r[2], ids: [], pages: [] }; M[k].ids.push(`${r[0]}_${r[1]}`.replace(/[^A-Za-z0-9_-]/g, '_')); M[k].pages.push((r[0] === 'IL' ? 'il/' : '') + `player-${String(r[1]).replace(/[^A-Za-z0-9]/g, '')}.html`); }
+  writeFileSync(join(OUT, 'hap-photos.json'), JSON.stringify(M));
+  copyFileSync('static/photos.js', join(OUT, 'photos.js'));
+  console.log(`✓ Player photos map: ${Object.keys(M).length} Hapoel players`);
+} catch (e) { console.log('photos map skipped:', e.message); }
 writeFileSync(join(OUT, 'index.html'), page({ title: 'Hapoel Tel Aviv', cfg, info, active: 'index.html', sample: false, body, hero, scripts: `<script src="hapoel.js?v=${assetVersion()}" defer></script>` }));
 console.log(`✓ Hapoel home page: ${gameRows.length} games (${ACTIVE.map((C) => `${C.short} ${C.mine.length}`).join(', ')}), ${people.size} players, ${lineupGames.size} games with lineups`);
