@@ -4008,6 +4008,18 @@ function coachVsHtml(oc) {
   return `<section class="card" id="coach-vs"><h2>Bench against bench — this season’s meetings</h2><div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th>Coaches</th><th class="num">Timeouts (us–them)</th><th class="num">Net 3 min after timeouts (us / them)</th><th class="num">3rd quarter</th><th class="num">Challenges</th><th class="num">Technicals</th></tr></thead><tbody>${rows}</tbody></table></div><p class="muted small">The 3rd quarter shows who adjusted better at halftime. Technicals include players, coaches and bench.</p></section>`;
 }
 
+// ---- Lineup builder: pick 2–4 Hapoel players, get the best five-man lineups around them ----
+if (HAP_GAME_CODE && PBP && IMPACT_OD) {
+  const HC = HAP_GAME_CODE, grp = (id) => { const p = String(posOf.get(id) || '').toLowerCase(); return p.startsWith('g') ? 'G' : p.startsWith('f') ? 'F' : p.startsWith('c') ? 'C' : '?'; };
+  const R = players.filter((p) => p.team === HC && p.gp >= 1).sort((a, b) => b.totalMin - a.totalMin).map((p) => ({ id: p.id, n: p.name, g: grp(p.id), o: +(IMPACT_OD.o.get(p.id) ?? 0).toFixed(2), d: +(IMPACT_OD.d.get(p.id) ?? 0).toFixed(2), r: IMPACT_OD.o.has(p.id) ? 1 : 0, mpg: +p.mpg.toFixed(1), gp: p.gp }));
+  const L = (PBP.lineups || []).filter((l) => l.team === HC && l.poss > 0).map((l) => ({ ids: [...l.ids].sort(), m: +(l.secs / 60).toFixed(1), p: +l.poss.toFixed(1), f: l.pf, a: l.pa }));
+  writePage('lineup-builder.html', 'Lineup builder', `<section class="card"><div id="lb-app"><p class="muted">Loading…</p></div></section>
+<section class="card"><h2>How the suggestions are made</h2><p class="muted">For every possible five that includes your chosen players: <strong>model</strong> = the sum of the five players’ offensive and defensive impact (O-RAPM + D-RAPM, points per 100 possessions against an average player, adjusted for teammates and opponents). When the five have already played together, their <strong>real</strong> points margin is blended in, weighted by possessions (after about 150 possessions — two full games together — it counts as much as the model; a few good minutes cannot push a five to the top). “Balanced” keeps at least one guard and at least one center or forward — untick it to see any five. Impact numbers after one season are still noisy: use the list to find options worth trying, not as a verdict.</p></section>
+<script type="application/json" id="lb-data">${JSON.stringify({ R, L, comp: LEAGUE === 'il' ? 'Winner League' : 'EuroLeague' }).replace(/</g, '\\u003c')}</script>`, HOME,
+    cover({ kicker: esc(roundLine), title: 'Lineup builder', lede: 'Choose two, three or four players and get the best five-man lineups around them — with what the five have already done together.' }),
+    { scripts: `<script src="lineup-builder.js?v=${assetVersion()}" defer></script>` });
+  copyFileSync('static/lineup-builder.js', join(OUT, 'lineup-builder.js'));
+}
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
 if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
   const nx = upcoming.find((x) => x.h.code === HAP_GAME_CODE || x.a.code === HAP_GAME_CODE);
