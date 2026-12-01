@@ -122,6 +122,7 @@ await import('./build-search.mjs');
       rows.push({ key: norm(name), name, lg: k, lgName: L.shortName || L.leagueName || k, team: teamName.get(team) || tv || team, href: href ? pfx + href : '', pos, ht, age, country: country || '', gp: g, min: g && min ? +(min / g).toFixed(1) : null, pts: per('pts'), reb: per('reb'), ast: per('ast'), pir: per('pir') });
     }
   }
+  const ISR_CLUB = /hapoel|maccabi|ironi|bnei|elitzur|kiryat|galil|ness ziona|ra'?anana|holon|eilat|rishon|herzliya|be'?er sheva|ashdod|netanya|jerusalem|tel[ -]?aviv|haifa/i; // Israeli clubs play in the EuroLeague / EuroCup too
   const byKey = new Map(); for (const r of rows) { if (!byKey.has(r.key)) byKey.set(r.key, []); byKey.get(r.key).push(r); }
   const out = [], seen = new Set();
   for (const p of R.players) { const ks = [p.n, ...(p.a || [])].map(norm); ks.forEach((k) => seen.add(k)); out.push({ ...p, site: ks.flatMap((k) => byKey.get(k) || []).filter((r) => r.gp) }); }
@@ -129,7 +130,7 @@ await import('./build-search.mjs');
   for (const r of rows) {
     if (!/israel/i.test(r.country) || seen.has(r.key)) continue;
     seen.add(r.key);
-    out.push({ n: r.name, g: r.lg === 'il' ? 'il' : 'abroad', st: /,|\//.test(r.country) ? 'DUAL' : 'IL', team: r.team, lg: r.lgName, pos: r.pos, ht: r.ht, auto: 1, note: 'Nationality from the official league data.', src: [], site: (byKey.get(r.key) || []).filter((x) => x.gp) });
+    out.push({ n: r.name, g: r.lg === 'il' || ISR_CLUB.test(r.team) ? 'il' : 'abroad', st: /,|\//.test(r.country) ? 'DUAL' : 'IL', team: r.team, lg: r.lgName, pos: r.pos, ht: r.ht, auto: 1, note: 'Nationality from the official league data.', src: [], site: (byKey.get(r.key) || []).filter((x) => x.gp) });
   }
   // Winner League players for the staff to mark (the league's data has no nationality)
   const il = rows.filter((r) => r.lg === 'il' && r.gp).map((r) => [r.name, r.team, r.pos, r.href, r.gp, r.pts]);

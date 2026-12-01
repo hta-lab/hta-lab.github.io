@@ -94,6 +94,17 @@ for (const g of games.filter(played)) {
 for (const f of await readdir(OUT)) if (f.endsWith('.json') && !keep.has(f)) await unlink(join(OUT, f));
 
 // Rosters: age, height and position, matched to the LiveStats players by team + shirt number, then name.
+// Nationality: the league's roster service marks foreign players; keep whatever field it sends (logged once below).
+let natLogged = false;
+const natOf = (r) => {
+  const keys = Object.keys(r || {});
+  if (!natLogged && keys.length) { natLogged = true; console.log('  IBBA roster fields:', keys.join(', ')); console.log('  IBBA roster sample:', JSON.stringify(r).slice(0, 700)); }
+  const nk = keys.find((k) => /nation|countr|citizen|passport|ezrah|leom/i.test(k) && decode(r[k]));
+  if (nk) { const v = decode(r[nk]); return /^(israel|ישראל|isr|il)$/i.test(v) ? 'Israel' : v; }
+  const fk = keys.find((k) => /foreign|zar|import|is_?for/i.test(k));
+  if (fk) { const v = String(r[fk]).toLowerCase(); return ['true', '1', 'yes', 'y', 'זר'].includes(v) ? 'Foreign' : ['false', '0', 'no', 'n', ''].includes(v) ? 'Israel' : null; }
+  return null;
+};
 const people = [];
 for (const t of teams) {
   let roster = [];
@@ -108,7 +119,7 @@ for (const t of teams) {
     if (!hit) continue;
     const b = dmy(r.birth_date), h = Number(String(r.Height || '').replace(',', '.'));
     people.push({ code: hit[0], name: hit[1].name, engName: String(r.name_eng || '').trim() || null, birthDate: b ? `${b[2]}-${b[1]}-${b[0]}` : null, height: h ? Math.round(h < 3 ? h * 100 : h) : null, weight: null,
-      country: null, birthCountry: null, position: POS(r.position_eng), dorsal: String(r.jersy || ''), club: code, active: String(r.isReplaced) !== 'True', startDate: null });
+      country: natOf(r), birthCountry: null, position: POS(r.position_eng), dorsal: String(r.jersy || ''), club: code, active: String(r.isReplaced) !== 'True', startDate: null });
   }
 }
 await writeFile(join(OUT, '_people.json'), JSON.stringify(people));

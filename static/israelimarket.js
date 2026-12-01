@@ -21,7 +21,8 @@
 
   function card(p) {
     const st = STS[p.st] || STS.CHK, s = (p.site || [])[0];
-    return `<article class="im-card st-${st[1]}"><header><strong>${s?.href ? `<a href="${esc(s.href)}">${esc(p.n)}</a>` : esc(p.n)}</strong><span class="im-st ${st[1]}">${st[0]}</span></header>
+    const nn = (p.notes || []).length;
+    return `<article class="im-card st-${st[1]}" data-detail="${esc(p.n)}" tabindex="0"><header><strong>${esc(p.n)}${nn ? ` <span class="im-nn" title="Staff notes">📝${nn}</span>` : ''}</strong><span class="im-st ${st[1]}">${st[0]}</span></header>
 <p class="im-team">${esc(p.team || '—')}<span>${esc(p.lg || '')}</span></p>
 <p class="im-meta">${[p.pos, p.ht ? p.ht + ' cm' : '', p.born ? 'b. ' + p.born : s?.age ? s.age + ' y' : ''].filter(Boolean).map(esc).join(' · ')}</p>
 ${(p.site || []).map((x) => `<p class="im-stats"><b>${esc(x.lgName)}</b> ${line(x)}</p>`).join('')}
@@ -43,7 +44,7 @@ ${p.note ? `<p class="im-note">${esc(p.note)}</p>` : ''}
 <span class="muted small">${L.length} of ${L0.length}</span>
 ${ST ? '<button type="button" class="btn small" data-add="1">＋ Add a player</button><button type="button" class="btn ghost small" data-mark="1">Mark Winner League players</button>' : '<span class="muted small">Unlock (Scouting) to add players and notes.</span>'}
 ${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}</div>
-${showMark ? markPanel() : ''}${edit ? editor() : ''}
+${showMark ? markPanel() : ''}${edit ? editor() : ''}${detail ? detailHtml() : ''}
 ${body || '<p class="muted">No players match.</p>'}
 <p class="muted small im-foot">${esc(D.note || '')} Research updated ${esc(D.updated || '')}. Check a player’s status before acting on it.</p>`;
     const a = document.activeElement; void a;
@@ -67,15 +68,41 @@ ${body || '<p class="muted">No players match.</p>'}
 <p class="muted small">The Winner League’s data has no nationality. Mark the Israelis and naturalised players once — they then appear on this page for the whole staff.</p>
 <div class="im-mlist">${L.map((r) => { const on = have.has(norm(r[0])); return `<div class="im-mrow${on ? ' on' : ''}"><span><b>${esc(r[0])}</b> <span class="muted">${esc(r[1])} · ${esc(r[2] || '')}</span></span>${on ? '<span class="muted small">on the list</span>' : `<span><button type="button" class="pp-mini" data-quick="${esc(r[0])}" data-st="IL">🇮🇱 Israeli</button><button type="button" class="pp-mini" data-quick="${esc(r[0])}" data-st="NAT">Naturalised</button></span>`}</div>`; }).join('')}</div></div>`;
   }
+
+  // ---------- one player: all his numbers, the research, and the staff's notes ----------
+  let detail = null, noteDraft = '';
+  function detailHtml() {
+    const p = all().find((x) => x.n === detail); if (!p) return '';
+    const st = STS[p.st] || STS.CHK, S0 = p.site || [];
+    return `<div class="im-modal" data-close="1"><div class="im-dlg" role="dialog" aria-label="${esc(p.n)}">
+<header class="im-dh st-${st[1]}"><div><h2>${esc(p.n)}</h2><p>${esc(p.team || '—')} · ${esc(p.lg || '')}</p><p class="im-meta">${[p.pos, p.ht ? p.ht + ' cm' : '', p.born ? 'born ' + p.born : S0.find((x) => x.age) ? S0.find((x) => x.age).age + ' years' : ''].filter(Boolean).map(esc).join(' · ')}</p></div><span class="im-st ${st[1]}">${st[0]}</span><button type="button" class="im-x" data-close="1" aria-label="Close">×</button></header>
+<h3>This season</h3>${S0.length ? `<div class="scroll"><table class="rtab"><thead><tr><th>Competition</th><th>Team</th><th class="num">G</th><th class="num">Min</th><th class="num">Pts</th><th class="num">Reb</th><th class="num">Ast</th><th class="num">PIR</th><th></th></tr></thead><tbody>${S0.map((x) => `<tr><td>${esc(x.lgName)}</td><td>${esc(x.team || '')}</td><td class="num">${x.gp}</td><td class="num">${x.min ?? '–'}</td><td class="num"><strong>${x.pts ?? '–'}</strong></td><td class="num">${x.reb ?? '–'}</td><td class="num">${x.ast ?? '–'}</td><td class="num">${x.pir ?? '–'}</td><td>${x.href ? `<a href="${esc(x.href)}">Full page →</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+  : `<p class="muted">${p.g === 'ncaa' ? 'College stats are not in our data.' : p.g === 'nba' ? 'NBA / G League stats are not in our data.' : 'No numbers for him in the leagues we follow this season.'}${(p.src || []).length ? ' See the sources below.' : ''}</p>`}
+${p.note ? `<h3>Research</h3><p>${esc(p.note)}</p>` : ''}${(p.src || []).length ? `<p class="im-src">${p.src.map((u) => { let h = u; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { /* */ } return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(h)} ↗</a>`; }).join(' ')}</p>` : ''}
+<h3>Staff notes</h3>${ST ? `<div class="im-notes">${(p.notes || []).slice().reverse().map((n, i) => `<div class="im-note1"><span>${esc(n.at ? new Date(n.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')}${n.by ? ' · ' + esc(n.by) : ''}</span><p>${esc(n.t)}</p><button type="button" class="linkish" data-rmnote="${(p.notes.length - 1 - i)}">delete</button></div>`).join('') || '<p class="muted">No notes yet.</p>'}</div>
+<textarea id="im-nt" rows="3" placeholder="What did you see? Fit for us, contract, agent, Israeli status…">${esc(noteDraft)}</textarea><div class="im-eb"><button type="button" class="btn" data-addnote="1">Add note</button><button type="button" class="btn ghost" data-edit="${esc(p.n)}">Edit status / team</button></div>` : '<p class="muted">Unlock (Scouting page) to add notes.</p>'}
+</div></div>`;
+  }
+  function addNote(text) {
+    const p = all().find((x) => x.n === detail); if (!p || !text.trim()) return;
+    const BY = (() => { try { return localStorage.getItem('hta-scout-initials') || ''; } catch { return ''; } })();
+    const base = ST.imkt?.[norm(p.n)] || { n: p.n }; const rec = { ...base, n: base.n || p.n, notes: [...(base.notes || []), { t: text.trim(), by: BY, at: nowIso() }] };
+    noteDraft = ''; saveOwn(rec, 'Israeli market note: ' + p.n);
+  }
   async function saveOwn(rec, m) {
     msg = 'Saving…'; paint();
     try { ST = await S.save((pl) => { pl.imkt ||= {}; pl.imkt[norm(rec.n)] = { ...rec, updatedAt: nowIso() }; }, m); msg = '✓ Saved for the whole staff'; } catch (e) { msg = 'Not saved: ' + e.message; }
     paint();
   }
-  app.addEventListener('input', (e) => { const d = e.target.dataset; if (d.f === 'q') { F.q = e.target.value; paint(); const n = app.querySelector('[data-f="q"]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } else if (d.mq) { mq = e.target.value; paint(); const n = app.querySelector('[data-mq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } else if (d.e && edit) edit[d.e] = e.target.value; });
+  app.addEventListener('input', (e) => { if (e.target.id === 'im-nt') { noteDraft = e.target.value; return; } const d = e.target.dataset; if (d.f === 'q') { F.q = e.target.value; paint(); const n = app.querySelector('[data-f="q"]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } else if (d.mq) { mq = e.target.value; paint(); const n = app.querySelector('[data-mq]'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } else if (d.e && edit) edit[d.e] = e.target.value; });
   app.addEventListener('change', (e) => { const d = e.target.dataset; if (d.f && d.f !== 'q') { F[d.f] = e.target.value; paint(); } else if (d.e && edit) edit[d.e] = e.target.value; });
   app.addEventListener('click', (e) => {
+    if (e.target.dataset?.close && e.target.closest('.im-dlg') === null || e.target.closest('.im-x')) { detail = null; paint(); return; }
+    const card = e.target.closest('[data-detail]'); if (card && !e.target.closest('a, button')) { detail = card.dataset.detail; noteDraft = ''; paint(); return; }
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.addnote) { addNote(app.querySelector('#im-nt')?.value || ''); return; }
+    if (d.rmnote) { const p = all().find((x) => x.n === detail), base = ST.imkt?.[norm(p.n)]; if (!base) return; const rec = { ...base, notes: base.notes.filter((_, i) => i !== +d.rmnote) }; saveOwn(rec, 'Israeli market note'); return; }
+    if (d.edit) detail = null;
     if (d.g) { F.g = F.g === d.g ? '' : d.g; paint(); }
     else if (d.add) { edit = { _new: 1, n: '', g: 'il', st: 'IL', team: '', lg: '', pos: '', note: '' }; paint(); }
     else if (d.edit) { const p = all().find((x) => x.n === d.edit); edit = { n: p.n, g: p.g, st: p.st, team: p.team, lg: p.lg, pos: p.pos, ht: p.ht, born: p.born, note: p.note, staff: p.staff }; paint(); }
@@ -85,6 +112,7 @@ ${body || '<p class="muted">No players match.</p>'}
     else if (d.mark) { showMark = !showMark; paint(); }
     else if (d.quick) { const r = (D.il || []).find((x) => x[0] === d.quick); saveOwn({ n: d.quick, g: d.st === 'NAT' ? 'natl' : 'il', st: d.st, team: r?.[1] || '', lg: 'Winner League', pos: r?.[2] || '' }, 'Israeli market: ' + d.quick); }
   });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && detail) { detail = null; paint(); } });
   async function boot() {
     try { D = await (await fetch('israeli-market.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load the list.'; return; }
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo')) { const mem = {}; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true }; }
