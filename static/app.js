@@ -218,3 +218,16 @@ document.querySelectorAll('.nav-more').forEach((d) => {
   document.querySelectorAll('[data-hhmm]').forEach((el) => { const t = Date.parse(el.dataset.hhmm); if (t) el.textContent = new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }); });
   tick(); setInterval(tick, 30000);
 })();
+
+// section bar: on long pages, a sticky row of the page's sections (jump + "you are here")
+(() => {
+  const main = document.querySelector('main.wrap'); if (!main || main.querySelector('.hap-toc, .st-nav, .sg-wrap, #pp-app, #gt-app, #rp-app')) return;
+  const secs = [...main.querySelectorAll(':scope > section.card > h2, :scope > .grid2 > section.card > h2, :scope > div > section.card > h2')].filter((h) => h.textContent.trim().length > 1 && h.offsetParent !== null);
+  if (secs.length < 5) return;
+  const bar = document.createElement('nav'); bar.className = 'secbar'; bar.setAttribute('aria-label', 'Sections on this page');
+  secs.forEach((h, i) => { const s = h.closest('section'); if (!s.id) s.id = 'sec-' + (i + 1); const a = document.createElement('a'); a.href = '#' + s.id; a.textContent = h.textContent.trim().replace(/\s+/g, ' ').slice(0, 42); bar.append(a); });
+  const first = main.firstElementChild; main.insertBefore(bar, first && first.classList.contains('tiles') ? first.nextSibling : first);
+  const links = [...bar.querySelectorAll('a')];
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); const on = bar.querySelector('a.on'); if (on) bar.scrollTo({ left: on.offsetLeft - 40, behavior: 'smooth' }); } }, { rootMargin: '-30% 0px -60% 0px' });
+  secs.forEach((h) => io.observe(h.closest('section')));
+})();

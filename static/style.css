@@ -1776,6 +1776,15 @@ main.wrap { padding-top: 6px; }
 .tabbar a[aria-current="page"] { background: none !important; }
 @media (max-width: 900px) { .dash-match { grid-template-columns: 1fr; text-align: center; padding: 22px; background: linear-gradient(160deg, #16171b 0%, var(--red-dark) 60%, var(--red) 100%); } .dm-team, .dm-opp { justify-content: center; text-align: left; } .dm-opp { flex-direction: row-reverse; } .dm-t { font-size: 54px; } .dash-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash-row { grid-template-columns: 1fr; } }
 
+
+/* ---------- section bar (long pages) ---------- */
+.secbar { flex-wrap: nowrap !important; position: sticky; top: var(--topbar); z-index: 15; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -4px 14px; padding: 10px 4px; background: linear-gradient(var(--bg) 70%, rgba(245,245,247,0)); }
+.secbar::-webkit-scrollbar { display: none; }
+.secbar a { flex: none; font: 600 13px var(--body) !important; text-transform: none !important; letter-spacing: 0 !important; color: var(--ink-2); background: var(--card); border-radius: 999px; padding: 8px 14px; box-shadow: 0 1px 2px rgba(20,22,27,.06); white-space: nowrap; }
+.secbar a:hover { color: var(--red); } .secbar a.on { background: var(--red); color: #fff; }
+html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2161,6 +2170,7 @@ html.dark .nav-h{color:#a4a9b3}
 html.dark th{background:#17181c}
 html.dark tbody tr:hover > td{background:#17181c}
 html.dark td{border-bottom-color:#2c2e34}
-html.dark .dm-team img,html.dark .dm-team i{background:#17181c}
+html.dark .dm-team > img,html.dark .dm-team > i{background:#17181c}
 html.dark .dash-tiles a:hover{color:#e8e9ec}
+html.dark .secbar{background:linear-gradient(#0e0f12 70%,rgba(14,15,18,0))}
 /* ===== /DARK ===== */
