@@ -561,6 +561,22 @@ ${flowSvg(F.line, per, g.home.tv, g.away.tv)}<p class="muted small">Score margin
     const F4 = [['Effective FG%', 'efg', 1], ['Turnovers per 100 possessions', 'tov', -1], ['Offensive rebound %', 'oreb', 1], ['Free throws made per 100 shots', 'ftr', 1]];
     EXT.push(['The four factors', `<table class="rtab"><thead><tr><th>Factor</th><th class="num">Hapoel</th><th class="num muted">Hapoel avg</th><th class="num">${esc(op.tv)}</th><th class="num muted">Allowed avg</th><th>Edge</th></tr></thead><tbody>${F4.map(([l, k, good]) => { const a = A4[k], b = B4[k], ua = avU(k), ta = avT(k), edge = good * (a - b); return `<tr><td>${l}</td><td class="num"><strong>${a.toFixed(1)}</strong></td><td class="num muted">${ua ? ua.m.toFixed(1) : '–'}</td><td class="num"><strong>${b.toFixed(1)}</strong></td><td class="num muted">${ta ? ta.m.toFixed(1) : '–'}</td><td class="${edge > 0 ? 'pos' : edge < 0 ? 'neg' : ''}">${Math.abs(a - b) < 0.05 ? 'even' : edge > 0 ? 'Hapoel' : esc(op.tv)}</td></tr>`; }).join('')}
 <tr><td>Possessions</td><td class="num" colspan="2">${A4.pace.toFixed(1)}</td><td class="num muted" colspan="3">Hapoel average ${(avU('pace')?.m ?? 0).toFixed(1)}</td></tr></tbody></table><p class="muted small">The four things that decide most games: shooting, turnovers, offensive rebounds, free throws. Hapoel avg = our average this season in this competition; allowed avg = what our opponents average against us.</p>`]);
+    // In 3 lines — the morning-after summary (first section of the report)
+    {
+      const won = me.score > op.score, perPts = [0, 0, 0, 0, 0, 0, 0, 0].map(() => [0, 0]);
+      if (plays) for (const p of plays) { const v = p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0; if (!v || p[0] > 8) continue; perPts[p[0] - 1][p[2] === side ? 0 : 1] += v; }
+      const qs = perPts.map((x, i) => ({ q: i + 1, d: x[0] - x[1], n: x[0] + x[1] })).filter((x) => x.n);
+      const turn = qs.length ? qs.slice().sort((a, b) => (won ? b.d - a.d : a.d - b.d))[0] : null;
+      const best = me.players.filter((p) => p.min > 0).sort((a, b) => b.pir - a.pir)[0];
+      const UNIT = { efg: '%', tov: ' per 100', oreb: '%', ftr: ' per 100 shots' }, NAME = { efg: 'shooting (effective FG%)', tov: 'turnovers', oreb: 'offensive rebounds', ftr: 'free throws' };
+      const edges = F4.map(([, k, good]) => ({ k, e: good * (A4[k] - B4[k]) / (k === 'efg' ? 5 : k === 'tov' ? 4 : k === 'oreb' ? 8 : 6) })).sort((a, b) => (won ? b.e - a.e : a.e - b.e));
+      const why = edges[0], vsAvg = F4.map(([, k, good]) => { const ua = avU(k); return { k, d: ua ? good * (A4[k] - ua.m) : 0, avg: ua?.m }; }).sort((a, b) => a.d - b.d)[0];
+      const qn = (q) => (q <= 4 ? 'Q' + q : 'OT' + (q - 4));
+      const L1 = `<strong>${won ? 'Won' : 'Lost'} ${me.score}–${op.score}</strong> ${side === 'H' ? 'vs' : 'at'} ${esc(op.tv)}${turn ? ` — the game turned in <strong>${qn(turn.q)}</strong> (${turn.d > 0 ? 'we won it' : 'we lost it'} by ${Math.abs(turn.d)})` : ''}${best ? `; best: <strong>${esc(best.name)}</strong> (${best.pts} pts, PIR ${best.pir})` : ''}.`;
+      const L2 = why ? `<strong>Why:</strong> ${NAME[why.k]} — ${A4[why.k].toFixed(1)}${UNIT[why.k]} for us, ${B4[why.k].toFixed(1)}${UNIT[why.k]} for them.` : '';
+      const L3 = vsAvg && vsAvg.d < 0 && vsAvg.avg != null ? `<strong>Fix:</strong> ${NAME[vsAvg.k]} — ${A4[vsAvg.k].toFixed(1)}${UNIT[vsAvg.k]} against our usual ${vsAvg.avg.toFixed(1)}.` : '<strong>Fix:</strong> nothing fell clearly below our season level.';
+      EXT.unshift(['In 3 lines', `<ol class="three-lines"><li>${L1}</li><li>${L2}</li><li>${L3}</li></ol>`]);
+    }
     // D. starters vs bench
     const sb = (T) => { const z = (L) => ({ n: L.length, min: L.reduce((a, p) => a + p.min, 0), pts: L.reduce((a, p) => a + p.pts, 0), reb: L.reduce((a, p) => a + p.reb, 0), ast: L.reduce((a, p) => a + p.ast, 0), pir: L.reduce((a, p) => a + p.pir, 0) }); const P = T.players.filter((p) => p.min > 0); return [z(P.filter((p) => p.starter)), z(P.filter((p) => !p.starter))]; };
     const [us5, usB] = sb(me), [op5, opB] = sb(op), sbRow = (l, x, y) => `<tr><td>${l}</td><td class="num">${Math.round(x.min)}</td><td class="num"><strong>${x.pts}</strong></td><td class="num">${x.reb}</td><td class="num">${x.ast}</td><td class="num">${x.pir}</td><td class="num muted">${Math.round(y.min)}</td><td class="num"><strong>${y.pts}</strong></td><td class="num">${y.reb}</td><td class="num">${y.ast}</td><td class="num">${y.pir}</td></tr>`;
@@ -628,11 +644,11 @@ ${(() => {
   const hit = ks.filter((x) => { const v = om[x.k]; return x.dir === 'under' ? v <= x.thr : v > x.thr; }).length;
   return `<section class="r-sec">${sec('Keys to the game: did we hit them?')}<p>Hapoel hit <strong>${hit} of ${ks.length}</strong> keys. The keys are the numbers that best separate ${esc(opT)}’s wins from its losses in its other games this season.</p><ul class="ud">${items.join('')}</ul></section>`;
 })()}
-<section class="r-sec">${sec('How the points came')}${scoreTable}</section>
+${EXT.filter(([t]) => t === 'In 3 lines').map(([t, h]) => `<section class="r-sec r-three">${sec(t)}${h}</section>`).join('')}<section class="r-sec">${sec('How the points came')}${scoreTable}</section>
 <section class="r-sec">${sec('Quarter by quarter')}${quarters || '<p class="muted">No play-by-play for this game.</p>'}</section>
 <section class="r-sec">${sec('Lineups')}${lineups}</section>
 <section class="r-sec">${sec('Hapoel players')}${plTable}<p class="muted small">● = starter. "vs avg" = PIR in this game minus his average PIR this season.</p></section>
-${EXT.map(([t, h]) => `<section class="r-sec">${sec(t)}${h}</section>`).join('\n')}
+${EXT.filter(([t]) => t !== 'In 3 lines').map(([t, h]) => `<section class="r-sec">${sec(t)}${h}</section>`).join('\n')}
 <footer class="r-foot">HTA LAB · Official box score and play-by-play (${esc(cfg.leagueName || 'EuroLeague')}), checked before publishing · hta-lab.github.io</footer>
 </article>`;
   writePage(hapReportHref(g.gameCode), `Hapoel game report — ${me.tv} ${me.score}–${op.score} ${op.tv}`, body, HOME, '', { scripts: `<script>document.getElementById('print-btn').addEventListener('click', () => window.print());</script>` });
@@ -4072,6 +4088,10 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Staff only', title: 'Staff tools', lede: 'Target board, contracts, agents, assignments, tasks, travel, return to play, minutes, development, video requests, draft watch, alumni, sponsors and staff votes — encrypted with the team password and shared with the staff.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="stafftools.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/stafftools.js', join(OUT, 'stafftools.js'));
+    if (IS_EL) writePage('bench.html', 'Bench mode', `<div id="bn-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Game day · phone', title: 'Bench mode', lede: 'Timeouts, team fouls, fouls to give, player fouls and quick notes — big buttons for the bench. Kept on this phone only.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script src="bench.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/bench.js', join(OUT, 'bench.js'));
   }
   console.log('✓ Night batch 2 pages');
   return true;

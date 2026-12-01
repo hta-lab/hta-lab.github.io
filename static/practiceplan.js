@@ -85,7 +85,7 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().f
   function paint() {
     if (!ST) return;
     const y = window.scrollY;
-    app.innerHTML = `<div class="ppl-bar no-print"><button type="button" class="btn" id="pp-new">＋ New practice</button>${P ? `<button type="button" class="btn" id="pp-save">Save</button><button type="button" class="btn ghost" id="pp-printbtn">Print / PDF</button><button type="button" class="btn ghost" id="pp-copy">Copy as new</button><button type="button" class="btn ghost danger" id="pp-delplan">Delete</button>` : ''}<span class="pp-msg ${dirty ? 'warn' : ''}">${esc(msg)}</span></div>
+    app.innerHTML = `<div class="ppl-bar no-print"><button type="button" class="btn" id="pp-new">＋ New practice</button>${P ? `<button type="button" class="btn" id="pp-save">Save</button><button type="button" class="btn ghost" id="pp-printbtn">Print / PDF</button><button type="button" class="btn ghost" id="pp-sheet">Play sheet</button><button type="button" class="btn ghost" id="pp-cards">Player cards</button><button type="button" class="btn ghost" id="pp-copy">Copy as new</button><button type="button" class="btn ghost danger" id="pp-delplan">Delete</button>` : ''}<span class="pp-msg ${dirty ? 'warn' : ''}">${esc(msg)}</span></div>
 <div class="pp-layout"><aside class="no-print"><h3>Saved practices</h3>${list()}</aside><div>${P ? paper() : '<p class="muted">Start a new practice or open a saved one.</p>'}${libraryPanel()}</div></div>`;
     window.scrollTo(0, y);
   }
@@ -109,6 +109,8 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().f
     if (b.id === 'pp-new') { if (dirty && !confirm('Discard unsaved changes?')) return; P = blank(); dirty = true; msg = 'New practice — not saved yet'; paint(); return; }
     if (b.id === 'pp-save') { savePlan(); return; }
     if (b.id === 'pp-printbtn') { printPlan(); return; }
+    if (b.id === 'pp-sheet') { playSheet(); return; }
+    if (b.id === 'pp-cards') { playerCards(); return; }
     if (b.id === 'pp-copy') { P = { ...structuredClone(P), id: uid('P'), date: today() }; touch(); msg = 'Copy — not saved yet'; paint(); return; }
     if (b.id === 'pp-delplan') { if (!confirm('Delete this practice plan?')) return; const id = P.id; P = null; dirty = false; persist((pl) => { const x = pl.practice?.[id]; if (x) { x.deleted = true; x.updatedAt = nowIso(); } }, 'Practice deleted'); return; }
     if (d.open) { if (dirty && !confirm('Discard unsaved changes?')) return; P = structuredClone(ST.practice[d.open]); P.sections ||= []; for (const n of roster()) P.roster[n] ||= 'A'; dirty = false; msg = ''; paint(); return; }
@@ -151,6 +153,32 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().f
   });
 
   // ---------- clean print version (opens in a new window) ----------
+
+  // ---- one-page play sheet for the bench: the calls chosen for this practice / game, by category, big ----
+  function openPrint(title, body, css) {
+    const w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups for this site to print.'); return; }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:12px/1.35 system-ui,Arial,sans-serif;color:#111;margin:0}h1{margin:0;font-size:22px;color:#c8102e}.hd{display:flex;align-items:center;gap:10px;border-bottom:3px solid #c8102e;padding-bottom:6px;margin-bottom:8px}.hd img{width:40px}.ft{color:#999;font-size:9px;margin-top:8px}${css}</style></head><body>${body}<div class="ft">HTA LAB · staff only</div></body></html>`);
+    w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 400);
+  }
+  function playSheet() {
+    const g = games().find((x) => x.k === P.opp), use = Object.entries(P.use || {}).filter(([, L]) => L.length), lib = set().calls || {};
+    const cats = use.length ? use : CATS.map((c) => [c, lib[c] || []]).filter(([, L]) => L.length);
+    const ms = (P.match || []).map(M).filter((m) => m.us.length || m.them.length);
+    openPrint('Play sheet', `<div class="hd"><img src="hapoel-crest.png" alt=""><div><h1>PLAY SHEET${g ? ' · ' + esc(g.home ? 'vs ' : '@ ') + esc(g.opp) : ''}</h1><div>${esc(P.date || '')}${P.teaching ? ' · ' + esc(P.teaching) : ''}</div></div></div>
+<div class="cols">${cats.map(([c, L]) => `<section><h2>${esc(c)}</h2><ol>${L.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></section>`).join('') || '<p>No calls chosen yet — add calls in the plan (“Calls to use”).</p>'}</div>
+${ms.length ? `<h2 class="mh">Matchups</h2><table>${ms.map((m) => `<tr><td><b>${m.us.map((n) => esc(nick(n))).join(' / ')}</b></td><td>vs</td><td>${m.them.map(esc).join(' / ')}</td><td>${m.cov.map(esc).join(', ')}</td><td>${esc(m.note || '')}</td></tr>`).join('')}</table>` : ''}`,
+    '.cols{columns:2;column-gap:14px}section{break-inside:avoid;border:2px solid #111;border-radius:10px;padding:6px 10px;margin:0 0 10px}h2{margin:0 0 4px;font-size:15px;background:#111;color:#fff;border-radius:6px;padding:3px 8px}ol{margin:0;padding-left:22px;font-size:17px;font-weight:700;line-height:1.45}.mh{background:#c8102e;color:#fff;border-radius:6px;padding:3px 8px;font-size:15px}table{width:100%;border-collapse:collapse;font-size:13px}td{border-bottom:1px solid #ddd;padding:4px 6px}');
+  }
+  // ---- one card per player: his matchups and coverages, the teaching focus, the calls ----
+  function playerCards() {
+    const g = games().find((x) => x.k === P.opp), act = roster().filter((n) => (P.roster[n] || 'A') === 'A'), ms = (P.match || []).map(M);
+    const calls = Object.entries(P.use || {}).filter(([, L]) => L.length);
+    openPrint('Player cards', `<div class="grid">${act.map((n) => { const mine = ms.filter((m) => m.us.includes(n));
+      return `<div class="card"><div class="ch"><img src="hapoel-crest.png" alt=""><div><b>${esc(nick(n))}</b><span>${esc(n)}</span></div><em>${g ? (g.home ? 'vs ' : '@ ') + esc(g.opp) : esc(P.date || '')}</em></div>
+${mine.length ? mine.map((m) => `<p class="mu"><b>Guard:</b> ${m.them.map(esc).join(' / ') || '—'}${m.cov.length ? `<br><b>Coverage:</b> ${m.cov.map(esc).join(', ')}` : ''}${m.note ? `<br><b>Note:</b> ${esc(m.note)}` : ''}</p>`).join('') : '<p class="mu muted">No matchup set.</p>'}
+${P.teaching ? `<p><b>Focus:</b> ${esc(P.teaching)}</p>` : ''}${calls.length ? `<p class="calls">${calls.map(([c, L]) => `<b>${esc(c)}:</b> ${L.map(esc).join(', ')}`).join('<br>')}</p>` : ''}</div>`; }).join('')}</div>`,
+    '.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.card{border:2px solid #c8102e;border-radius:12px;padding:8px 10px;break-inside:avoid;min-height:60mm}.ch{display:flex;align-items:center;gap:8px;border-bottom:1px solid #eee;padding-bottom:4px;margin-bottom:4px}.ch img{width:28px}.ch b{font-size:18px;display:block}.ch span{color:#777;font-size:10px}.ch em{margin-left:auto;font-style:normal;font-weight:700;color:#c8102e}p{margin:4px 0}.mu{background:#fff4f5;border-radius:8px;padding:5px 7px;font-size:13px}.muted{color:#999;background:#f6f6f6}.calls{font-size:11px;color:#333}');
+  }
   function printPlan() {
     const w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups for this site to print.'); return; }
     const g = games().find((x) => x.k === P.opp), active = roster().filter((n) => (P.roster[n] || 'A') === 'A');

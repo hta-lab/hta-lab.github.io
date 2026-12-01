@@ -12,7 +12,7 @@
   const ST = [['contract', 'Under contract'], ['option', 'Option / decision'], ['target', 'Target'], ['offer', 'Offer made'], ['signed', 'Signed (new)'], ['youth', 'Youth / academy'], ['leaving', 'Leaving']];
   const ROLE = ['Starter', 'Rotation', 'Bench', 'Development'];
   const CUR = ['€', '$', '₪'];
-  let S = null, PL = null, SEED = null, SEED2 = null, POOL = [], R = null, sel = null, msg = '', dirty = false;
+  let CMP = '', S = null, PL = null, SEED = null, SEED2 = null, POOL = [], R = null, sel = null, msg = '', dirty = false;
 
   const nextSeason = () => { const d = new Date(), y = d.getFullYear() + (d.getMonth() >= 6 ? 1 : 0); return `${y}-${String(y + 1).slice(2)}`; };
   const blank = (name) => ({ id: uid('R'), name: name || 'Plan A', season: nextSeason(), budget: '', cur: '€', maxF: 6, minI: '', size: 14, countTargets: true, players: [], notes: '' });
@@ -106,9 +106,35 @@ ${R.players.some((p) => !p.pos) ? `<section class="rp-col rp-nopos"><h3>No posit
 <label class="w3">Notes <textarea rows="2" data-p="note" placeholder="Buy-out, options, interest, medical, fit…">${esc(p.note)}</textarea></label></div>
 <div class="rp-eb"><button type="button" class="btn ghost small" data-delp="1">Remove from the plan</button></div></div>`;
   }
+
+  // ---------- salary against production (players we have numbers for) ----------
+  function value(T) {
+    const L = R.players.filter((p) => +p.sal && p.st !== 'leaving').map((p) => { const x = fromPool(p.n); return x && x[9] ? { p, gp: x[9], min: x[10], pts: x[11], reb: x[12], ast: x[13], pir: x[25], lg: x[0] } : null; }).filter(Boolean);
+    if (!L.length) return '';
+    L.sort((a, b) => (+a.p.sal / Math.max(0.5, a.pir)) - (+b.p.sal / Math.max(0.5, b.pir)));
+    return `<details class="rp-val" open><summary>Salary against production <span class="muted small">— this season’s numbers, best value first</span></summary><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">Salary</th><th class="num">Min</th><th class="num">Pts</th><th class="num">PIR</th><th class="num">per point / game</th><th class="num">per PIR / game</th></tr></thead><tbody>
+${L.map((v) => `<tr><td>${esc(v.p.n)} <span class="muted small">${esc(v.lg)}</span></td><td class="num">${money(v.p.sal)}</td><td class="num">${v.min ?? '–'}</td><td class="num">${v.pts ?? '–'}</td><td class="num">${v.pir ?? '–'}</td><td class="num">${v.pts > 0 ? money(+v.p.sal / v.pts) : '–'}</td><td class="num"><strong>${v.pir > 0 ? money(+v.p.sal / v.pir) : '–'}</strong></td></tr>`).join('')}</tbody></table></div></details>`;
+  }
+  // ---------- two plans side by side ----------
+  function compare() {
+    const others = plans().filter((x) => x.id !== R.id);
+    if (!others.length) return '';
+    const B = CMP ? PL.rplan?.[CMP] : null;
+    const tot = (X) => { const keep = R; R = X; const t = totals(); R = keep; return t; };
+    let body = '';
+    if (B) { const a = totals(), b = tot(B), cur = R.cur;
+      const row = (l, x, y, f = (v) => v) => `<tr><td>${l}</td><td class="num"><strong>${f(x)}</strong></td><td class="num"><strong>${f(y)}</strong></td></tr>`;
+      const na = new Set(R.players.map((p) => norm(p.n))), nb = new Set(B.players.map((p) => norm(p.n)));
+      body = `<div class="scroll"><table class="rtab"><thead><tr><th></th><th class="num">${esc(R.name)}</th><th class="num">${esc(B.name)}</th></tr></thead><tbody>
+${row('Salaries', a.sal, b.sal, (v) => money(v, cur))}${row('Left in the budget', a.left, b.left, (v) => money(v, cur))}${row('Players', a.L.length, b.L.length)}${row('Foreigners', a.fr, b.fr)}${row('Israelis', a.isr, b.isr)}
+${row('Average age', a.ages.length ? (a.ages.reduce((x, y) => x + y, 0) / a.ages.length).toFixed(1) : '–', b.ages.length ? (b.ages.reduce((x, y) => x + y, 0) / b.ages.length).toFixed(1) : '–')}
+${POS.map(([k]) => row(k + ' (players · salary)', a.byPos[k], b.byPos[k], (L) => `${L.length} · ${money(L.reduce((x, p) => x + (+p.sal || 0), 0), cur)}`)).join('')}</tbody></table></div>
+<p><b>Only in ${esc(R.name)}:</b> ${R.players.filter((p) => !nb.has(norm(p.n))).map((p) => esc(p.n)).join(', ') || '—'}<br><b>Only in ${esc(B.name)}:</b> ${B.players.filter((p) => !na.has(norm(p.n))).map((p) => esc(p.n)).join(', ') || '—'}</p>`; }
+    return `<details class="rp-val"${CMP ? ' open' : ''}><summary>Compare with another plan</summary><p><select id="rp-cmp"><option value="">Choose a plan…</option>${others.map((x) => `<option value="${esc(x.id)}"${x.id === CMP ? ' selected' : ''}>${esc(x.name)} (${esc(x.season || '')})</option>`).join('')}</select></p>${body}</details>`;
+  }
   function paint() {
     const T = totals(), f = document.activeElement, fk = f && (f.dataset.r || f.dataset.p) ? (f.dataset.r ? 'r:' + f.dataset.r : 'p:' + f.dataset.p) : null, pos = f?.selectionStart;
-    app.innerHTML = bar() + settings() + (R.players.length ? '' : '<div class="rp-start"><p><strong>Start the plan.</strong> Set the budget and the rules above, then fill each position with ＋ Add — or begin with this season’s roster and decide who stays.</p><button type="button" class="btn" data-roster="1">Start from the current roster</button></div>') + dash(T) + editor() + board(T)
+    app.innerHTML = bar() + settings() + (R.players.length ? '' : '<div class="rp-start"><p><strong>Start the plan.</strong> Set the budget and the rules above, then fill each position with ＋ Add — or begin with this season’s roster and decide who stays.</p><button type="button" class="btn" data-roster="1">Start from the current roster</button></div>') + dash(T) + editor() + board(T) + value(T) + compare()
       + `<datalist id="rp-names">${POOL.slice(0, 1500).map((x) => `<option value="${esc(x[2])}">${esc(x[4])} · ${esc(x[0])}</option>`).join('')}</datalist>`
       + `<label class="rp-notes">Notes for this plan <textarea rows="3" data-r="notes" placeholder="Priorities, timeline, who to call first…">${esc(R.notes)}</textarea></label>`;
     if (fk) { const [a, b] = fk.split(':'); const n = app.querySelector(`[data-${a}="${b}"]`); if (n) { n.focus(); try { if (pos != null && n.setSelectionRange && n.type !== 'number') n.setSelectionRange(pos, pos); } catch { /* */ } } }
@@ -131,6 +157,7 @@ ${R.players.some((p) => !p.pos) ? `<section class="rp-col rp-nopos"><h3>No posit
     else if (d.p) { const p = R.players.find((x) => x.id === sel); if (p) { p[d.p] = e.target.value; touch(); if (e.target.tagName === 'SELECT' || ['sal', 'age'].includes(d.p)) paint(); else { const h = app.querySelector('.rp-eh h3'); if (h && d.p === 'n') h.textContent = p.n || 'New player'; const c = app.querySelector(`[data-pick="${CSS.escape(p.id)}"] strong`); if (c && d.p === 'n') c.textContent = p.n || 'New player'; } } }
   });
   app.addEventListener('change', async (e) => { const d = e.target.dataset;
+    if (e.target.id === 'rp-cmp') { CMP = e.target.value; paint(); return; }
     if (d.photo) { const p = R.players.find((x) => x.id === sel), f = e.target.files?.[0]; if (p && f) { try { p.img = await resize(f); touch(); } catch { alert('Please choose an image file.'); } paint(); } return; } if (d.p === 'n') { const p = R.players.find((x) => x.id === sel); if (p) { fillFromPool(p); paint(); } } else if (d.p) paint(); });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

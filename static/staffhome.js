@@ -8,7 +8,7 @@
   const days = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(today + 'T12:00:00')) / 864e5);
   const fmtD = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   const badge = (c) => `<span class="comp-tag comp-${c}">${c === 'el' ? 'EL' : 'IL'}</span>`;
-  let D = null, ST = null, q = '';
+  let D = null, ST = null, q = '', TG = [];
 
   function games() {
     const up = D.games.filter((g) => !g[5] && g[0] >= today).slice(0, 4), last = D.games.filter((g) => g[5]).slice(-2).reverse();
@@ -38,6 +38,19 @@ ${last.length ? `<p class="sh-last">Last: ${last.map((g) => `<a href="${esc(g[6]
 <section class="sh-card"><h2>🎥 Games to watch</h2>${watch.map((g) => `<p><b>${fmtD(g.date)}</b> ${esc(g.home)} vs ${esc(g.away)} <span class="muted">${esc(g.league || '')}${(g.who || []).length ? ' · ' + esc(g.who.join(', ')) : ''}</span></p>`).join('') || '<p class="muted">None planned. <a href="game-tracker.html">Game tracker →</a></p>'}</section>
 <section class="sh-card"><h2>🩹 Not fully available</h2>${inj.map((a) => `<p><b>${esc(a.name)}</b> — ${a.status === 'out' ? 'Out' : 'Doubtful'}${a.note ? ' · ' + esc(a.note) : ''}</p>`).join('') || '<p class="muted">Everyone available (staff marks).</p>'}</section>`;
   }
+
+  // the next opponent's recent games: which ones the staff already watched (game tracker)
+  function oppVideo() {
+    const nx = D.games.find((g) => !g[5] && g[0] >= today); if (!nx || !TG.length) return '';
+    const L = TG.find((l) => l.k === nx[2]); if (!L) return '';
+    const nm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 3);
+    const key = nm(nx[4]), isOpp = (t) => { const w = nm(t); return key.filter((k) => w.includes(k)).length >= Math.min(2, key.length); };
+    const G = L.g.filter((r) => r[4] != null && (isOpp(r[2]) || isOpp(r[3]))).sort((a, b) => b[1].localeCompare(a[1])).slice(0, 6);
+    if (!G.length) return '';
+    const seen = new Set(Object.values(ST?.sgames || {}).filter((g) => !g.deleted && g.src === 'site' && g.status === 'watched').map((g) => g.lg + ':' + g.code));
+    const n = G.filter((r) => seen.has(L.k + ':' + r[0])).length;
+    return `<section class="sh-card"><h2>🎬 ${esc(nx[4])} on video <small>${n}/${G.length}</small></h2>${G.map((r) => { const ok = seen.has(L.k + ':' + r[0]); return `<p>${ok ? '✅' : '⬜'} <a href="${esc(r[6] || '#')}">${fmtD(r[1])} ${esc(r[2])} ${r[4]}–${r[5]} ${esc(r[3])}</a></p>`; }).join('')}<p class="muted small">Ticked = marked “Watched” in the <a href="game-tracker.html">game tracker</a>.</p></section>`;
+  }
   // search everything the staff wrote
   function search() {
     if (!ST || q.trim().length < 2) return '';
@@ -55,12 +68,13 @@ ${last.length ? `<p class="sh-last">Last: ${last.map((g) => `<a href="${esc(g[6]
   }
   function paint() {
     app.innerHTML = `<div class="sh-search"><input type="search" placeholder="🔎 Search everything the staff wrote — practices, targets, notes, games watched…" value="${esc(q)}" id="sh-q"${ST ? '' : ' disabled'}></div>
-<div class="sh-grid">${search()}${games()}${staff()}${birthdays()}</div>`;
+<div class="sh-grid">${search()}${games()}${staff()}${oppVideo()}${birthdays()}</div>`;
     if (!ST && window.HTAStaff) app.querySelector('#sh-unlock')?.append(window.HTAStaff.unlockForm((pl) => { ST = pl; paint(); }, 'Unlock to see practice, tasks, games to watch and injuries.'));
   }
   app.addEventListener('input', (e) => { if (e.target.id === 'sh-q') { q = e.target.value; paint(); const n = app.querySelector('#sh-q'); n.focus(); n.setSelectionRange(q.length, q.length); } });
   async function boot() {
     try { D = await (await fetch('staff-home.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load.'; return; }
+    try { TG = await (await fetch('tracker-games.json', { cache: 'no-store' })).json(); } catch { TG = []; }
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo')) { const mem = {}; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true, unlockForm: () => document.createTextNode('') }; }
     ST = window.HTAStaff ? await window.HTAStaff.ready() : null;
     paint();

@@ -8,7 +8,7 @@
   const nowIso = () => new Date().toISOString();
   const G = [['nba', 'NBA & G League'], ['abroad', 'Pro abroad'], ['il', 'Israeli League'], ['natl', 'Naturalised / Law of Return'], ['ncaa', 'NCAA'], ['jewish', 'Jewish — may be eligible']];
   const STS = { IL: ['Israeli', 'il'], NAT: ['Naturalised', 'nat'], DUAL: ['Dual citizen', 'dual'], JEW: ['Jewish · eligible?', 'jew'], CHK: ['To check', 'chk'] };
-  let D = null, S = null, ST = null, F = { g: '', st: '', q: '', sort: 'group' }, msg = '', showMark = false, mq = '';
+  let D = null, S = null, ST = null, F = { g: '', st: '', q: '', sort: 'group', age: '' }, msg = '', showMark = false, mq = '';
 
   const own = () => Object.values(ST?.imkt || {}).filter((x) => !x.deleted);
   function all() {
@@ -30,7 +30,8 @@ ${p.note ? `<p class="im-note">${esc(p.note)}</p>` : ''}
   }
   function paint() {
     const L0 = all(), q = norm(F.q);
-    const L = L0.filter((p) => (!F.g || p.g === F.g) && (!F.st || p.st === F.st) && (!q || norm([p.n, p.team, p.lg, p.note, p.pos].join(' ')).includes(q)));
+    const ageOf = (p) => (p.born ? new Date().getFullYear() - p.born : (p.site || []).find((x) => x.age)?.age ?? null);
+    const L = L0.filter((p) => (!F.age || ((a) => a != null && a <= +F.age)(ageOf(p))) && (!F.g || p.g === F.g) && (!F.st || p.st === F.st) && (!q || norm([p.n, p.team, p.lg, p.note, p.pos].join(' ')).includes(q)));
     const cnt = (g) => L0.filter((p) => p.g === g).length;
     const sorters = { group: null, name: (a, b) => a.n.localeCompare(b.n), pts: (a, b) => ((b.site || [])[0]?.pts ?? -1) - ((a.site || [])[0]?.pts ?? -1), young: (a, b) => (b.born || 0) - (a.born || 0) };
     const body = F.sort === 'group' ? G.map(([g, l]) => { const x = L.filter((p) => p.g === g).sort((a, b) => a.n.localeCompare(b.n)); return x.length ? `<h2 class="im-h">${esc(l)} <small>${x.length}</small></h2><div class="im-grid">${x.map(card).join('')}</div>` : ''; }).join('')
@@ -38,7 +39,7 @@ ${p.note ? `<p class="im-note">${esc(p.note)}</p>` : ''}
     app.innerHTML = `<div class="im-kpis">${G.map(([g, l]) => `<button type="button" class="im-kpi${F.g === g ? ' on' : ''}" data-g="${g}"><b>${cnt(g)}</b><span>${esc(l)}</span></button>`).join('')}</div>
 <div class="im-bar"><input type="search" data-f="q" placeholder="Search name, team, league…" value="${esc(F.q)}">
 <select data-f="st"><option value="">Every status</option>${Object.entries(STS).map(([k, [l]]) => `<option value="${k}"${F.st === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-<select data-f="sort">${[['group', 'Group by market'], ['pts', 'Most points'], ['young', 'Youngest first'], ['name', 'A–Z']].map(([k, l]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+<select data-f="age"><option value="">Any age</option><option value="21"${F.age === '21' ? ' selected' : ''}>Under 21 (youth watch)</option><option value="23"${F.age === '23' ? ' selected' : ''}>23 and under</option><option value="26"${F.age === '26' ? ' selected' : ''}>26 and under</option></select><select data-f="sort">${[['group', 'Group by market'], ['pts', 'Most points'], ['young', 'Youngest first'], ['name', 'A–Z']].map(([k, l]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
 <span class="muted small">${L.length} of ${L0.length}</span>
 ${ST ? '<button type="button" class="btn small" data-add="1">＋ Add a player</button><button type="button" class="btn ghost small" data-mark="1">Mark Winner League players</button>' : '<span class="muted small">Unlock (Scouting) to add players and notes.</span>'}
 ${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}</div>
