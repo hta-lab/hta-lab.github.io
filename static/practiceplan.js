@@ -14,7 +14,7 @@
   const set = () => ST?.ppset?.main || { id: 'main', nick: {}, extra: [], calls: {} };
   const nick = (n) => set().nick?.[n] || n.split(' ').slice(-1)[0];
   const games = () => [...(SEED.el?.games || []).map((g) => ({ ...g, comp: 'EuroLeague', k: 'el:' + g.c })), ...(SEED.il?.games || []).map((g) => ({ ...g, comp: 'Winner League', k: 'il:' + g.c }))].sort((a, b) => a.date.localeCompare(b.date));
-  const blank = () => { const g = games()[0]; return { id: uid('P'), date: today(), start: '10:30', subject: '', opp: g?.k || '', teaching: '', roster: Object.fromEntries(roster().map((n) => [n, 'A'])), blocks: [{ id: uid('b'), title: 'Warm-up', min: 10, notes: '', calls: [], a: [], b: [] }], use: {}, match: [], notes: '' }; };
+  const blank = () => { const g = games()[0]; return { id: uid('P'), date: today(), start: '10:30', subject: '', opp: g?.k || '', teaching: '', roster: Object.fromEntries(roster().map((n) => [n, 'A'])), blocks: [{ id: uid('b'), title: 'Warm-up', min: 10, notes: '', calls: [], a: [], b: [] }], sections: [], use: {}, match: [], notes: '' }; };
   const mins = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }, hhmm = (x) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
   async function persist(mut, m) { msg = 'Saving…'; paint(); try { ST = await S.save(mut, m); msg = '✓ Saved for the whole staff'; dirty = false; } catch (e) { msg = 'Not saved: ' + e.message; } paint(); }
   const savePlan = () => { const x = { ...P, by: WHO || 'Staff', updatedAt: nowIso() }; return persist((pl) => { pl.practice ||= {}; pl.practice[x.id] = x; }, 'Practice plan'); };
@@ -36,17 +36,19 @@
 <section class="pp-sec"><h2>Players <small>tap to change status</small></h2><div class="pp-roster">${roster().map((n) => { const k = P.roster[n] || 'A'; return `<button type="button" class="pp-pl st-${k}" data-cycle="${esc(n)}" title="${esc(n)}"><b>${esc(nick(n))}</b><small>${esc(STATUS.find((s) => s[0] === k)[1])}</small></button>`; }).join('')}<button type="button" class="pp-pl add" data-addpl="1">＋ Player</button></div>
 <p class="pp-line nav"><strong>Active (${active.length}):</strong> ${active.map((n) => esc(nick(n))).join(', ') || '–'}${groups.map(([l, L]) => ` · <strong>${esc(l)}:</strong> ${L.map((n) => esc(nick(n))).join(', ')}`).join('')}</p></section>
 <section class="pp-sec"><h2>Teaching focus</h2><textarea data-f="teaching" rows="2" class="pp-red" placeholder="e.g. 2 Side 4, 4 Down (from nose — screen the screener)">${esc(P.teaching)}</textarea></section>
+${(P.sections || []).map((x, i) => `<section class="pp-sec pp-free"><input class="pp-h" data-sec="${i}" data-sf="h" value="${esc(x.h)}" placeholder="Headline (e.g. Rules W5 man)"><textarea rows="2" class="pp-red" data-sec="${i}" data-sf="t" placeholder="Write anything…">${esc(x.t)}</textarea><div class="pp-tools no-print"><button type="button" class="pp-t" data-secup="${i}">↑</button><button type="button" class="pp-t" data-secdown="${i}">↓</button><button type="button" class="pp-t del" data-secdel="${i}">Delete</button></div></section>`).join('')}
+<div class="no-print pp-addsec"><button type="button" class="pp-big" data-addsec="1">＋ Add a headline and free text</button></div>
 <section class="pp-sec"><h2>Practice <small>${total} min · ${esc(P.start)}–${hhmm(mins(P.start) + total)}</small></h2>
 ${P.blocks.map((b, i) => { const from = t; t += +b.min || 0; return `<article class="pp-block"><div class="pp-time"><b>${hhmm(from)}</b><input type="number" min="0" step="5" data-b="${i}" data-bf="min" value="${b.min}" aria-label="Minutes"><small>min</small></div>
-<div class="pp-bmain"><input class="pp-btitle" data-b="${i}" data-bf="title" value="${esc(b.title)}" placeholder="Drill">
+<div class="pp-bmain"><input class="pp-btitle" data-b="${i}" data-bf="title" value="${esc(b.title)}" placeholder="Write the drill name…">
 <textarea rows="2" data-b="${i}" data-bf="notes" placeholder="Points of emphasis, rules, details…">${esc(b.notes)}</textarea>
 ${b.calls.length ? `<div class="pp-calls">${b.calls.map((c, j) => `<span class="pp-call">${esc(c)}<button type="button" data-rmcall="${i}:${j}" aria-label="Remove">×</button></span>`).join('')}</div>` : ''}
-<div class="pp-tools no-print"><button type="button" class="pp-t" data-teams="${i}">${b.a.length || b.b.length ? 'Teams ✓' : '＋ Teams'}</button><button type="button" class="pp-t" data-addcall="${i}">＋ Calls</button><button type="button" class="pp-t" data-up="${i}" aria-label="Move up">↑</button><button type="button" class="pp-t" data-down="${i}" aria-label="Move down">↓</button><button type="button" class="pp-t" data-dup="${i}">Duplicate</button><button type="button" class="pp-t del" data-del="${i}">Delete</button></div>
+<div class="pp-tools no-print"><button type="button" class="pp-t" data-teams="${i}">${b.a.length || b.b.length ? 'Teams ✓' : '＋ Teams'}</button><button type="button" class="pp-t" data-addcall="${i}">＋ Calls</button><button type="button" class="pp-t" data-up="${i}" aria-label="Move up">↑</button><button type="button" class="pp-t" data-down="${i}" aria-label="Move down">↓</button><button type="button" class="pp-t" data-dup="${i}">Duplicate</button><button type="button" class="pp-t" data-savedrill="${i}">☆ Save to my drills</button><button type="button" class="pp-t del" data-del="${i}">Delete</button></div>
 ${b.showTeams || b.a.length || b.b.length ? `<div class="pp-teams"><div><h4>Team 1 (${b.a.length})</h4>${b.showTeams ? chipsSel(b.a, 'a', i) : ''}<p>${b.a.map((n) => esc(nick(n))).join(', ')}</p></div><div><h4>Team 2 (${b.b.length})</h4>${b.showTeams ? chipsSel(b.b, 'b', i) : ''}<p>${b.b.map((n) => esc(nick(n))).join(', ')}</p></div></div>` : ''}
 ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).length).map((c) => `<div><h5>${esc(c)}</h5>${lib[c].map((x) => `<button type="button" class="pp-mini${b.calls.includes(x) ? ' on' : ''}" data-pickcall="${i}" data-call="${esc(x)}">${esc(x)}</button>`).join('')}</div>`).join('') || '<p class="muted small">Your calls library is empty — add calls below (“Calls library”).</p>'}<input type="text" placeholder="Or type a call and press Enter" data-typecall="${i}"></div>` : ''}
 </div></article>`; }).join('')}
-<div class="pp-addrow no-print"><span>Add:</span>${TEMPL.map(([n, m]) => `<button type="button" class="pp-mini" data-tpl="${esc(n)}" data-m="${m}">${esc(n)}</button>`).join('')}<button type="button" class="pp-mini" data-tpl="" data-m="10">Empty block</button></div></section>
-<section class="pp-sec"><h2>Calls to use</h2>${CATS.map((c) => { const L = P.use[c] || []; return L.length || view === 'edit' ? `<p class="pp-line"><strong>${esc(c)}:</strong> ${L.map((x, j) => `<span class="pp-use">${esc(x)}<button type="button" class="no-print" data-rmuse="${esc(c)}:${j}">×</button></span>`).join(', ')}${(set().calls?.[c] || []).filter((x) => !L.includes(x)).length ? ` <select class="no-print pp-addsel" data-adduse="${esc(c)}"><option value="">＋ add</option>${set().calls[c].filter((x) => !L.includes(x)).map((x) => `<option>${esc(x)}</option>`).join('')}</select>` : ''}</p>` : ''; }).join('')}</section>
+<div class="pp-addrow no-print"><button type="button" class="pp-big" data-tpl="" data-m="10">＋ Add a drill (write your own)</button><span>or quick:</span>${TEMPL.map(([n, m]) => `<button type="button" class="pp-mini" data-tpl="${esc(n)}" data-m="${m}">${esc(n)}</button>`).join('')}${(set().drills || []).length ? `<span>My drills:</span>${set().drills.map((x, j) => `<button type="button" class="pp-mini mine" data-mydrill="${j}">${esc(x.title)} · ${x.min}′</button>`).join('')}` : ''}</div></section>
+<section class="pp-sec"><h2>Calls to use</h2>${CATS.map((c) => { const L = P.use[c] || []; return L.length || view === 'edit' ? `<p class="pp-line"><strong>${esc(c)}:</strong> ${L.map((x, j) => `<span class="pp-use">${esc(x)}<button type="button" class="no-print" data-rmuse="${esc(c)}:${j}">×</button></span>`).join(', ')}<input class="no-print pp-usein" data-usetype="${esc(c)}" placeholder="type + Enter">${(set().calls?.[c] || []).filter((x) => !L.includes(x)).length ? ` <select class="no-print pp-addsel" data-adduse="${esc(c)}"><option value="">＋ add</option>${set().calls[c].filter((x) => !L.includes(x)).map((x) => `<option>${esc(x)}</option>`).join('')}</select>` : ''}</p>` : ''; }).join('')}</section>
 <section class="pp-sec"><h2>Matchups${g ? ' vs ' + esc(g.opp) : ''}</h2>${P.match.map((m, j) => `<div class="pp-match"><select data-match="${j}" data-side="0"><option value="">—</option>${roster().map((n) => `<option value="${esc(n)}"${m[0] === n ? ' selected' : ''}>${esc(nick(n))}</option>`).join('')}</select><span>vs</span><input list="pp-opp" data-match="${j}" data-side="1" value="${esc(m[1])}" placeholder="Their player(s)"><button type="button" class="pp-t no-print" data-rmmatch="${j}">×</button><b class="pp-mprint">${esc(nick(m[0] || ''))} vs ${esc(m[1])}</b></div>`).join('')}
 <datalist id="pp-opp">${(g?.oppRoster || []).map(([n, p]) => `<option value="${esc(n.split(' ').slice(-1)[0])}">${esc(n)} ${p}</option>`).join('')}</datalist>
 <button type="button" class="pp-t no-print" data-addmatch="1">＋ Matchup</button>${g && !P.match.length ? ` <button type="button" class="pp-t no-print" data-fillmatch="1">Start from their main players</button>` : ''}</section>
@@ -67,7 +69,7 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
   function paint() {
     if (!ST) return;
     const y = window.scrollY;
-    app.innerHTML = `<div class="pp-bar no-print"><button type="button" class="btn" id="pp-new">＋ New practice</button>${P ? `<button type="button" class="btn" id="pp-save">Save</button><button type="button" class="btn ghost" id="pp-printbtn">Print / PDF</button><button type="button" class="btn ghost" id="pp-copy">Copy as new</button><button type="button" class="btn ghost danger" id="pp-delplan">Delete</button>` : ''}<span class="pp-msg ${dirty ? 'warn' : ''}">${esc(msg)}</span></div>
+    app.innerHTML = `<div class="ppl-bar no-print"><button type="button" class="btn" id="pp-new">＋ New practice</button>${P ? `<button type="button" class="btn" id="pp-save">Save</button><button type="button" class="btn ghost" id="pp-printbtn">Print / PDF</button><button type="button" class="btn ghost" id="pp-copy">Copy as new</button><button type="button" class="btn ghost danger" id="pp-delplan">Delete</button>` : ''}<span class="pp-msg ${dirty ? 'warn' : ''}">${esc(msg)}</span></div>
 <div class="pp-layout"><aside class="no-print"><h3>Saved practices</h3>${list()}</aside><div>${P ? paper() : '<p class="muted">Start a new practice or open a saved one.</p>'}${libraryPanel()}</div></div>`;
     window.scrollTo(0, y);
   }
@@ -75,7 +77,8 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
   app.addEventListener('input', (e) => { const d = e.target.dataset; if (!P) return;
     if (d.f) { P[d.f] = e.target.value; touch(); if (d.f === 'start') paintSoon(); }
     else if (d.bf) { B(d.b)[d.bf] = d.bf === 'min' ? Math.max(0, +e.target.value || 0) : e.target.value; touch(); if (d.bf === 'min') paintSoon(); }
-    else if (d.match != null) { P.match[+d.match][+d.side] = e.target.value; touch(); } });
+    else if (d.match != null) { P.match[+d.match][+d.side] = e.target.value; touch(); }
+    else if (d.sec != null) { P.sections[+d.sec][d.sf] = e.target.value; touch(); } });
   let tm = null; const paintSoon = () => { clearTimeout(tm); tm = setTimeout(() => { const a = document.activeElement, sel = a?.dataset ? Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${v}"]`).join('') : ''; paint(); if (sel) app.querySelector(sel)?.focus(); }, 500); };
   app.addEventListener('change', (e) => { const d = e.target.dataset; if (!P && !d.adduse) return;
     if (d.f === 'opp') { P.opp = e.target.value; touch(); paint(); }
@@ -83,6 +86,7 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
     if (d.match != null && d.side === '0') { P.match[+d.match][0] = e.target.value; touch(); } });
   app.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const d = e.target.dataset, v = e.target.value.trim(); if (!v) return;
     if (d.typecall != null) { e.preventDefault(); B(d.typecall).calls.push(v); touch(); paint(); }
+    if (d.usetype) { e.preventDefault(); (P.use[d.usetype] ||= []).push(v); touch(); paint(); return; }
     if (d.addlib) { e.preventDefault(); saveSet((x) => { x.calls ||= {}; (x.calls[d.addlib] ||= []).push(v); }); } });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -91,14 +95,20 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
     if (b.id === 'pp-printbtn') { printPlan(); return; }
     if (b.id === 'pp-copy') { P = { ...structuredClone(P), id: uid('P'), date: today() }; touch(); msg = 'Copy — not saved yet'; paint(); return; }
     if (b.id === 'pp-delplan') { if (!confirm('Delete this practice plan?')) return; const id = P.id; P = null; dirty = false; persist((pl) => { const x = pl.practice?.[id]; if (x) { x.deleted = true; x.updatedAt = nowIso(); } }, 'Practice deleted'); return; }
-    if (d.open) { if (dirty && !confirm('Discard unsaved changes?')) return; P = structuredClone(ST.practice[d.open]); for (const n of roster()) P.roster[n] ||= 'A'; dirty = false; msg = ''; paint(); return; }
+    if (d.open) { if (dirty && !confirm('Discard unsaved changes?')) return; P = structuredClone(ST.practice[d.open]); P.sections ||= []; for (const n of roster()) P.roster[n] ||= 'A'; dirty = false; msg = ''; paint(); return; }
     if (b.id === 'pp-import') { const txt = app.querySelector('#pp-paste').value; saveSet((x) => { x.calls ||= {}; for (const line of txt.split('\n')) { const m = line.match(/^\s*([^–:\-]+?)\s*[–:\-]\s*(.+)$/); if (!m) continue; const head = m[1].toLowerCase(), cat = /switch/.test(head) ? 'Vs switches' : /vs\s*x|zone/.test(head) ? 'Vs X / zone' : /4\s*man/.test(head) ? 'Attack the 4 man' : /set/.test(head) ? 'Set plays' : /spanish/.test(head) ? 'Spanish' : /transition/.test(head) ? 'Transition' : /\bbob\b|baseline/.test(head) ? 'BOB (baseline out)' : /\bsob\b|sideline/.test(head) ? 'SOB (sideline out)' : /defen|rules/.test(head) ? 'Defense rules' : 'Other'; for (const c of m[2].split(',').map((s) => s.replace(/[()]/g, '').trim()).filter(Boolean)) { (x.calls[cat] ||= []); if (!x.calls[cat].includes(c)) x.calls[cat].push(c); } } }); return; }
     if (d.rmlib) { const [c, j] = d.rmlib.split(':'); saveSet((x) => { x.calls[c].splice(+j, 1); }); return; }
     if (b.id === 'pp-savenick') { const N = Object.fromEntries([...app.querySelectorAll('[data-nick]')].map((x) => [x.dataset.nick, x.value.trim()]).filter(([, v]) => v)); saveSet((x) => { x.nick = N; }); return; }
     if (!P) return;
     if (d.cycle) { const k = P.roster[d.cycle] || 'A', i = STATUS.findIndex((s) => s[0] === k); P.roster[d.cycle] = STATUS[(i + 1) % STATUS.length][0]; touch(); paint(); return; }
     if (d.addpl) { const n = prompt('Player name (e.g. a young player or a guest)'); if (!n?.trim()) return; P.roster[n.trim()] = 'A'; saveSet((x) => { x.extra = [...new Set([...(x.extra || []), n.trim()])]; }); return; }
-    if (d.tpl != null) { P.blocks.push({ id: uid('b'), title: d.tpl, min: +d.m, notes: '', calls: [], a: [], b: [] }); touch(); paint(); return; }
+    if (d.addsec) { (P.sections ||= []).push({ id: uid('s'), h: '', t: '' }); touch(); paint(); app.querySelector(`[data-sec="${P.sections.length - 1}"][data-sf="h"]`)?.focus(); return; }
+    if (d.secdel != null) { P.sections.splice(+d.secdel, 1); touch(); paint(); return; }
+    if (d.secup != null && +d.secup > 0) { const i = +d.secup; [P.sections[i - 1], P.sections[i]] = [P.sections[i], P.sections[i - 1]]; touch(); paint(); return; }
+    if (d.secdown != null && +d.secdown < P.sections.length - 1) { const i = +d.secdown; [P.sections[i + 1], P.sections[i]] = [P.sections[i], P.sections[i + 1]]; touch(); paint(); return; }
+    if (d.mydrill != null) { const x = set().drills[+d.mydrill]; P.blocks.push({ id: uid('b'), title: x.title, min: x.min, notes: x.notes || '', calls: [...(x.calls || [])], a: [], b: [] }); touch(); paint(); return; }
+    if (d.savedrill != null) { const x = B(d.savedrill); if (!x.title.trim()) { alert('Write the drill name first.'); return; } saveSet((st0) => { st0.drills = [...(st0.drills || []).filter((y) => y.title !== x.title), { title: x.title, min: x.min, notes: x.notes, calls: x.calls }]; }); return; }
+    if (d.tpl != null) { P.blocks.push({ id: uid('b'), title: d.tpl, min: +d.m, notes: '', calls: [], a: [], b: [] }); touch(); paint(); const k = P.blocks.length - 1; const el0 = app.querySelector(`[data-b="${k}"][data-bf="${d.tpl ? 'notes' : 'title'}"]`); el0?.focus(); el0?.scrollIntoView({ block: 'center' }); return; }
     if (d.up != null && +d.up > 0) { const i = +d.up; [P.blocks[i - 1], P.blocks[i]] = [P.blocks[i], P.blocks[i - 1]]; touch(); paint(); return; }
     if (d.down != null && +d.down < P.blocks.length - 1) { const i = +d.down; [P.blocks[i + 1], P.blocks[i]] = [P.blocks[i], P.blocks[i + 1]]; touch(); paint(); return; }
     if (d.dup != null) { const i = +d.dup; P.blocks.splice(i + 1, 0, { ...structuredClone(P.blocks[i]), id: uid('b') }); touch(); paint(); return; }
@@ -141,6 +151,7 @@ p{margin:2px 0}.red{color:#d7182a}.k{color:#1d3461}.sec{margin-top:12px}.sec h2{
 <p><span class="k">Active Players (${active.length}):</span> <span class="red">${active.map(N).join(', ')}</span></p>
 ${groups.map(([l, L]) => `<p><span class="k">${esc(l)}:</span> <span class="red">${L.map(N).join(', ')}</span></p>`).join('')}
 ${P.teaching ? `<p class="red"><span class="k">Teaching –</span> ${nl(P.teaching)}</p>` : ''}
+${(P.sections || []).filter((x) => x.h || x.t).map((x) => `<p><span class="k">*${esc(x.h)}${x.h && x.t ? ':' : ''}</span> <span class="red">${nl(x.t)}</span></p>`).join('')}
 <div class="sec"><h2>Practice</h2>${blocks}</div>
 ${use ? `<div class="sec"><h2>Calls to Use:</h2>${use}</div>` : ''}
 ${match ? `<div class="sec"><h2>MatchUps${g ? ' vs ' + esc(g.opp.split(' ').slice(-1)[0]) : ''}:</h2>${match}</div>` : ''}
@@ -158,6 +169,6 @@ ${P.notes ? `<div class="sec"><h2>Notes</h2><p>${nl(P.notes)}</p></div>` : ''}
     if (!ST) { app.replaceChildren(S.unlockForm((pl) => { ST = pl; start(); }, 'Practice plans are for the staff only.')); return; }
     start();
   }
-  function start() { if (!S.canSave()) msg = 'Viewing only — connect this device on the Scouting page to save.'; const L = Object.values(ST.practice || {}).filter((x) => !x.deleted).sort((a, b) => (b.date || '').localeCompare(a.date || '')); P = L[0] ? structuredClone(L[0]) : blank(); if (!L[0]) { dirty = true; msg = 'New practice — not saved yet'; } paint(); }
+  function start() { if (!S.canSave()) msg = 'Viewing only — connect this device on the Scouting page to save.'; const L = Object.values(ST.practice || {}).filter((x) => !x.deleted).sort((a, b) => (b.date || '').localeCompare(a.date || '')); P = L[0] ? structuredClone(L[0]) : blank(); P.sections ||= []; if (!L[0]) { dirty = true; msg = 'New practice — not saved yet'; } paint(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

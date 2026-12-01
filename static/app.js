@@ -159,3 +159,10 @@ document.querySelectorAll('.board-more').forEach((b) => b.addEventListener('clic
     } catch (err) { msg.textContent = 'Could not save for offline: ' + err.message; }
   });
 })();
+
+// "More" menu: type to find a page.
+document.querySelectorAll('.nav-more').forEach((d) => {
+  const q = d.querySelector('.nav-more-q'); if (!q) return;
+  d.addEventListener('toggle', () => { if (d.open) setTimeout(() => q.focus(), 30); });
+  q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); d.querySelectorAll('.nav-more-list a:not(.nav-more-all)').forEach((a) => { a.hidden = !!v && !a.textContent.toLowerCase().includes(v); }); });
+});
