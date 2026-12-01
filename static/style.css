@@ -1341,3 +1341,4 @@ body.sc-noscroll{overflow:hidden}
 .lb-sc{grid-area:s;text-align:right;display:flex;flex-direction:column}.lb-sc b{font-size:28px}.lb-sc small{font-size:11px;color:#5b6270}
 .lb-d{grid-area:d;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}
 @media (max-width:600px){.lb-c{grid-template-columns:30px 1fr 80px}.lb-sc b{font-size:22px}}
+.lb-bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:4px 0 12px;font-size:14px}
