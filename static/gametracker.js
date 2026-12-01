@@ -83,7 +83,7 @@ ${L.length ? [...months].map(([k, gs]) => `<h3 class="gt-month">${k === 'none' ?
     const L = players().filter((e) => !q || norm(e.n + ' ' + e.t + ' ' + e.seen.map((x) => x.p.note).join(' ')).includes(q)).sort((a, b) => b.seen.length - a.seen.length || (b.avg || 0) - (a.avg || 0));
     return `<div class="gt-filters"><input type="search" placeholder="Search player, team, note…" value="${esc(F.q)}" data-f="q"><span class="muted small">${L.length} players followed</span></div>
 ${L.length ? `<div class="gt-pl">${L.map((e) => `<details class="gt-pcard"><summary><span class="gt-pn"><strong>${esc(e.n)}</strong> <span class="muted">${esc(e.t || '')}</span></span><span class="gt-pm">${e.seen.length} game${e.seen.length > 1 ? 's' : ''}</span><span class="gt-stars">${e.avg ? stars(Math.round(e.avg)) + ` <small>${e.avg.toFixed(1)}</small>` : ''}</span><span class="gt-pnote">${esc(e.seen.find((x) => x.p.note)?.p.note || '')}</span></summary>
-<ul>${e.seen.map((x) => `<li><button type="button" class="linkish" data-open="${esc(x.g.id)}">${esc(fmtD(x.g.date))} · ${esc(x.g.home)} ${esc(score(x.g) || 'vs')} ${esc(x.g.away)} <span class="muted">(${esc(x.g.league || '')}${(x.g.who || []).length ? ' · ' + esc(x.g.who.join(', ')) : ''})</span></button>${x.p.r ? ' ' + stars(+x.p.r) : ''}${x.p.note ? `<p>${esc(x.p.note)}</p>` : ''}</li>`).join('')}</ul></details>`).join('')}</div>`
+<p class="gt-rep"><button type="button" class="btn ghost small" data-report="${esc(e.n)}">🖨 Report card</button></p><ul>${e.seen.map((x) => `<li><button type="button" class="linkish" data-open="${esc(x.g.id)}">${esc(fmtD(x.g.date))} · ${esc(x.g.home)} ${esc(score(x.g) || 'vs')} ${esc(x.g.away)} <span class="muted">(${esc(x.g.league || '')}${(x.g.who || []).length ? ' · ' + esc(x.g.who.join(', ')) : ''})</span></button>${x.p.r ? ' ' + stars(+x.p.r) : ''}${x.p.note ? `<p>${esc(x.p.note)}</p>` : ''}</li>`).join('')}</ul></details>`).join('')}</div>`
   : '<div class="gt-empty"><p>Players appear here once you add them to a game (“Players to follow”).</p></div>'}`;
   }
   const stars = (n) => `<span class="gt-st5">${'★'.repeat(n)}<span>${'★'.repeat(5 - n)}</span></span>`;
@@ -159,6 +159,7 @@ ${site ? `<p class="muted small">From the website (${esc(g.league)}): the score 
     if (d.take) { const [k, code] = [d.take.slice(0, d.take.indexOf(':')), d.take.slice(d.take.indexOf(':') + 1)]; const ex = games().find((g) => g.src === 'site' && g.lg === k && g.code === code);
       if (ex) G = structuredClone(live(ex)); else { const L = siteLeague(k), r = L.g.find((x) => x[0] === code); G = fromSite(L, r); }
       G.players ||= []; view = 'edit'; msg = ''; paint(); return; }
+    if (d.report) return reportCard(d.report);
     if (d.csv) return csv();
     if (!G) return;
     readForm();
@@ -179,6 +180,18 @@ ${site ? `<p class="muted small">From the website (${esc(g.league)}): the score 
     paint();
   });
 
+
+  function reportCard(name) {
+    const e = players().find((x) => x.n === name); if (!e) return;
+    const k = norm(name).replace(/[^a-z]/g, ''), st = POOL.find((p) => norm(p[2]).replace(/[^a-z]/g, '') === k);
+    const w = window.open('', '_blank'); if (!w) return;
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(name)} — report</title><style>@page{size:A4;margin:14mm}body{font:12px/1.5 system-ui,Arial,sans-serif;color:#111}h1{margin:0;color:#c8102e}.k{display:flex;gap:14px;flex-wrap:wrap;background:#f5f5f7;border-radius:10px;padding:8px 12px;margin:8px 0}.k b{font-size:16px}.g{border-left:4px solid #c8102e;padding:4px 10px;margin:8px 0;break-inside:avoid}.s{color:#f0a500}.m{color:#777}.ft{color:#999;font-size:10px;margin-top:16px}</style></head><body>
+<h1>${esc(name)}</h1><div class="m">${esc(e.t || (st ? st[4] : ''))}${st ? ' · ' + esc(st[5] || '') + (st[6] ? ' · ' + st[6] + ' cm' : '') + (st[7] ? ' · ' + st[7] + ' y' : '') : ''}</div>
+<div class="k"><span>Seen <b>${e.seen.length}</b> game${e.seen.length > 1 ? 's' : ''}</span>${e.avg ? `<span>Staff rating <b>${e.avg.toFixed(1)}</b>/5</span>` : ''}${st && st[9] ? `<span>${esc(st[0])} this season: <b>${st[11]}</b> pts · ${st[12]} reb · ${st[13]} ast · ${st[10]} min · PIR ${st[25]} (${st[9]} games)</span>` : ''}</div>
+${e.seen.map((x) => `<div class="g"><b>${esc(fmtD(x.g.date))}</b> · ${esc(x.g.home)} ${esc(score(x.g) || 'vs')} ${esc(x.g.away)} <span class="m">${esc(x.g.league || '')}${(x.g.who || []).length ? ' · seen by ' + esc(x.g.who.join(', ')) : ''}</span>${x.p.r ? ` <span class="s">${'★'.repeat(+x.p.r)}</span>` : ''}<div>${esc(x.p.note || '')}</div></div>`).join('')}
+<div class="ft">HTA LAB · Game tracker · staff only · ${new Date().toLocaleDateString('en-GB')}</div></body></html>`);
+    w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 300);
+  }
   function csv() {
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = [['Date', 'League', 'Home', 'Away', 'Score', 'Watched by', 'Status', 'How', 'Game notes', 'Player', 'Team', 'Rating', 'Player note']];

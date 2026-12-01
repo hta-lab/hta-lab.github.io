@@ -3814,8 +3814,23 @@ ${[['Our starters', 'us', 0], ['Their starters', 'them', 0], ['Our bench', 'us',
 <div class="scroll"><table class="rtab"><thead><tr><th>Game</th><th class="num">Our OREB</th><th class="num">Their OREB</th><th class="num">Our 2nd-chance pts</th><th class="num">Theirs</th><th>Result</th></tr></thead><tbody>${R.slice().reverse().map((r) => `<tr><td><a href="${gameHref(r.x.g.gameCode)}">${esc(fmtDate(r.x.g.date))} ${r.x.g.home.code === HC ? 'vs' : '@'} ${esc(opS(r.x.g).tv)}</a></td><td class="num">${r.ob.us}</td><td class="num">${r.ob.them}</td><td class="num ${r.sc.us >= r.sc.them ? 'pos' : 'neg'}">${r.sc.us}</td><td class="num">${r.sc.them}</td><td class="${r.won ? 'pos' : 'neg'}">${r.won ? 'W' : 'L'}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Second-chance points: what we scored after an offensive rebound until the other team touched the ball. From the play-by-play.</p></section>`);
   }
 
+  // 6. fatigue — how we do the longer a player stays on without a rest
+  {
+    const E = pbpOk.filter((e) => e.game.home.code === HC || e.game.away.code === HC), B = [[0, 240, '0–4 min'], [240, 480, '4–8 min'], [480, 1e9, '8+ min']];
+    const P = new Map(), team = B.map(() => ({ secs: 0, net: 0 }));
+    for (const e of E) { const H = e.game.home.code === HC, us = H ? e.game.home.code : e.game.away.code, them = H ? e.game.away.code : e.game.home.code;
+      const run = new Map(); let lastPer = null, lastEnd = null;
+      for (const st of (e.periodStints || [])) { if (st.period !== lastPer || (lastEnd != null && Math.abs(st.start - lastEnd) > 1)) run.clear(); lastPer = st.period; lastEnd = st.start + st.secs;
+        const ids = H ? st.home : st.away, net = (st.pts?.[us] || 0) - (st.pts?.[them] || 0);
+        for (const k of [...run.keys()]) if (!ids.includes(k)) run.delete(k);
+        for (const id of ids) { const t0 = run.get(id) || 0, b = B.findIndex(([a, z]) => t0 >= a && t0 < z); const o = P.get(id) || B.map(() => ({ secs: 0, net: 0 })); o[b].secs += st.secs; o[b].net += net; P.set(id, o); team[b].secs += st.secs / 5; team[b].net += net / 5; run.set(id, t0 + st.secs); } } }
+    const per10 = (x) => (x.secs >= 120 ? (600 * x.net) / x.secs : null), cell = (x) => { const v = per10(x); return v == null ? '<td class="num muted">–</td>' : `<td class="num ${v >= 0 ? 'pos' : 'neg'}">${sg(v)}<br><span class="muted small">${(x.secs / 60).toFixed(0)} min</span></td>`; };
+    const L = [...P.entries()].filter(([, o]) => o.reduce((a, x) => a + x.secs, 0) >= 1200).sort((a, b) => b[1].reduce((x, y) => x + y.secs, 0) - a[1].reduce((x, y) => x + y.secs, 0));
+    if (L.length) parts.push(`<section class="card" id="fatigue"><h2>Fatigue — the longer he stays on</h2><p class="muted">Team margin per 10 minutes, split by how long the player had already been on the floor without a break (a quarter break counts as a rest). A drop in the last column = time for the sub.</p>
+<div class="scroll"><table class="rtab"><thead><tr><th>Player</th>${B.map((b) => `<th class="num">${b[2]} on</th>`).join('')}</tr></thead><tbody><tr><td><strong>Team (5 on the floor)</strong></td>${team.map(cell).join('')}</tr>${L.map(([id, o]) => `<tr><td><a href="${playerHref(id)}">${esc(nameOf.get(id) || id)}</a></td>${o.map(cell).join('')}</tr>`).join('')}</tbody></table></div><p class="muted small">From the play-by-play lineups; needs 2 minutes in a column to show a number.</p></section>`);
+  }
   if (!parts.length) return;
-  writePage(`team-${safe(HC)}-lab.html`, 'Analytics lab', `<nav class="hap-toc"><a href="#leadmap">Lead map</a><a href="#bench-q">Starters & bench by quarter</a><a href="#pairs">Who creates for whom</a><a href="#pace">Pace control</a><a href="#second">Second chances</a></nav>${parts.join('')}`, HOME,
+  writePage(`team-${safe(HC)}-lab.html`, 'Analytics lab', `<nav class="hap-toc"><a href="#leadmap">Lead map</a><a href="#bench-q">Starters & bench by quarter</a><a href="#pairs">Who creates for whom</a><a href="#pace">Pace control</a><a href="#second">Second chances</a><a href="#fatigue">Fatigue</a></nav>${parts.join('')}`, HOME,
     cover({ kicker: esc(roundLine), title: 'Analytics lab', lede: 'Where games turn, which unit wins each quarter, who creates for whom, whose tempo and the battle for second chances — every Hapoel game this season.' }));
   console.log('✓ Analytics lab');
 })();
