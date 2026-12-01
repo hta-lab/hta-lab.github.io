@@ -130,7 +130,7 @@ await import('./build-search.mjs');
   for (const r of rows) {
     if (!/israel/i.test(r.country) || seen.has(r.key)) continue;
     seen.add(r.key);
-    out.push({ n: r.name, g: r.lg === 'il' || ISR_CLUB.test(r.team) ? 'il' : 'abroad', st: /,|\//.test(r.country) ? 'DUAL' : 'IL', team: r.team, lg: r.lgName, pos: r.pos, ht: r.ht, auto: 1, note: 'Nationality from the official league data.', src: [], site: (byKey.get(r.key) || []).filter((x) => x.gp) });
+    out.push({ n: r.name, g: r.lg === 'il' || ISR_CLUB.test(r.team) ? 'il' : 'abroad', st: /,|\//.test(r.country) ? 'DUAL' : 'IL', team: r.team, lg: r.lgName, pos: r.pos, ht: r.ht, auto: 1, note: r.lg === 'il' ? 'Counts as an Israeli player in the Winner League (official league roster).' : 'Nationality from the official league data.', src: [], site: (byKey.get(r.key) || []).filter((x) => x.gp) });
   }
   // Winner League players for the staff to mark (the league's data has no nationality)
   const il = rows.filter((r) => r.lg === 'il' && r.gp).map((r) => [r.name, r.team, r.pos, r.href, r.gp, r.pts]);

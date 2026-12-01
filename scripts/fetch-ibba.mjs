@@ -98,9 +98,9 @@ for (const f of await readdir(OUT)) if (f.endsWith('.json') && !keep.has(f)) awa
 let natLogged = false;
 const natOf = (r) => {
   const keys = Object.keys(r || {});
-  if (!natLogged && keys.length) { natLogged = true; console.log('  IBBA roster fields:', keys.join(', ')); console.log('  IBBA roster sample:', JSON.stringify(r).slice(0, 700)); }
   const nk = keys.find((k) => /nation|countr|citizen|passport|ezrah|leom/i.test(k) && decode(r[k]));
   if (nk) { const v = decode(r[nk]); return /^(israel|ישראל|isr|il)$/i.test(v) ? 'Israel' : v; }
+  if ('isLocal' in r) return String(r.isLocal).toLowerCase() === 'true' ? 'Israel' : 'Foreign'; // the league's own flag: counts as an Israeli player
   const fk = keys.find((k) => /foreign|zar|import|is_?for/i.test(k));
   if (fk) { const v = String(r[fk]).toLowerCase(); return ['true', '1', 'yes', 'y', 'זר'].includes(v) ? 'Foreign' : ['false', '0', 'no', 'n', ''].includes(v) ? 'Israel' : null; }
   return null;
