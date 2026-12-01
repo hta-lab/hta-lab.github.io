@@ -17,10 +17,13 @@
   const blank = () => { const g = games()[0]; return { id: uid('P'), date: today(), start: '10:30', subject: '', opp: g?.k || '', teaching: '', roster: Object.fromEntries(roster().map((n) => [n, 'A'])), blocks: [{ id: uid('b'), title: 'Warm-up', min: 10, notes: '', calls: [], tm: null }], sections: [], use: {}, match: [], notes: '' }; };
   // teams on a block: tm = [{ p: [players], s: [subs] }, …], tn = number of teams (2–3), ts = players per team (4 or 5)
   const teamsOf = (b) => { if (!b.tm) { b.tm = [{ p: b.a || [], s: [] }, { p: b.b || [], s: [] }]; delete b.a; delete b.b; } b.tn ||= 2; b.ts ||= 5; while (b.tm.length < b.tn) b.tm.push({ p: [], s: [] }); return b.tm.slice(0, b.tn); };
+  const COV0 = ['1&Under', 'Avoid', 'Defensive personnel', 'Red', 'Square'];
+  const covs = () => [...new Set([...COV0, ...(set().cov || [])])];
+  const M = (m) => (Array.isArray(m) ? { us: m[0] ? [m[0]] : [], them: m[1] ? String(m[1]).split(/\s*[\/,]\s*/).filter(Boolean) : [], cov: [], note: '' } : m);
   const hasTeams = (b) => teamsOf(b).some((t) => t.p.length || t.s.length);
   const mins = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }, hhmm = (x) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
   async function persist(mut, m) { msg = 'Saving…'; paint(); try { ST = await S.save(mut, m); msg = '✓ Saved for the whole staff'; dirty = false; } catch (e) { msg = 'Not saved: ' + e.message; } paint(); }
-  const savePlan = () => { const x = { ...P, by: WHO || 'Staff', updatedAt: nowIso() }; return persist((pl) => { pl.practice ||= {}; pl.practice[x.id] = x; }, 'Practice plan'); };
+  const savePlan = () => { const x = { ...P, match: P.match.map((m) => { const y = { ...M(m) }; delete y.open; return y; }), by: WHO || 'Staff', updatedAt: nowIso() }; return persist((pl) => { pl.practice ||= {}; pl.practice[x.id] = x; }, 'Practice plan'); };
   const saveSet = (fn) => { const x = structuredClone(set()); fn(x); x.updatedAt = nowIso(); return persist((pl) => { pl.ppset ||= {}; pl.ppset.main = x; }, 'Practice settings'); };
   const touch = () => { dirty = true; msg = 'Unsaved changes'; };
 
@@ -57,8 +60,13 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
 </div></article>`; }).join('')}
 <div class="pp-addrow no-print"><button type="button" class="pp-big" data-tpl="" data-m="10">＋ Add a drill (write your own)</button><span>or quick:</span>${TEMPL.map(([n, m]) => `<button type="button" class="pp-mini" data-tpl="${esc(n)}" data-m="${m}">${esc(n)}</button>`).join('')}${(set().drills || []).length ? `<span>My drills:</span>${set().drills.map((x, j) => `<button type="button" class="pp-mini mine" data-mydrill="${j}">${esc(x.title)} · ${x.min}′</button>`).join('')}` : ''}</div></section>
 <section class="pp-sec"><h2>Calls to use</h2>${CATS.map((c) => { const L = P.use[c] || []; return L.length || view === 'edit' ? `<p class="pp-line"><strong>${esc(c)}:</strong> ${L.map((x, j) => `<span class="pp-use">${esc(x)}<button type="button" class="no-print" data-rmuse="${esc(c)}:${j}">×</button></span>`).join(', ')}<input class="no-print pp-usein" data-usetype="${esc(c)}" placeholder="type + Enter">${(set().calls?.[c] || []).filter((x) => !L.includes(x)).length ? ` <select class="no-print pp-addsel" data-adduse="${esc(c)}"><option value="">＋ add</option>${set().calls[c].filter((x) => !L.includes(x)).map((x) => `<option>${esc(x)}</option>`).join('')}</select>` : ''}</p>` : ''; }).join('')}</section>
-<section class="pp-sec"><h2>Matchups${g ? ' vs ' + esc(g.opp) : ''}</h2>${P.match.map((m, j) => `<div class="pp-match"><select data-match="${j}" data-side="0"><option value="">—</option>${roster().map((n) => `<option value="${esc(n)}"${m[0] === n ? ' selected' : ''}>${esc(nick(n))}</option>`).join('')}</select><span>vs</span><input list="pp-opp" data-match="${j}" data-side="1" value="${esc(m[1])}" placeholder="Their player(s)"><button type="button" class="pp-t no-print" data-rmmatch="${j}">×</button><b class="pp-mprint">${esc(nick(m[0] || ''))} vs ${esc(m[1])}</b></div>`).join('')}
-<datalist id="pp-opp">${(g?.oppRoster || []).map(([n, p]) => `<option value="${esc(n.split(' ').slice(-1)[0])}">${esc(n)} ${p}</option>`).join('')}</datalist>
+<section class="pp-sec"><h2>Matchups${g ? ' vs ' + esc(g.opp) : ''}</h2>${P.match.map((m0, j) => { const m = (P.match[j] = M(m0)), opp = (g?.oppRoster || []).map(([n]) => n.split(' ').slice(-1)[0]);
+  const chips = (L, side) => L.map((x, k) => `<span class="pp-mc ${side}">${esc(side === 'us' ? nick(x) : x)}<button type="button" class="no-print" data-mrm="${j}:${side}:${k}">×</button></span>`).join('');
+  return `<div class="pp-mrow"><div class="pp-mline"><div class="pp-mside">${chips(m.us, 'us') || '<span class="muted small no-print">our player(s)</span>'}</div><b class="pp-vs">vs</b><div class="pp-mside">${chips(m.them, 'them') || '<span class="muted small no-print">their player(s)</span>'}</div>${m.cov.length ? `<div class="pp-mcov">${m.cov.map((c, k) => `<span class="pp-cv">${esc(c)}<button type="button" class="no-print" data-mrm="${j}:cov:${k}">×</button></span>`).join('')}</div>` : ''}<span class="pp-mtools no-print"><button type="button" class="pp-t" data-medit="${j}">${m.open ? 'Done ✓' : 'Edit'}</button><button type="button" class="pp-t del" data-rmmatch="${j}">×</button></span></div>
+${m.note || m.open ? `<input class="pp-mnote" data-mnote="${j}" value="${esc(m.note)}" placeholder="Note (e.g. no middle drive, show early)">` : ''}
+${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().filter((n) => (P.roster[n] || 'A') === 'A').map((n) => `<button type="button" class="pp-mini${m.us.includes(n) ? ' on' : ''}" data-mtog="${j}:us" data-v="${esc(n)}">${esc(nick(n))}</button>`).join('')}</div>
+<div><h5>Their players</h5>${opp.map((n) => `<button type="button" class="pp-mini${m.them.includes(n) ? ' on' : ''}" data-mtog="${j}:them" data-v="${esc(n)}">${esc(n)}</button>`).join('')}<input type="text" placeholder="Other name + Enter" data-mtype="${j}:them"></div>
+<div><h5>Defensive coverage</h5>${covs().map((c) => `<button type="button" class="pp-mini cv${m.cov.includes(c) ? ' on' : ''}" data-mtog="${j}:cov" data-v="${esc(c)}">${esc(c)}</button>`).join('')}<input type="text" placeholder="Write a coverage + Enter (saved for next time)" data-mtype="${j}:cov"></div></div>` : ''}</div>`; }).join('')}
 <button type="button" class="pp-t no-print" data-addmatch="1">＋ Matchup</button>${g && !P.match.length ? ` <button type="button" class="pp-t no-print" data-fillmatch="1">Start from their main players</button>` : ''}</section>
 <section class="pp-sec"><h2>Notes</h2><textarea data-f="notes" rows="3" placeholder="Anything else…">${esc(P.notes)}</textarea></section>
 </div><footer class="pp-foot">HTA LAB · ${esc(P.date)} · confidential</footer></div>`;
@@ -85,15 +93,15 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
   app.addEventListener('input', (e) => { const d = e.target.dataset; if (!P) return;
     if (d.f) { P[d.f] = e.target.value; touch(); if (d.f === 'start') paintSoon(); }
     else if (d.bf) { B(d.b)[d.bf] = d.bf === 'min' ? Math.max(0, +e.target.value || 0) : e.target.value; touch(); if (d.bf === 'min') paintSoon(); }
-    else if (d.match != null) { P.match[+d.match][+d.side] = e.target.value; touch(); }
+    else if (d.mnote != null) { M(P.match[+d.mnote]).note = e.target.value; touch(); }
     else if (d.sec != null) { P.sections[+d.sec][d.sf] = e.target.value; touch(); } });
   let tm = null; const paintSoon = () => { clearTimeout(tm); tm = setTimeout(() => { const a = document.activeElement, sel = a?.dataset ? Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${v}"]`).join('') : ''; paint(); if (sel) app.querySelector(sel)?.focus(); }, 500); };
   app.addEventListener('change', (e) => { const d = e.target.dataset; if (!P && !d.adduse) return;
     if (d.f === 'opp') { P.opp = e.target.value; touch(); paint(); }
-    if (d.adduse && e.target.value) { (P.use[d.adduse] ||= []).push(e.target.value); touch(); paint(); }
-    if (d.match != null && d.side === '0') { P.match[+d.match][0] = e.target.value; touch(); } });
+    if (d.adduse && e.target.value) { (P.use[d.adduse] ||= []).push(e.target.value); touch(); paint(); } });
   app.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; const d = e.target.dataset, v = e.target.value.trim(); if (!v) return;
     if (d.typecall != null) { e.preventDefault(); B(d.typecall).calls.push(v); touch(); paint(); }
+    if (d.mtype) { e.preventDefault(); const [j, side] = d.mtype.split(':'), m = P.match[+j]; if (!m[side].includes(v)) m[side].push(v); touch(); if (side === 'cov' && !covs().includes(v)) saveSet((x) => { x.cov = [...new Set([...(x.cov || []), v])]; }); else paint(); return; }
     if (d.usetype) { e.preventDefault(); (P.use[d.usetype] ||= []).push(v); touch(); paint(); return; }
     if (d.addlib) { e.preventDefault(); saveSet((x) => { x.calls ||= {}; (x.calls[d.addlib] ||= []).push(v); }); } });
   app.addEventListener('click', (e) => {
@@ -134,9 +142,12 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
     if (d.pickcall != null) { const x = B(d.pickcall), k = x.calls.indexOf(d.call); if (k >= 0) x.calls.splice(k, 1); else x.calls.push(d.call); touch(); paint(); return; }
     if (d.rmcall) { const [i, j] = d.rmcall.split(':').map(Number); B(i).calls.splice(j, 1); touch(); paint(); return; }
     if (d.rmuse) { const [c, j] = d.rmuse.split(':'); P.use[c].splice(+j, 1); touch(); paint(); return; }
-    if (d.addmatch) { P.match.push(['', '']); touch(); paint(); return; }
+    if (d.addmatch) { P.match.push({ us: [], them: [], cov: [], note: '', open: true }); touch(); paint(); return; }
+    if (d.medit != null) { const m = P.match[+d.medit]; m.open = !m.open; paint(); return; }
+    if (d.mtog) { const [j, side] = d.mtog.split(':'), m = P.match[+j], k = m[side].indexOf(d.v); if (k >= 0) m[side].splice(k, 1); else m[side].push(d.v); touch(); paint(); return; }
+    if (d.mrm) { const [j, side, k] = d.mrm.split(':'); P.match[+j][side].splice(+k, 1); touch(); paint(); return; }
     if (d.rmmatch != null) { P.match.splice(+d.rmmatch, 1); touch(); paint(); return; }
-    if (d.fillmatch) { const g = games().find((x) => x.k === P.opp); P.match = (g?.oppRoster || []).slice(0, 5).map(([n]) => ['', n.split(' ').slice(-1)[0]]); touch(); paint(); }
+    if (d.fillmatch) { const g = games().find((x) => x.k === P.opp); P.match = (g?.oppRoster || []).slice(0, 5).map(([n]) => ({ us: [], them: [n.split(' ').slice(-1)[0]], cov: [], note: '' })); touch(); paint(); }
   });
 
   // ---------- clean print version (opens in a new window) ----------
@@ -149,7 +160,7 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
     const nl = (x) => esc(x).replace(/\n/g, '<br>');
     const blocks = P.blocks.map((b) => { const from = t; t += +b.min || 0; return `<div class="blk"><div class="tm"><b>${hhmm(from)}</b><span>${b.min} min</span></div><div class="bd"><div class="tt">${esc(b.title || 'Drill')}</div>${b.notes ? `<div class="nt">${nl(b.notes)}</div>` : ''}${b.calls.length ? `<div class="cl"><span>Calls:</span> ${b.calls.map(esc).join(', ')}</div>` : ''}${hasTeams(b) ? `<div class="tms">${teamsOf(b).map((tt, k) => `<div><span>Team ${k + 1}:</span> ${tt.p.map(N).join(', ') || '–'}${tt.s.length ? ` <span>(subs: ${tt.s.map(N).join(', ')})</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`; }).join('');
     const use = CATS.filter((c) => (P.use[c] || []).length).map((c) => `<p><span class="k">${esc(c)} –</span> ${P.use[c].map(esc).join(', ')}</p>`).join('');
-    const match = P.match.filter((x) => x[0] || x[1]).map((x) => `<p>${N(x[0] || '—')} vs ${esc(x[1] || '—')}</p>`).join('');
+    const match = P.match.map(M).filter((x) => x.us.length || x.them.length).map((x) => `<p>${x.us.map(N).join('/') || '—'} vs ${x.them.map(esc).join('/') || '—'}${x.cov.length ? ` <span class="k">— ${x.cov.map(esc).join(', ')}</span>` : ''}${x.note ? ` <span class="k">(${esc(x.note)})</span>` : ''}</p>`).join('');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Practice plan ${esc(P.date)}</title><style>
 @page{size:A4;margin:12mm 12mm 14mm}*{box-sizing:border-box}body{font:600 12.5px/1.45 "Helvetica Neue",Arial,sans-serif;color:#1d3461;margin:0}
 .hd{display:flex;align-items:center;justify-content:space-between}.hd img{width:70px;height:70px;object-fit:contain}
