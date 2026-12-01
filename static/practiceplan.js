@@ -14,7 +14,10 @@
   const set = () => ST?.ppset?.main || { id: 'main', nick: {}, extra: [], calls: {} };
   const nick = (n) => set().nick?.[n] || n.split(' ').slice(-1)[0];
   const games = () => [...(SEED.el?.games || []).map((g) => ({ ...g, comp: 'EuroLeague', k: 'el:' + g.c })), ...(SEED.il?.games || []).map((g) => ({ ...g, comp: 'Winner League', k: 'il:' + g.c }))].sort((a, b) => a.date.localeCompare(b.date));
-  const blank = () => { const g = games()[0]; return { id: uid('P'), date: today(), start: '10:30', subject: '', opp: g?.k || '', teaching: '', roster: Object.fromEntries(roster().map((n) => [n, 'A'])), blocks: [{ id: uid('b'), title: 'Warm-up', min: 10, notes: '', calls: [], a: [], b: [] }], sections: [], use: {}, match: [], notes: '' }; };
+  const blank = () => { const g = games()[0]; return { id: uid('P'), date: today(), start: '10:30', subject: '', opp: g?.k || '', teaching: '', roster: Object.fromEntries(roster().map((n) => [n, 'A'])), blocks: [{ id: uid('b'), title: 'Warm-up', min: 10, notes: '', calls: [], tm: null }], sections: [], use: {}, match: [], notes: '' }; };
+  // teams on a block: tm = [{ p: [players], s: [subs] }, …], tn = number of teams (2–3), ts = players per team (4 or 5)
+  const teamsOf = (b) => { if (!b.tm) { b.tm = [{ p: b.a || [], s: [] }, { p: b.b || [], s: [] }]; delete b.a; delete b.b; } b.tn ||= 2; b.ts ||= 5; while (b.tm.length < b.tn) b.tm.push({ p: [], s: [] }); return b.tm.slice(0, b.tn); };
+  const hasTeams = (b) => teamsOf(b).some((t) => t.p.length || t.s.length);
   const mins = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }, hhmm = (x) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
   async function persist(mut, m) { msg = 'Saving…'; paint(); try { ST = await S.save(mut, m); msg = '✓ Saved for the whole staff'; dirty = false; } catch (e) { msg = 'Not saved: ' + e.message; } paint(); }
   const savePlan = () => { const x = { ...P, by: WHO || 'Staff', updatedAt: nowIso() }; return persist((pl) => { pl.practice ||= {}; pl.practice[x.id] = x; }, 'Practice plan'); };
@@ -26,7 +29,12 @@
     const g = games().find((x) => x.k === P.opp), active = roster().filter((n) => (P.roster[n] || 'A') === 'A');
     const groups = STATUS.filter(([k]) => k !== 'A').map(([k, l]) => [l, roster().filter((n) => P.roster[n] === k)]).filter(([, L]) => L.length);
     let t = mins(P.start); const total = P.blocks.reduce((a, b) => a + (+b.min || 0), 0);
-    const chipsSel = (sel, field, i) => `<div class="pp-team">${active.map((n) => `<button type="button" class="pp-mini${sel.includes(n) ? ' on' : ''}" data-team="${field}" data-i="${i}" data-n="${esc(n)}">${esc(nick(n))}</button>`).join('')}</div>`;
+    const teamEd = (b, i) => { const T = teamsOf(b), where = (n) => { for (let k = 0; k < T.length; k++) { if (T[k].p.includes(n)) return [k, 'p']; if (T[k].s.includes(n)) return [k, 's']; } return null; };
+      return `<div class="pp-tctl no-print"><span>Teams</span>${[2, 3].map((n) => `<button type="button" class="pp-mini${b.tn === n ? ' on' : ''}" data-tn="${i}" data-v="${n}">${n}</button>`).join('')}<span>Players per team</span>${[4, 5].map((n) => `<button type="button" class="pp-mini${b.ts === n ? ' on' : ''}" data-ts="${i}" data-v="${n}">${n}</button>`).join('')}<button type="button" class="pp-t" data-auto="${i}">Auto-split</button><button type="button" class="pp-t" data-tclear="${i}">Clear</button>${b.tn === 3 && active.length < 15 ? `<span class="muted small">3 teams of ${b.ts} need ${3 * b.ts} players — ${active.length} active</span>` : ''}</div>
+<div class="pp-tgrid" style="--n:${b.tn}">${T.map((t, k) => `<div class="pp-tcol"><h4>Team ${k + 1} <small class="${t.p.length > b.ts ? 'neg' : t.p.length === b.ts ? 'pos' : ''}">${t.p.length}/${b.ts}</small></h4>
+<div class="pp-team">${active.map((n) => { const w = where(n), on = w && w[0] === k; return `<button type="button" class="pp-mini${on && w[1] === 'p' ? ' on' : on ? ' sub' : w ? ' taken' : ''}" data-tp="${i}" data-k="${k}" data-n="${esc(n)}" title="Tap: player → sub → off">${esc(nick(n))}${on && w[1] === 's' ? ' (sub)' : ''}</button>`; }).join('')}</div></div>`).join('')}</div>
+<p class="muted small no-print">Tap a name once to put him in the team, again to make him a sub, a third time to take him out. A player can be in one team only.</p>`; };
+    const teamView = (b) => `<div class="pp-tgrid view" style="--n:${b.tn || 2}">${teamsOf(b).map((t, k) => `<div><h4>Team ${k + 1} (${t.p.length})</h4><p>${t.p.map((n) => esc(nick(n))).join(', ') || '–'}</p>${t.s.length ? `<p class="pp-subs">Subs: ${t.s.map((n) => esc(nick(n))).join(', ')}</p>` : ''}</div>`).join('')}</div>`;
     const lib = set().calls || {};
     return `<div class="pp-paper" id="pp-print">
 <header class="pp-head"><img src="hapoel-crest.png" alt="" class="pp-crest"><h1>HAPOEL TEL AVIV <span>PRACTICE PLAN</span></h1></header>
@@ -43,8 +51,8 @@ ${P.blocks.map((b, i) => { const from = t; t += +b.min || 0; return `<article cl
 <div class="pp-bmain"><input class="pp-btitle" data-b="${i}" data-bf="title" value="${esc(b.title)}" placeholder="Write the drill name…">
 <textarea rows="2" data-b="${i}" data-bf="notes" placeholder="Points of emphasis, rules, details…">${esc(b.notes)}</textarea>
 ${b.calls.length ? `<div class="pp-calls">${b.calls.map((c, j) => `<span class="pp-call">${esc(c)}<button type="button" data-rmcall="${i}:${j}" aria-label="Remove">×</button></span>`).join('')}</div>` : ''}
-<div class="pp-tools no-print"><button type="button" class="pp-t" data-teams="${i}">${b.a.length || b.b.length ? 'Teams ✓' : '＋ Teams'}</button><button type="button" class="pp-t" data-addcall="${i}">＋ Calls</button><button type="button" class="pp-t" data-up="${i}" aria-label="Move up">↑</button><button type="button" class="pp-t" data-down="${i}" aria-label="Move down">↓</button><button type="button" class="pp-t" data-dup="${i}">Duplicate</button><button type="button" class="pp-t" data-savedrill="${i}">☆ Save to my drills</button><button type="button" class="pp-t del" data-del="${i}">Delete</button></div>
-${b.showTeams || b.a.length || b.b.length ? `<div class="pp-teams"><div><h4>Team 1 (${b.a.length})</h4>${b.showTeams ? chipsSel(b.a, 'a', i) : ''}<p>${b.a.map((n) => esc(nick(n))).join(', ')}</p></div><div><h4>Team 2 (${b.b.length})</h4>${b.showTeams ? chipsSel(b.b, 'b', i) : ''}<p>${b.b.map((n) => esc(nick(n))).join(', ')}</p></div></div>` : ''}
+<div class="pp-tools no-print"><button type="button" class="pp-t" data-teams="${i}">${hasTeams(b) ? (b.showTeams ? 'Done ✓' : 'Teams ✓ edit') : '＋ Teams'}</button><button type="button" class="pp-t" data-addcall="${i}">＋ Calls</button><button type="button" class="pp-t" data-up="${i}" aria-label="Move up">↑</button><button type="button" class="pp-t" data-down="${i}" aria-label="Move down">↓</button><button type="button" class="pp-t" data-dup="${i}">Duplicate</button><button type="button" class="pp-t" data-savedrill="${i}">☆ Save to my drills</button><button type="button" class="pp-t del" data-del="${i}">Delete</button></div>
+${b.showTeams ? teamEd(b, i) : hasTeams(b) ? teamView(b) : ''}
 ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).length).map((c) => `<div><h5>${esc(c)}</h5>${lib[c].map((x) => `<button type="button" class="pp-mini${b.calls.includes(x) ? ' on' : ''}" data-pickcall="${i}" data-call="${esc(x)}">${esc(x)}</button>`).join('')}</div>`).join('') || '<p class="muted small">Your calls library is empty — add calls below (“Calls library”).</p>'}<input type="text" placeholder="Or type a call and press Enter" data-typecall="${i}"></div>` : ''}
 </div></article>`; }).join('')}
 <div class="pp-addrow no-print"><button type="button" class="pp-big" data-tpl="" data-m="10">＋ Add a drill (write your own)</button><span>or quick:</span>${TEMPL.map(([n, m]) => `<button type="button" class="pp-mini" data-tpl="${esc(n)}" data-m="${m}">${esc(n)}</button>`).join('')}${(set().drills || []).length ? `<span>My drills:</span>${set().drills.map((x, j) => `<button type="button" class="pp-mini mine" data-mydrill="${j}">${esc(x.title)} · ${x.min}′</button>`).join('')}` : ''}</div></section>
@@ -106,15 +114,22 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
     if (d.secdel != null) { P.sections.splice(+d.secdel, 1); touch(); paint(); return; }
     if (d.secup != null && +d.secup > 0) { const i = +d.secup; [P.sections[i - 1], P.sections[i]] = [P.sections[i], P.sections[i - 1]]; touch(); paint(); return; }
     if (d.secdown != null && +d.secdown < P.sections.length - 1) { const i = +d.secdown; [P.sections[i + 1], P.sections[i]] = [P.sections[i], P.sections[i + 1]]; touch(); paint(); return; }
-    if (d.mydrill != null) { const x = set().drills[+d.mydrill]; P.blocks.push({ id: uid('b'), title: x.title, min: x.min, notes: x.notes || '', calls: [...(x.calls || [])], a: [], b: [] }); touch(); paint(); return; }
+    if (d.mydrill != null) { const x = set().drills[+d.mydrill]; P.blocks.push({ id: uid('b'), title: x.title, min: x.min, notes: x.notes || '', calls: [...(x.calls || [])], tm: null }); touch(); paint(); return; }
     if (d.savedrill != null) { const x = B(d.savedrill); if (!x.title.trim()) { alert('Write the drill name first.'); return; } saveSet((st0) => { st0.drills = [...(st0.drills || []).filter((y) => y.title !== x.title), { title: x.title, min: x.min, notes: x.notes, calls: x.calls }]; }); return; }
-    if (d.tpl != null) { P.blocks.push({ id: uid('b'), title: d.tpl, min: +d.m, notes: '', calls: [], a: [], b: [] }); touch(); paint(); const k = P.blocks.length - 1; const el0 = app.querySelector(`[data-b="${k}"][data-bf="${d.tpl ? 'notes' : 'title'}"]`); el0?.focus(); el0?.scrollIntoView({ block: 'center' }); return; }
+    if (d.tpl != null) { P.blocks.push({ id: uid('b'), title: d.tpl, min: +d.m, notes: '', calls: [], tm: null }); touch(); paint(); const k = P.blocks.length - 1; const el0 = app.querySelector(`[data-b="${k}"][data-bf="${d.tpl ? 'notes' : 'title'}"]`); el0?.focus(); el0?.scrollIntoView({ block: 'center' }); return; }
     if (d.up != null && +d.up > 0) { const i = +d.up; [P.blocks[i - 1], P.blocks[i]] = [P.blocks[i], P.blocks[i - 1]]; touch(); paint(); return; }
     if (d.down != null && +d.down < P.blocks.length - 1) { const i = +d.down; [P.blocks[i + 1], P.blocks[i]] = [P.blocks[i], P.blocks[i + 1]]; touch(); paint(); return; }
     if (d.dup != null) { const i = +d.dup; P.blocks.splice(i + 1, 0, { ...structuredClone(P.blocks[i]), id: uid('b') }); touch(); paint(); return; }
     if (d.del != null) { P.blocks.splice(+d.del, 1); touch(); paint(); return; }
     if (d.teams != null) { const x = B(d.teams); x.showTeams = !x.showTeams; paint(); return; }
-    if (d.team) { const x = B(d.i), arr = x[d.team], other = x[d.team === 'a' ? 'b' : 'a'], k = arr.indexOf(d.n); if (k >= 0) arr.splice(k, 1); else { arr.push(d.n); const o = other.indexOf(d.n); if (o >= 0) other.splice(o, 1); } touch(); paint(); return; }
+    if (d.tn != null) { const x = B(d.tn); teamsOf(x); x.tn = +d.v; teamsOf(x); x.tm = x.tm.slice(0, Math.max(x.tn, x.tm.filter((t) => t.p.length || t.s.length).length)); if (x.tn === 2 && x.tm[2]) { x.tm[2].p.concat(x.tm[2].s).forEach((n) => x.tm[1].s.push(n)); x.tm.length = 2; } touch(); paint(); return; }
+    if (d.ts != null) { const x = B(d.ts); x.ts = +d.v; for (const t of teamsOf(x)) while (t.p.length > x.ts) t.s.unshift(t.p.pop()); touch(); paint(); return; }
+    if (d.tclear != null) { const x = B(d.tclear); x.tm = teamsOf(x).map(() => ({ p: [], s: [] })); touch(); paint(); return; }
+    if (d.auto != null) { const x = B(d.auto), act = roster().filter((n) => (P.roster[n] || 'A') === 'A'), T = teamsOf(x).map(() => ({ p: [], s: [] }));
+      act.forEach((n, j) => { const k = j % x.tn; if (T[k].p.length < x.ts) T[k].p.push(n); else T[j % x.tn].s.push(n); }); x.tm = T; touch(); paint(); return; }
+    if (d.tp != null) { const x = B(d.tp), T = teamsOf(x), k = +d.k, n = d.n; let state = T[k].p.includes(n) ? 'p' : T[k].s.includes(n) ? 's' : null;
+      for (const t of x.tm) { t.p = t.p.filter((y) => y !== n); t.s = t.s.filter((y) => y !== n); }
+      if (!state) T[k].p.push(n); else if (state === 'p') T[k].s.push(n); touch(); paint(); return; }
     if (d.addcall != null) { const x = B(d.addcall); x.pick = !x.pick; paint(); return; }
     if (d.pickcall != null) { const x = B(d.pickcall), k = x.calls.indexOf(d.call); if (k >= 0) x.calls.splice(k, 1); else x.calls.push(d.call); touch(); paint(); return; }
     if (d.rmcall) { const [i, j] = d.rmcall.split(':').map(Number); B(i).calls.splice(j, 1); touch(); paint(); return; }
@@ -132,7 +147,7 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
     let t = mins(P.start); const total = P.blocks.reduce((a, b) => a + (+b.min || 0), 0), N = (n) => esc(nick(n));
     const [y, m, d] = String(P.date || '').split('-'), crest = new URL('hapoel-crest.png', location.href).href;
     const nl = (x) => esc(x).replace(/\n/g, '<br>');
-    const blocks = P.blocks.map((b) => { const from = t; t += +b.min || 0; return `<div class="blk"><div class="tm"><b>${hhmm(from)}</b><span>${b.min} min</span></div><div class="bd"><div class="tt">${esc(b.title || 'Drill')}</div>${b.notes ? `<div class="nt">${nl(b.notes)}</div>` : ''}${b.calls.length ? `<div class="cl"><span>Calls:</span> ${b.calls.map(esc).join(', ')}</div>` : ''}${b.a.length || b.b.length ? `<div class="tms"><div><span>Team 1:</span> ${b.a.map(N).join(', ')}</div><div><span>Team 2:</span> ${b.b.map(N).join(', ')}</div></div>` : ''}</div></div>`; }).join('');
+    const blocks = P.blocks.map((b) => { const from = t; t += +b.min || 0; return `<div class="blk"><div class="tm"><b>${hhmm(from)}</b><span>${b.min} min</span></div><div class="bd"><div class="tt">${esc(b.title || 'Drill')}</div>${b.notes ? `<div class="nt">${nl(b.notes)}</div>` : ''}${b.calls.length ? `<div class="cl"><span>Calls:</span> ${b.calls.map(esc).join(', ')}</div>` : ''}${hasTeams(b) ? `<div class="tms">${teamsOf(b).map((tt, k) => `<div><span>Team ${k + 1}:</span> ${tt.p.map(N).join(', ') || '–'}${tt.s.length ? ` <span>(subs: ${tt.s.map(N).join(', ')})</span>` : ''}</div>`).join('')}</div>` : ''}</div></div>`; }).join('');
     const use = CATS.filter((c) => (P.use[c] || []).length).map((c) => `<p><span class="k">${esc(c)} –</span> ${P.use[c].map(esc).join(', ')}</p>`).join('');
     const match = P.match.filter((x) => x[0] || x[1]).map((x) => `<p>${N(x[0] || '—')} vs ${esc(x[1] || '—')}</p>`).join('');
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Practice plan ${esc(P.date)}</title><style>
@@ -143,7 +158,7 @@ h1{flex:1;text-align:center;margin:0;font:italic 900 34px/1 Impact,"Arial Black"
 .body{border-left:2px solid #d7182a;padding:6px 0 0 12px;margin-left:2px}
 p{margin:2px 0}.red{color:#d7182a}.k{color:#1d3461}.sec{margin-top:12px}.sec h2{font-size:14px;margin:0 0 3px;color:#1d3461}.sec p{color:#d7182a}
 .blk{display:flex;gap:10px;padding:5px 0;border-bottom:1px solid #eef0f4;break-inside:avoid}.tm{width:62px;flex:none;text-align:center;background:#f4f5f8;border-radius:6px;padding:4px 2px}.tm b{display:block;font-size:13px}.tm span{font-size:10.5px;color:#d7182a}
-.tt{color:#d7182a;font-weight:800;text-transform:uppercase}.nt{color:#1d3461}.cl{color:#d7182a}.cl span,.tms span{color:#1d3461}.tms{display:flex;gap:24px;color:#d7182a}
+.tt{color:#d7182a;font-weight:800;text-transform:uppercase}.nt{color:#1d3461}.cl{color:#d7182a}.cl span,.tms span{color:#1d3461}.tms{display:flex;flex-wrap:wrap;gap:4px 24px;color:#d7182a}
 .ft{position:fixed;bottom:0;right:0;font-size:9px;color:#8a94a6}</style></head><body>
 <div class="hd"><span style="width:70px"></span><h1>HAPOEL TEL AVIV PRACTICE PLAN</h1><img src="${crest}"></div>
 <div class="meta"><span>Practice Date: <b>${d || ''} / ${m || ''} / ${y || ''}</b></span><span>Start: <b>${esc(P.start)}</b> (${total} min)</span><span>Subject: <b>${esc(P.subject || '')}</b></span>${g ? `<span>Next: <b>${g.home ? 'vs' : '@'} ${esc(g.opp)}</b></span>` : ''}</div>
