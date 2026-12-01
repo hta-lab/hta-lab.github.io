@@ -61,7 +61,7 @@
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'hta-signout'; b.textContent = 'Sign out';
     b.style.cssText = 'border:1px solid rgba(255,255,255,.6);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;font:600 12px/1 Inter,system-ui,sans-serif;cursor:pointer;margin-left:6px';
-    b.addEventListener('click', () => { set(STORE, null); set('hta-site-user', null); location.reload(); });
+    b.addEventListener('click', () => { set(STORE, null); set('hta-site-user', null); set('hta-photo-key', null); location.reload(); });
     (nav || document.body).appendChild(b);
   }
 

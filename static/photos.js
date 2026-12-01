@@ -3,8 +3,9 @@
 (() => {
   'use strict';
   const me = document.currentScript; if (!me) return;
-  let raw = null; try { raw = sessionStorage.getItem('hta-internal-key'); } catch { /* private mode */ }
+  let raw = null; try { raw = sessionStorage.getItem('hta-internal-key') || localStorage.getItem('hta-photo-key'); } catch { /* private mode */ }
   if (!raw) return; // locked: nothing to show
+  try { if (sessionStorage.getItem('hta-internal-key')) localStorage.setItem('hta-photo-key', raw); } catch { /* private mode */ }
   const base = new URL('.', me.src).href;
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const key = (n) => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
@@ -13,13 +14,13 @@
   async function photo(k) {
     if (mem.has(k)) return mem.get(k);
     const job = (async () => {
-      try { const c = sessionStorage.getItem('hta-ph:' + k); if (c) { const [s0, v] = JSON.parse(c); if (v || s0 === slot) return v || null; } } catch { /* ignore */ }
+      try { const c = sessionStorage.getItem('hta-ph:' + k); if (c) { const [, v] = JSON.parse(c); if (v) return v; } } catch { /* ignore */ }
       let out = null;
       for (const id of MAP[k]?.ids || []) {
         try { const r = await fetch(`https://raw.githubusercontent.com/${CFG.repo}/${CFG.branch || 'main'}/scouting/photos/${id}.enc?t=${slot}`, { cache: 'no-store' }); if (!r.ok) continue;
           const o = JSON.parse(await r.text()); out = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, K, unb64(o.ct)))).data || null; if (out) break; } catch { /* try next */ }
       }
-      try { sessionStorage.setItem('hta-ph:' + k, JSON.stringify([slot, out])); } catch { /* full */ }
+      try { if (out) sessionStorage.setItem('hta-ph:' + k, JSON.stringify([slot, out])); } catch { /* full */ }
       return out;
     })();
     mem.set(k, job); return job;
@@ -46,7 +47,13 @@
     for (const [k, v] of Object.entries(MAP)) for (const p of v.pages) pageKey.set(p, k);
     // 3. the player's own page: a large photo in the header
     const here = location.pathname.replace(/^.*?\/((il\/)?player-[^/]+\.html)$/, '$1'), mine = pageKey.get(here);
-    if (mine) photo(mine).then((src) => { const wrap = document.querySelector('.cover .wrap') || document.querySelector('.cover'); if (src && wrap && !wrap.querySelector('.ph-hero')) { const i = new Image(); i.src = src; i.alt = MAP[mine].n; i.className = 'ph-hero'; wrap.prepend(i); wrap.classList.add('has-ph'); } });
+    if (mine) photo(mine).then((src) => {
+      if (!src || document.querySelector('.ph-hero')) return;
+      const i = new Image(); i.src = src; i.alt = MAP[mine].n; i.className = 'ph-hero';
+      const side = document.querySelector('.cover .side');
+      if (side) { side.dataset.n = side.textContent.trim(); side.textContent = ''; side.classList.add('has-ph'); side.removeAttribute('aria-hidden'); side.append(i); }
+      else { const wrap = document.querySelector('.cover .wrap') || document.querySelector('.cover'); if (wrap) wrap.prepend(i); }
+    });
     decorate(document);
     let t = null; new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => decorate(document), 150); }).observe(document.body, { childList: true, subtree: true });
   }

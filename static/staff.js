@@ -21,7 +21,7 @@
   }
   async function encryptJson(key, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj)))); return JSON.stringify({ v: 1, iv: b64(iv), ct: b64(ct) }); }
   async function decryptJson(key, text) { const o = JSON.parse(text); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.ct)))); }
-  async function saveKey(key) { try { sessionStorage.setItem(SESSION, b64(new Uint8Array(await crypto.subtle.exportKey('raw', key)))); } catch { /* private mode */ } }
+  async function saveKey(key) { try { const raw = b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))); sessionStorage.setItem(SESSION, raw); localStorage.setItem('hta-photo-key', raw); } catch { /* private mode */ } }
   async function loadKey() { try { const raw = sessionStorage.getItem(SESSION); return raw ? crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt', 'decrypt']) : null; } catch { return null; } }
   async function keyOk(key) {
     try { const list = await (await fetch(ROOT + 'internal/index.json', { cache: 'no-store' })).json(); if (!list.length) return true; await decryptJson(key, await (await fetch(ROOT + 'internal/' + encodeURIComponent(list[0]), { cache: 'no-store' })).text()); return true; } catch { return false; }

@@ -55,7 +55,7 @@
     return JSON.stringify({ v: 2, iv: b64(iv), ct: b64(ct) });
   }
   async function decryptJson(key, text) { const o = JSON.parse(text); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, key, unb64(o.ct)))); }
-  async function saveKey(key) { try { sessionStorage.setItem(SESSION, b64(new Uint8Array(await crypto.subtle.exportKey('raw', key)))); } catch { /* private mode */ } }
+  async function saveKey(key) { try { const raw = b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))); sessionStorage.setItem(SESSION, raw); localStorage.setItem('hta-photo-key', raw); } catch { /* private mode */ } }
   async function loadKey() { try { const raw = sessionStorage.getItem(SESSION); return raw ? crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt', 'decrypt']) : null; } catch { return null; } }
   /** Checks a key against the encrypted internal documents (so a typo can never create a second database). */
   async function keyMatchesInternal(key) {

@@ -59,9 +59,9 @@
   async function listFiles() { try { const r = await fetch('internal/index.json', { cache: 'no-store' }); return r.ok ? await r.json() : []; } catch { return []; } }
   async function fetchText(name) { const r = await fetch('internal/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error('missing'); return r.text(); }
   async function fetchBuf(name) { const r = await fetch('internal/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error('missing ' + name); return r.arrayBuffer(); }
-  async function saveKey(key) { try { sessionStorage.setItem(SESSION, b64(new Uint8Array(await crypto.subtle.exportKey('raw', key)))); } catch { /* private mode */ } }
+  async function saveKey(key) { try { const raw = b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))); sessionStorage.setItem(SESSION, raw); localStorage.setItem('hta-photo-key', raw); } catch { /* private mode */ } }
   async function loadKey() { try { const raw = sessionStorage.getItem(SESSION); return raw ? crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', true, ['encrypt', 'decrypt']) : null; } catch { return null; } }
-  const forget = () => { try { sessionStorage.removeItem(SESSION); } catch { /* ignore */ } };
+  const forget = () => { try { sessionStorage.removeItem(SESSION); localStorage.removeItem('hta-photo-key'); } catch { /* ignore */ } };
   const getToken = () => { try { return localStorage.getItem(TOKEN) || ''; } catch { return ''; } };
   const setToken = (t) => { try { t ? localStorage.setItem(TOKEN, t) : localStorage.removeItem(TOKEN); } catch { /* ignore */ } };
   async function checkKey(key, files) { if (!files.length) return true; try { await decryptJson(key, await fetchText(files[0])); return true; } catch { return false; } }
