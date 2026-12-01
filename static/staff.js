@@ -50,9 +50,9 @@
     const commit = await gh('/git/commits', { method: 'POST', body: JSON.stringify({ message, tree: tree.sha, parents: [ref.object.sha] }) });
     await gh('/git/refs/heads/' + branch, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha }) });
   }
-  const empty = () => ({ v: 1, avail: {}, keys: {}, goals: {}, chal: {}, pnotes: {}, plans: {}, assign: {}, shoot: {}, events: {} });
+  const empty = () => ({ v: 1, avail: {}, keys: {}, goals: {}, chal: {}, pnotes: {}, plans: {}, assign: {}, shoot: {}, events: {}, practice: {}, ppset: {} });
   /** Record by record, the newest change wins (each record carries updatedAt). */
-  function merge(a, b) { const o = empty(); for (const k of ['avail', 'keys', 'goals', 'chal', 'pnotes', 'plans', 'assign', 'shoot', 'events']) { const ids = new Set([...Object.keys(a[k] || {}), ...Object.keys(b[k] || {})]); for (const id of ids) { const x = a[k]?.[id], y = b[k]?.[id]; o[k][id] = !x ? y : !y ? x : (x.updatedAt || '') >= (y.updatedAt || '') ? x : y; } } return o; }
+  function merge(a, b) { const o = empty(); for (const k of ['avail', 'keys', 'goals', 'chal', 'pnotes', 'plans', 'assign', 'shoot', 'events', 'practice', 'ppset']) { const ids = new Set([...Object.keys(a[k] || {}), ...Object.keys(b[k] || {})]); for (const id of ids) { const x = a[k]?.[id], y = b[k]?.[id]; o[k][id] = !x ? y : !y ? x : (x.updatedAt || '') >= (y.updatedAt || '') ? x : y; } } return o; }
 
   let KEY = null, PLAN = null, readyP = null;
   const listeners = [];

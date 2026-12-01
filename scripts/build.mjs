@@ -3956,13 +3956,17 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
     const up = upcoming.filter((u) => u.h.code === HC || u.a.code === HC).slice(0, 6).map((u) => { const oc = u.h.code === HC ? u.a.code : u.h.code, O = teams.find((t) => t.code === oc); const ON = O ? titleCase(O.name) : oc;
       const cf = INS?.GM?.closingFive(oc)?.ids || [], ks = keysFor(oc).map((k) => keyText(k, ON).replace(/<[^>]+>/g, ''));
       const top = players.filter((p) => p.team === oc && p.gp >= 2).sort((a, b) => b.ppg - a.ppg).slice(0, 5).map((p) => `${p.name} ${p.ppg.toFixed(1)} pts`);
-      return { c: Number(u.c), date: String(u.utc || '').slice(0, 10), home: u.h.code === HC, opp: ON, code: oc, keys: ks, close: cf.map((id) => NM.get(id) || id), top }; });
+      return { c: Number(u.c), date: String(u.utc || '').slice(0, 10), home: u.h.code === HC, opp: ON, code: oc, keys: ks, close: cf.map((id) => NM.get(id) || id), top, oppRoster: players.filter((p) => p.team === oc && p.gp >= 1).sort((a, b) => b.totalMin - a.totalMin).map((p) => [p.name, String(posOf.get(p.id) || '').slice(0, 1).toUpperCase()]) }; });
     const roster = HP.filter((p) => p.gp).sort((a, b) => b.totalMin - a.totalMin).map((p) => [p.name, p.totals.fta >= 5 ? +(100 * p.totals.ftm / p.totals.fta).toFixed(1) : null, p.totals.fga3 >= 5 ? +(100 * p.totals.fgm3 / p.totals.fga3).toFixed(1) : null]);
     writeFileSync(join(OUT, 'plan-seed.json'), JSON.stringify({ league: LEAGUE, comp: lgName, games: up, roster }));
     if (IS_EL) writePage('staff-room.html', 'Staff room', `<div id="sr-app"><p class="muted">Loading…</p></div>`, HOME,
       cover({ kicker: 'Staff only', title: 'Staff room', lede: 'Game plans for the next opponents, scouting assignments, practice shooting and the staff calendar — encrypted with the team password and shared with the whole staff.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="staffroom.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/staffroom.js', join(OUT, 'staffroom.js'));
+    if (IS_EL) writePage('practice-plan.html', 'Practice plan', `<div id="pp-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Staff only', title: 'Practice plan', lede: 'Build the practice: who is available, the drills and times, the teams, the calls and the matchups — save it for the staff and print it.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="practiceplan.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/practiceplan.js', join(OUT, 'practiceplan.js'));
   }
   console.log('✓ Night batch 2 pages');
   return true;
