@@ -67,17 +67,21 @@
 
   function loginScreen(msg) {
     document.body.innerHTML = `<style>
-.hl-wrap{min-height:100vh;display:grid;place-items:center;background:#0b0b0c;font-family:Inter,system-ui,sans-serif;padding:20px}
-.hl-card{width:100%;max-width:360px;background:#fff;border-radius:14px;padding:28px 26px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
-.hl-card h1{margin:0 0 4px;font:800 28px/1 'Barlow Condensed',Inter,sans-serif;letter-spacing:.04em;color:#c8102e}
-.hl-card p{margin:0 0 18px;color:#666;font-size:14px}
-.hl-card label{display:block;font-size:12px;font-weight:600;color:#333;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.05em}
-.hl-card input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #ccc;border-radius:8px;font-size:16px}
-.hl-card button{width:100%;margin-top:18px;padding:12px;border:0;border-radius:8px;background:#c8102e;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.hl-wrap{min-height:100vh;display:grid;place-items:center;font-family:Inter,system-ui,sans-serif;padding:20px;background:radial-gradient(900px 500px at 85% -10%,rgba(255,255,255,.12),transparent 60%),linear-gradient(135deg,#0d0e10 0%,#17181c 52%,#a3101e 52.2%,#d7182a 100%);position:relative;overflow:hidden}
+.hl-wrap:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.2px);background-size:22px 22px;-webkit-mask-image:linear-gradient(90deg,transparent 40%,#000);mask-image:linear-gradient(90deg,transparent 40%,#000);pointer-events:none}
+.hl-card{position:relative;width:100%;max-width:380px;background:#fff;border-radius:22px;padding:32px 28px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.hl-mark{width:52px;height:52px;border-radius:14px;background:#d7182a;color:#fff;display:grid;place-items:center;margin-bottom:14px}
+.hl-card h1{margin:0 0 4px;font:900 34px/1 'Barlow Condensed',Inter,sans-serif;letter-spacing:.02em;color:#14161b}
+.hl-card p{margin:0 0 18px;color:#5d6270;font-size:14px}
+.hl-card label{display:block;font-size:12px;font-weight:700;color:#3c414c;margin:14px 0 5px;text-transform:uppercase;letter-spacing:.06em}
+.hl-card input{width:100%;box-sizing:border-box;padding:12px 14px;border:1.5px solid #e1e4ea;border-radius:12px;font-size:16px;outline:none}
+.hl-card input:focus{border-color:#d7182a;box-shadow:0 0 0 4px rgba(215,24,42,.12)}
+.hl-card button{width:100%;margin-top:20px;padding:14px;border:0;border-radius:12px;background:#d7182a;color:#fff;font-weight:800;font-size:15px;cursor:pointer;letter-spacing:.02em}
+.hl-card button:hover{background:#a3101e}
 .hl-card button[disabled]{opacity:.6;cursor:wait}
-.hl-err{color:#c8102e;font-size:13px;min-height:1.2em;margin-top:10px}
+.hl-err{color:#d7182a;font-size:13px;min-height:1.2em;margin-top:10px}
 </style><div class="hl-wrap"><form class="hl-card" autocomplete="on">
-<h1>HTA LAB</h1><p>Hapoel Tel Aviv basketball staff. Sign in to continue.</p>
+<div class="hl-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2v20M5 5c3 3 3 11 0 14M19 5c-3 3-3 11 0 14"/></svg></div><h1>HTA LAB</h1><p>Hapoel Tel Aviv basketball staff. Sign in to continue.</p>
 <label for="hl-u">Username</label><input id="hl-u" name="username" autocomplete="username" autocapitalize="none" required value="${(get('hta-site-user') || '').replace(/"/g, '')}">
 <label for="hl-p">Password</label><input id="hl-p" name="password" type="password" autocomplete="current-password" required>
 <button type="submit">Sign in</button><div class="hl-err" role="alert">${msg || ''}</div></form></div>`;
