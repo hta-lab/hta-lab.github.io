@@ -3499,7 +3499,7 @@ ${cf ? `<li>Closing five (most minutes in the last 5 minutes of 4th quarters): <
 ${tf ? `<li>Most-used five: ${tf.map((id) => esc(nmP(id))).join(', ')}.</li>` : ''}</ul>
 <p class="muted small"><a href="coach-habits.html">Their coach’s habits</a> · <a href="game-management.html">Game management</a> · <a href="matchup-planner.html">Matchup planner</a></p></section>
 ${rot ? `<section class="card"><h2>When they rest their players</h2>${restStrip(rot)}</section>` : ''}
-${oppScheduleHtml(t.code, upcoming.find((u) => (u.h.code === t.code || u.a.code === t.code) && (u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE))?.utc?.slice(0, 10))}${oppAlertsHtml(t.code)}${oppFirst5Html(t.code)}${oppRotationGridHtml(t.code)}${oppHistoryHtml(t.code)}${coachVsHtml(t.code)}${oppFtHtml(t.code)}${oppDefenseHtml(t.code)}${(() => { let N = {}; try { N = IS_EL ? JSON.parse(readFileSync('media/player-notes-el.json', 'utf8')) : {}; } catch { N = {}; } const L = R.filter((p) => N[p.id]?.bullets?.length); return L.length ? `<section class="card pdf-break" id="their-notes"><h2>Their players — scouting notes</h2><div class="notes-grid">${L.map((p) => `<div><h3>${esc(p.name)} <span class="muted small">${p.mpg.toFixed(1)} min · ${p.ppg.toFixed(1)} pts</span></h3><ul>${N[p.id].bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>`).join('')}</div><p class="muted small">From media research and this season’s numbers — see <a href="characteristics.html?team=${esc(t.code)}">Player characteristics</a>.</p></section>` : ''; })()}
+${oppScheduleHtml(t.code, upcoming.find((u) => (u.h.code === t.code || u.a.code === t.code) && (u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE))?.utc?.slice(0, 10))}${oppAlertsHtml(t.code)}${oppChangedHtml(t.code)}${oppFirst5Html(t.code)}${oppBestFivesHtml(t.code)}${oppLateHtml(t.code)}${oppRotationGridHtml(t.code)}${oppHistoryHtml(t.code)}${coachVsHtml(t.code)}${oppFtHtml(t.code)}${oppDefenseHtml(t.code)}${(() => { let N = {}; try { N = IS_EL ? JSON.parse(readFileSync('media/player-notes-el.json', 'utf8')) : {}; } catch { N = {}; } const L = R.filter((p) => N[p.id]?.bullets?.length); return L.length ? `<section class="card pdf-break" id="their-notes"><h2>Their players — scouting notes</h2><div class="notes-grid">${L.map((p) => `<div><h3>${esc(p.name)} <span class="muted small">${p.mpg.toFixed(1)} min · ${p.ppg.toFixed(1)} pts</span></h3><ul>${N[p.id].bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul></div>`).join('')}</div><p class="muted small">From media research and this season’s numbers — see <a href="characteristics.html?team=${esc(t.code)}">Player characteristics</a>.</p></section>` : ''; })()}
 <p class="muted small">Written automatically from this season’s ${esc(LEAGUE === 'il' ? 'Winner League' : 'EuroLeague')} data after every round; the video staff add the clips.</p>`;
     writePage(`scouting-report-${safe(t.code)}.html`, `Scouting report — ${ON}`, body, HOME,
       cover({ kicker: 'Automatic scouting report', title: ON, lede: `${t.w}–${t.l} · ${ord(rk('ortg', 1))} offense, ${ord(rk('drtg', 0))} defense — identity, strengths and weaknesses, keys, players, late-game options and closing five.` }));
@@ -4078,6 +4078,45 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
 })();
 
 // ---------- opponent helpers 2: first 5 minutes, rotation map, form alerts, coach vs coach ----------
+// ---------- more opponent helpers: best fives, what changed since we met, the last minutes ----------
+function oppBestFivesHtml(oc) {
+  if (!PBP?.lineups) return '';
+  const HC = HAP_GAME_CODE, nm = (id) => (nameOf.get(id) || '').split(' ').slice(-1)[0];
+  const top = (c) => PBP.lineups.filter((l) => l.team === c && l.secs >= 240).sort((a, b) => b.secs - a.secs)[0];
+  const row = (l, who) => { if (!l) return `<tr><td>${who}</td><td colspan="4" class="muted">Not enough minutes together.</td></tr>`; const net = l.poss ? (100 * (l.pf - l.pa)) / l.poss : 0; return `<tr><td>${who}</td><td>${[...l.ids].map(nm).map(esc).join(' · ')}</td><td class="num">${(l.secs / 60).toFixed(0)}</td><td class="num">${l.pf}–${l.pa}</td><td class="num ${net >= 0 ? 'pos' : 'neg'}">${net >= 0 ? '+' : '−'}${Math.abs(net).toFixed(1)}</td></tr>`; };
+  const a = top(oc), b = HC ? top(HC) : null; if (!a && !b) return '';
+  return `<section class="card" id="best-fives"><h2>Their most-used five against ours</h2><div class="scroll"><table class="rtab"><thead><tr><th></th><th>Five</th><th class="num">Min</th><th class="num">Score</th><th class="num">Net / 100</th></tr></thead><tbody>${row(a, 'Them')}${row(b, 'Us')}</tbody></table></div><p class="muted small">All season, from the play-by-play (at least 4 minutes together).</p></section>`;
+}
+function oppChangedHtml(oc) {
+  const HC = HAP_GAME_CODE; if (!HC) return '';
+  const vs = games.filter((g) => (g.home.code === HC && g.away.code === oc) || (g.away.code === HC && g.home.code === oc)).sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!vs) return '';
+  const theirs = (g) => (g.home.code === oc ? g.home : g.away), ours = (g) => (g.home.code === HC ? g.home : g.away);
+  const since = games.filter((g) => (g.home.code === oc || g.away.code === oc) && g.date > vs.date).sort((a, b) => a.date.localeCompare(b.date));
+  const then = new Set(theirs(vs).players.filter((p) => p.min > 0).map((p) => p.id));
+  const recent = since.slice(-3), now = new Map(); for (const g of recent) for (const p of theirs(g).players) if (p.min > 0) now.set(p.id, (now.get(p.id) || 0) + p.min);
+  const nw = [...now.keys()].filter((id) => !then.has(id)), gone = recent.length ? [...then].filter((id) => !now.has(id)) : [];
+  const W = since.filter((g) => { const t = theirs(g), o = g.home.code === oc ? g.away : g.home; return t.score > o.score; }).length;
+  const lst = (L) => L.map((id) => `<a href="${playerHref(id)}">${esc(nameOf.get(id) || id)}</a>`).join(', ');
+  return `<section class="card" id="changed"><h2>What changed since we last played them</h2><p>Last meeting: <a href="${gameHref(vs.gameCode)}"><strong>${esc(fmtDate(vs.date))}</strong></a> — Hapoel ${ours(vs).score}–${theirs(vs).score} ${esc(theirs(vs).tv)} (${ours(vs).score > theirs(vs).score ? 'we won' : 'we lost'}).</p>
+<ul class="ud"><li>Their record since: <strong>${W}–${since.length - W}</strong>${since.length ? ` (${since.slice(-5).map((g) => { const t = theirs(g), o = g.home.code === oc ? g.away : g.home; return t.score > o.score ? 'W' : 'L'; }).join(' ')} last ${Math.min(5, since.length)})` : ''}</li>
+${nw.length ? `<li>Playing now, not against us: ${lst(nw)}</li>` : ''}${gone.length ? `<li>Played against us, not in their last ${recent.length} games: ${lst(gone)}</li>` : ''}${!nw.length && !gone.length && recent.length ? '<li>Same rotation as against us.</li>' : ''}</ul></section>`;
+}
+function oppLateHtml(oc) {
+  const X = perGames().filter((x) => x.g.home.code === oc || x.g.away.code === oc); if (!X.length) return '';
+  const sc = new Map(), last = new Map(); let pts = 0, ga = 0, close = 0, t3 = 0, ft = 0;
+  const secLeft = (p) => { const m = String(p[1] || '').match(/(\d+):(\d+)/); return m ? +m[1] * 60 + +m[2] : 0; };
+  for (const x of X) { const sd = x.g.home.code === oc ? 'H' : 'A'; let isClose = false;
+    for (const p of x.plays) { if (p[0] < 4) continue; const s = secLeft(p), diff = Math.abs(p[5] - p[6]); if (s > 180 || diff > 6) continue; isClose = true; if (p[2] !== sd) continue;
+      const v = p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0; if (v && p[3]) { sc.set(p[3], (sc.get(p[3]) || 0) + v); pts += v; if (v === 3) t3 += 3; if (v === 1) ft++; }
+      if (/^[23]FG[MA]$/.test(p[4]) && p[3]) { ga++; if (s <= 24 && diff <= 3) last.set(p[3], (last.get(p[3]) || 0) + 1); } }
+    if (isClose) close++; }
+  if (!close) return '';
+  const L = (M, n) => [...M.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([id, v]) => `<a href="${playerHref(id)}">${esc(nameOf.get(id) || id)}</a> (${v})`).join(', ');
+  return `<section class="card" id="late"><h2>The last 3 minutes of close games</h2><p class="muted">Their ${close} games with a margin of 6 or less inside the last 3 minutes (and overtime).</p><ul class="ud">
+<li>Their scorers: ${L(sc, 5) || '–'}</li><li>Points: <strong>${pts}</strong> — ${t3} from threes, ${ft} from free throws, on ${ga} shots</li>
+<li>Last shot (last 24 seconds, within 3): ${L(last, 4) || 'no such possession yet'}</li></ul></section>`;
+}
 function oppFirst5Html(oc) {
   const X = perGames().filter((x) => x.g.home.code === oc || x.g.away.code === oc); if (!X.length) return '';
   let pf = 0, pa = 0, good = { w: 0, l: 0 }, bad = { w: 0, l: 0 }; const sh = new Map();
@@ -4212,7 +4251,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
 <h3>Team numbers</h3>${compTable}<p class="muted small">Small numbers are league ranks. Green = Hapoel better.</p></section>
 <div id="avail-note" class="no-print"></div>
 ${rematchHtml(oc)}
-${oppAlertsHtml(oc)}${oppScheduleHtml(oc, nx?.utc?.slice(0, 10))}${oppFirst5Html(oc)}${oppFtHtml(oc)}${oppHistoryHtml(oc)}${oppRotationGridHtml(oc)}<p class="no-print"><button type="button" class="btn ghost" id="offline-btn">⤓ Save this pack for offline (flights)</button> <span id="offline-msg" class="muted small"></span></p>
+${oppAlertsHtml(oc)}${oppChangedHtml(oc)}${oppScheduleHtml(oc, nx?.utc?.slice(0, 10))}${oppFirst5Html(oc)}${oppBestFivesHtml(oc)}${oppLateHtml(oc)}${oppFtHtml(oc)}${oppHistoryHtml(oc)}${oppRotationGridHtml(oc)}<p class="no-print"><button type="button" class="btn ghost" id="offline-btn">⤓ Save this pack for offline (flights)</button> <span id="offline-msg" class="muted small"></span></p>
 <section class="card gd-end"><h2>End-of-game sheet — ${esc(ON)}</h2>${endSheet}${ourFt.length ? `<h3>Our free-throw shooters — who should have the ball late</h3><div class="scroll"><table class="rtab"><thead><tr><th>Player</th><th class="num">FT</th><th class="num">FT%</th><th class="num">FTA / game</th></tr></thead><tbody>${ourFt.map((x) => `<tr data-pname="${esc(pkey(x.p.name))}"><td>${esc(x.p.name)}</td><td class="num">${x.p.totals.ftm}/${x.p.totals.fta}</td><td class="num ${x.pct < 70 ? 'neg' : x.pct >= 85 ? 'pos' : ''}"><strong>${x.pct.toFixed(0)}%</strong></td><td class="num">${(x.p.totals.fta / x.p.gp).toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="muted small">Worst first. Red = under 70%: the player opponents will look to foul late in close games.</p>` : ''}</section>
 ${formHtml}
 ${(() => { const h = INS?.habitFor(oc); if (!h) return ''; return `<section class="card"><h2>${esc(ON)} coach habits</h2><div class="r-grid"><div class="rs"><span>Timeouts per game</span><b>${h.toG.toFixed(1)}</b></div><div class="rs"><span>Calls a timeout after a 6+ run</span><b>${h.run6 == null ? '–' : Math.round(100 * h.run6) + '%'}</b></div><div class="rs"><span>Our run before his timeout (avg)</span><b>${h.avgRun == null ? '–' : h.avgRun.toFixed(1)} pts</b></div><div class="rs"><span>First substitution (Q1 clock)</span><b>${INS.clk(h.firstSub)}</b></div><div class="rs"><span>Starters' Q1 minutes</span><b>${h.sq == null ? '–' : (h.sq / 60).toFixed(1)}</b></div><div class="rs"><span>Players used in last 5 min of close games</span><b>${h.lateUsed == null ? '–' : h.lateUsed.toFixed(1)}</b></div></div><p class="muted small"><a href="coach-habits.html">Every coach</a> · <a href="team-${safe(oc)}-passing.html">${esc(ON)} passing network</a></p></section>`; })()}
