@@ -1523,3 +1523,25 @@ body.sc-noscroll{overflow:hidden}
 .rp-posbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.rp-posbtns>span{font-size:.78em;font-weight:700;color:#555;text-transform:uppercase;margin-right:4px}
 .rp-posbtns button{border:2px solid #ddd;background:#fff;border-radius:12px;padding:6px 14px;cursor:pointer;display:grid;text-align:center;min-width:92px}.rp-posbtns button b{font-size:1.15em}.rp-posbtns button small{font-size:.7em;color:#777}
 .rp-posbtns button.on{background:#c8102e;border-color:#c8102e;color:#fff}.rp-posbtns button.on small{color:#ffd9df}
+/* ---- Israeli market ---- */
+.im-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0}
+.im-kpi{border:0;background:#fff;border-radius:16px;padding:12px 14px;text-align:left;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08);display:grid;gap:2px}.im-kpi b{font:800 28px/1 var(--display,inherit);color:#1747a6}.im-kpi span{font-size:.8em;font-weight:700;color:#555}
+.im-kpi.on{background:#1747a6}.im-kpi.on b,.im-kpi.on span{color:#fff}
+.im-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 6px}.im-bar input,.im-bar select{padding:8px 12px;border:1px solid #ddd;border-radius:10px;font:inherit;background:#fff}.im-bar input{min-width:240px}.im-msg{font-weight:700;color:#1a7f37}
+.im-h{margin:22px 0 10px;font-size:1.05em;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:8px}.im-h small{background:#1747a6;color:#fff;border-radius:999px;padding:1px 9px;font-size:.75em}
+.im-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.im-card{background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08);display:grid;gap:5px;border-top:4px solid #1747a6;align-content:start}
+.im-card.st-nat{border-top-color:#0a8f6a}.im-card.st-dual{border-top-color:#3b6fd8}.im-card.st-jew{border-top-color:#f0a500}.im-card.st-chk{border-top-color:#999}
+.im-card header{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.im-card header strong{font-size:1.05em;line-height:1.2}.im-card header a{color:inherit}
+.im-st{font-size:.7em;font-weight:800;border-radius:999px;padding:2px 8px;white-space:nowrap;background:#e6efff;color:#1747a6}.im-st.nat{background:#e1f5ee;color:#0a6e52}.im-st.dual{background:#e8eefc;color:#2c56b8}.im-st.jew{background:#fff4dc;color:#8a5a00}.im-st.chk{background:#eee;color:#555}
+.im-card p{margin:0}.im-team{font-weight:700;display:flex;flex-direction:column}.im-team span{font-weight:500;font-size:.82em;color:#666}
+.im-meta{font-size:.82em;color:#666}.im-stats{font-size:.82em;background:#f5f7fb;border-radius:8px;padding:4px 8px}.im-stats b{color:#1747a6}
+.im-note{font-size:.86em;color:#333;line-height:1.4}
+.im-card footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.75em;margin-top:2px}.im-card footer a{color:#1747a6}.im-card footer i{font-style:normal;background:#f0f0f2;border-radius:999px;padding:1px 7px;color:#555}.im-card footer .linkish{margin-left:auto;font-size:1em}
+.im-foot{margin-top:24px}
+.im-edit,.im-mark{background:#fff;border-radius:18px;padding:16px 18px;margin:12px 0;box-shadow:0 4px 18px rgba(0,0,0,.1);border-top:4px solid #1747a6}.im-edit h3,.im-mark h3{margin:0}
+.im-ef{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}.im-ef label{display:grid;gap:3px;font-size:.78em;font-weight:700;color:#555;text-transform:uppercase}.im-ef .w{grid-column:1/-1}
+.im-ef input,.im-ef select,.im-ef textarea{font:inherit;font-size:1rem;text-transform:none;padding:8px 10px;border:1px solid #ddd;border-radius:10px;width:100%;box-sizing:border-box;min-width:0}
+.im-eb{display:flex;gap:8px}.im-mh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.im-mh input{padding:7px 12px;border:1px solid #ddd;border-radius:10px;font:inherit}
+.im-mlist{max-height:50vh;overflow:auto;display:grid;gap:3px;margin-top:8px}.im-mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-radius:10px}.im-mrow:nth-child(odd){background:#f7f7f9}.im-mrow.on{background:#e8f5ec}.im-mrow .pp-mini{margin-left:4px}
+@media (max-width:900px){.im-kpis{grid-template-columns:repeat(3,1fr)}.im-ef{grid-template-columns:1fr 1fr}}

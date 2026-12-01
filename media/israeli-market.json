@@ -1,0 +1,772 @@
+{
+ "updated": "2026-12-01",
+ "note": "Media research, December 2026. Status: IL = Israeli citizen; NAT = naturalised / Law of Return; DUAL = Israeli with a second nationality; JEW = Jewish, may be eligible under the Law of Return (not an Israeli citizen as far as reported); CHK = reported connection, needs checking.",
+ "players": [
+  {
+   "n": "Deni Avdija",
+   "g": "nba",
+   "st": "IL",
+   "team": "Portland Trail Blazers",
+   "lg": "NBA",
+   "pos": "F",
+   "note": "First Israeli NBA All-Star (2026).",
+   "src": [
+    "https://www.jta.org/2026/10/16/sports/a-jewish-nba-season-preview"
+   ]
+  },
+  {
+   "n": "Danny Wolf",
+   "g": "nba",
+   "st": "NAT",
+   "team": "Brooklyn Nets",
+   "lg": "NBA",
+   "pos": "F/C",
+   "ht": 213,
+   "note": "Illinois native, secured Israeli citizenship to play for Israel.",
+   "src": [
+    "https://www.jta.org/2026/10/16/sports/a-jewish-nba-season-preview"
+   ]
+  },
+  {
+   "n": "Ben Saraf",
+   "g": "nba",
+   "st": "IL",
+   "team": "Brooklyn Nets / Long Island Nets",
+   "lg": "NBA / G League",
+   "pos": "G",
+   "ht": 198,
+   "note": "Reportedly assigned to the G League.",
+   "src": [
+    "https://thecjn.ca/arts-culture/jewish-basketball-players-to-watch-in-the-2026-27-nba-season/"
+   ]
+  },
+  {
+   "n": "Emanuel Sharp",
+   "g": "nba",
+   "st": "DUAL",
+   "team": "Sacramento Kings",
+   "lg": "NBA",
+   "pos": "G",
+   "ht": 191,
+   "note": "Born in Tel Aviv, 2026 second-round pick from Houston. Played for Israel U16. Son of Derrick Sharp.",
+   "src": [
+    "https://www.thejc.com/news/usa/nbas-sacramento-kings-draft-israeli-emanual-sharp-eg5o4377"
+   ]
+  },
+  {
+   "n": "Noam Yaacov",
+   "g": "nba",
+   "st": "DUAL",
+   "team": "Cleveland Charge",
+   "lg": "G League",
+   "pos": "PG",
+   "ht": 185,
+   "note": "Israeli-Danish. Ruled ineligible by the NCAA (Utah); Cavaliers training camp, then the G League.",
+   "src": [
+    "https://www.jta.org/2026/10/16/sports/a-jewish-nba-season-preview",
+    "https://thecjn.ca/arts-culture/jewish-basketball-players-to-watch-in-the-2026-27-nba-season/"
+   ]
+  },
+  {
+   "n": "Domantas Sabonis",
+   "g": "jewish",
+   "st": "CHK",
+   "team": "Sacramento Kings",
+   "lg": "NBA",
+   "pos": "C",
+   "note": "Reported to be converting / converted to Judaism (podcast report, not confirmed).",
+   "src": [
+    "https://thecjn.ca/arts-culture/jewish-basketball-players-to-watch-in-the-2026-27-nba-season/"
+   ]
+  },
+  {
+   "n": "Amari Bailey",
+   "g": "jewish",
+   "st": "JEW",
+   "team": "—",
+   "lg": "Seeking NCAA eligibility",
+   "pos": "G",
+   "note": "Jewish. 2023 NBA draftee, G League and 10 NBA games; trying to regain NCAA eligibility.",
+   "src": [
+    "https://www.jta.org/"
+   ]
+  },
+  {
+   "n": "Yuval Hochstadter",
+   "g": "abroad",
+   "st": "IL",
+   "team": "Bamberg Baskets",
+   "lg": "BBL (Germany)",
+   "pos": "SF",
+   "ht": 198,
+   "born": 2004,
+   "note": "Israeli League Rising Star 2025-26 (Kiryat Ata). First senior national team call-up, Nov 2026.",
+   "src": [
+    "https://www.eurobasket.com/Israel/news/998619/Bamberg-inks-Yuval-Hochstadter-ex-Kiryat-Ata",
+    "https://www.jpost.com/israel-news/sports/article-915119"
+   ]
+  },
+  {
+   "n": "Lajae Jones",
+   "g": "abroad",
+   "st": "IL",
+   "team": "Trieste",
+   "lg": "LBA (Italy)",
+   "pos": "F",
+   "note": "Israeli and Jewish. Golden State hold his NBA rights.",
+   "src": [
+    "https://thecjn.ca/arts-culture/jewish-basketball-players-to-watch-in-the-2026-27-nba-season/"
+   ]
+  },
+  {
+   "n": "Yoav Berman",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Duquesne",
+   "lg": "NCAA D1 (A-10)",
+   "pos": "G/F",
+   "ht": 198,
+   "born": 2004,
+   "note": "From Ganei Tikva. 12.6 ppg in 2026-27. All-A-Sun 2025-26 at Queens. Israel youth teams U14–U20.",
+   "src": [
+    "https://goduquesne.com/sports/mens-basketball/roster/yoav-berman/13827",
+    "https://www.sports-reference.com/cbb/players/yoav-berman-1.html"
+   ]
+  },
+  {
+   "n": "Yoav Vitlem",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "San Francisco",
+   "lg": "NCAA D1",
+   "pos": "G",
+   "note": "About 10 ppg, 3.5 apg early in 2026-27.",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Roi Behar",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Bryant",
+   "lg": "NCAA D1",
+   "note": "8.7 ppg early in 2026-27.",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Alon Michaeli",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Saint Louis",
+   "lg": "NCAA D1 (A-10)",
+   "pos": "F",
+   "note": "6.3 ppg, 5.4 rpg early in 2026-27.",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Ofri Naveh",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Middle Tennessee",
+   "lg": "NCAA D1",
+   "pos": "F",
+   "note": "6.0 ppg, 6.6 rpg early in 2026-27.",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Oren Sahar",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Pepperdine",
+   "lg": "NCAA D1",
+   "note": "Ex Maccabi Tel Aviv youth.",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Ilay Dolinski",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Seton Hall",
+   "lg": "NCAA D1 (Big East)",
+   "pos": "F",
+   "note": "From Tel Aviv. 7.7 ppg, 4.3 rpg in the Winner League (Kiryat Ata) before college.",
+   "src": [
+    "https://jewishsportshof.org/jewish-college-basketball-players-youll-want-to-watch-out-for/"
+   ]
+  },
+  {
+   "n": "David Musis",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Florida Atlantic",
+   "lg": "NCAA D1",
+   "pos": "C",
+   "ht": 213,
+   "note": "7-footer, freshman; first Israeli in FAU history.",
+   "src": [
+    "https://fausports.com/news/2026/7/24/mens-basketball-david-musis-becomes-first-israeli-born-player-to-sign-with-owls"
+   ]
+  },
+  {
+   "n": "Aviv Aronov",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Eastern Michigan",
+   "lg": "NCAA D1",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Gilad Levy",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "LSU",
+   "lg": "NCAA D1 (SEC)",
+   "pos": "C",
+   "ht": 221,
+   "born": 2002,
+   "note": "7-3, from Tel Aviv, French heritage. Three Winner League seasons (Jerusalem, Be'er Sheva, Afula). Israel U20 2022.",
+   "src": [
+    "https://lsusports.net/sports/mb/roster/player/gilad-levy",
+    "https://southernjewishlife.substack.com/p/lsu-signs-two-basketball-players"
+   ]
+  },
+  {
+   "n": "Omer Mayer",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Purdue",
+   "lg": "NCAA D1 (Big Ten)",
+   "pos": "G",
+   "note": "From Tel Aviv, sophomore. 5.5 ppg as a freshman, 35.5% from three.",
+   "src": [
+    "https://jewishsportshof.org/jewish-college-basketball-players-youll-want-to-watch-out-for/"
+   ]
+  },
+  {
+   "n": "Or Faran Frenkel",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Mercyhurst",
+   "lg": "NCAA D1",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Eyal Harel",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Idaho State",
+   "lg": "NCAA D1",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Joul Karram",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Binghamton",
+   "lg": "NCAA D1",
+   "src": [
+    "https://www.athletedom.com/database/basketball/countries/israel"
+   ]
+  },
+  {
+   "n": "Jonathan Levy",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Chattanooga",
+   "lg": "NCAA D1",
+   "pos": "C",
+   "ht": 208,
+   "born": 2001,
+   "src": [
+    "https://basketball.realgm.com/national/countries/37/Israel/ncaa-players"
+   ]
+  },
+  {
+   "n": "Shon Abaev",
+   "g": "ncaa",
+   "st": "DUAL",
+   "team": "Florida State",
+   "lg": "NCAA D1 (ACC)",
+   "pos": "F",
+   "ht": 203,
+   "born": 2006,
+   "note": "Sophomore, transferred from Cincinnati (7.0 ppg). FIBA lists him as ISR. Seen as a future national team player.",
+   "src": [
+    "https://seminoles.com/sports/mens-basketball/roster/shon-abaev/8548",
+    "https://www.fiba.basketball/en/players/362507-shon-abaev"
+   ]
+  },
+  {
+   "n": "Marcio Santos",
+   "g": "il",
+   "st": "CHK",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "Plays for Maccabi Tel Aviv this season (league data); an LSU commitment was reported in May. Israeli ties reported — check his status.",
+   "src": [
+    "https://southernjewishlife.substack.com/p/lsu-signs-two-basketball-players"
+   ]
+  },
+  {
+   "n": "Erez Cohen",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Yeshiva University",
+   "lg": "NCAA D3",
+   "pos": "G/F",
+   "note": "From Yavne.",
+   "src": [
+    "https://yumacs.com/sports/mens-basketball/roster"
+   ]
+  },
+  {
+   "n": "Ori Tsalach",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Yeshiva University",
+   "lg": "NCAA D3",
+   "pos": "G",
+   "src": [
+    "https://yumacs.com/sports/mens-basketball/roster"
+   ]
+  },
+  {
+   "n": "Kai Rapaport",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Yeshiva University",
+   "lg": "NCAA D3",
+   "pos": "G",
+   "note": "From Givatayim.",
+   "src": [
+    "https://yumacs.com/sports/mens-basketball/roster"
+   ]
+  },
+  {
+   "n": "Matanel Goodman",
+   "g": "ncaa",
+   "st": "IL",
+   "team": "Yeshiva University",
+   "lg": "NCAA D3",
+   "pos": "G",
+   "note": "From Jerusalem.",
+   "src": [
+    "https://yumacs.com/sports/mens-basketball/roster"
+   ]
+  },
+  {
+   "n": "Quin Berger",
+   "g": "jewish",
+   "st": "JEW",
+   "team": "Miami",
+   "lg": "NCAA D1 (ACC)",
+   "pos": "G",
+   "note": "Senior, transfer from Bucknell.",
+   "src": [
+    "https://jewishsportshof.org/jewish-college-basketball-players-youll-want-to-watch-out-for/"
+   ]
+  },
+  {
+   "n": "Chaim Galbut",
+   "g": "jewish",
+   "st": "JEW",
+   "team": "Duquesne",
+   "lg": "NCAA D1 (A-10)",
+   "pos": "F",
+   "ht": 201,
+   "note": "Orthodox, does not play on Shabbat. Freshman.",
+   "src": [
+    "https://jewishsportshof.org/jewish-college-basketball-players-youll-want-to-watch-out-for/"
+   ]
+  },
+  {
+   "n": "Harrison Hochberg",
+   "g": "jewish",
+   "st": "JEW",
+   "team": "Michigan",
+   "lg": "NCAA D1 (Big Ten)",
+   "pos": "F",
+   "note": "Senior; part of the 2026 national champion team.",
+   "src": [
+    "https://www.jta.org/2026/04/10/sports/on-the-record-and-off-the-court-meet-the-only-jewish-player-on-the-ncaa-championship-team"
+   ]
+  },
+  {
+   "n": "Dylan Ettinger",
+   "g": "jewish",
+   "st": "JEW",
+   "team": "Yeshiva University",
+   "lg": "NCAA D3",
+   "pos": "G",
+   "src": [
+    "https://yumacs.com/sports/mens-basketball/roster"
+   ]
+  },
+  {
+   "n": "Jacob Toppin",
+   "g": "natl",
+   "st": "NAT",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "F",
+   "note": "Finalising Israeli citizenship (Jewish roots), Nov 2026: will not count as a foreigner in the Winner League.",
+   "src": [
+    "https://basketnews.com/news-258790-hapoel-tel-avivs-nba-newcomer-set-to-receive-israeli-citizenship.html"
+   ]
+  },
+  {
+   "n": "Max Heidegger",
+   "g": "natl",
+   "st": "NAT",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "G",
+   "note": "American with Israeli nationality.",
+   "src": [
+    "https://www.eurohoops.net/en/euroleague/2005115/hapoel-tel-aviv-signs-max-heidegger-to-a-one-season-contract/"
+   ]
+  },
+  {
+   "n": "Khadeen Carrington",
+   "g": "natl",
+   "st": "NAT",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "G",
+   "note": "Played for Israel in the 2026 World Cup qualifiers (national team naturalised player).",
+   "src": [
+    "https://www.eurobasket.com/Israel/Basketball-National-Team.aspx"
+   ]
+  },
+  {
+   "n": "Will Rayman",
+   "g": "natl",
+   "st": "NAT",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "F",
+   "ht": 203,
+   "note": "Citizenship through his Jewish mother. Contract to 2029.",
+   "src": [
+    "https://sportsrabbi.com/en/?p=167851"
+   ],
+   "a": [
+    "William Rayman"
+   ]
+  },
+  {
+   "n": "John DiBartolomeo",
+   "g": "natl",
+   "st": "NAT",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "G",
+   "note": "Citizenship through his Jewish mother; captain.",
+   "src": [
+    "https://sportsrabbi.com/en/?p=167851"
+   ]
+  },
+  {
+   "n": "T.J. Leaf",
+   "g": "natl",
+   "st": "DUAL",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "PF/C",
+   "ht": 208,
+   "note": "Born in Tel Aviv (son of Brad Leaf); Israel U18.",
+   "src": [
+    "https://sportsrabbi.com/en/?p=167851"
+   ]
+  },
+  {
+   "n": "Jordan Cohen",
+   "g": "natl",
+   "st": "DUAL",
+   "team": "Ironi Kiryat Ata",
+   "lg": "Winner League",
+   "pos": "G",
+   "note": "American-Israeli, 2024 Sixth Man of the Year.",
+   "src": [
+    "https://en.wikipedia.org/wiki/Jordan_Cohen"
+   ]
+  },
+  {
+   "n": "JJ Kaplan",
+   "g": "natl",
+   "st": "DUAL",
+   "team": "Hapoel HaEmek",
+   "lg": "Winner League",
+   "pos": "SG/SF",
+   "ht": 196,
+   "note": "American-Israeli.",
+   "src": [
+    "https://en.wikipedia.org/wiki/JJ_Kaplan"
+   ]
+  },
+  {
+   "n": "Daniel Rosenbaum",
+   "g": "natl",
+   "st": "DUAL",
+   "team": "Hapoel Ironi Eilat",
+   "lg": "Winner League",
+   "pos": "SG",
+   "ht": 196,
+   "note": "American-Israeli.",
+   "src": [
+    "https://en.wikipedia.org/wiki/Daniel_Rosenbaum"
+   ]
+  },
+  {
+   "n": "Ben Eisenhardt",
+   "g": "natl",
+   "st": "DUAL",
+   "team": "Maccabi Rehovot",
+   "lg": "National League (Israel)",
+   "pos": "C/PF",
+   "ht": 208,
+   "note": "American-Israeli.",
+   "src": [
+    "https://en.wikipedia.org/wiki/Ben_Eisenhardt"
+   ]
+  },
+  {
+   "n": "Ryan Turell",
+   "g": "natl",
+   "st": "DUAL",
+   "team": "Ironi Ness Ziona (last reported)",
+   "lg": "Winner League",
+   "pos": "SF",
+   "note": "Ex Yeshiva University star; check the current club.",
+   "src": [
+    "https://wikiwand.com/en/Ryan_Turell"
+   ]
+  },
+  {
+   "n": "Tomer Ginat",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "National team captain.",
+   "src": [
+    "https://jpost.com/israel-news/sports/article-900893"
+   ]
+  },
+  {
+   "n": "Yam Madar",
+   "g": "il",
+   "st": "IL",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "PG",
+   "ht": 190,
+   "note": "Signed 2026-27. EuroBasket 2025 steals leader.",
+   "src": [
+    "https://www.eurobasket.com/Israel/news/1009197/MTel-Aviv-adds-Madar-to-their-roster"
+   ]
+  },
+  {
+   "n": "Roman Sorkin",
+   "g": "il",
+   "st": "IL",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "pos": "C",
+   "note": "Israeli MVP 2025-26.",
+   "src": [
+    "https://en.wikipedia.org/wiki/2025%E2%80%9326_Israeli_Basketball_Premier_League"
+   ]
+  },
+  {
+   "n": "Gur Lavy",
+   "g": "il",
+   "st": "IL",
+   "team": "Maccabi Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "Israeli Player of the Year 2024-25.",
+   "src": [
+    "https://www.jpost.com/israel-news/sports/article-859947"
+   ],
+   "a": [
+    "Gur Lavi"
+   ]
+  },
+  {
+   "n": "Yovel Zoosman",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Jerusalem",
+   "lg": "EuroCup / Winner League",
+   "pos": "SF",
+   "src": [
+    "https://en.wikipedia.org/wiki/Yovel_Zoosman"
+   ]
+  },
+  {
+   "n": "Ethan Burg",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Jerusalem",
+   "lg": "EuroCup / Winner League",
+   "pos": "G",
+   "note": "Israel national team; contract to 2028-29.",
+   "src": [
+    "https://www.eurohoops.net/en/eurocup/1975011/ethan-burg-to-hapoel-jerusalem-lionel-gaudoux-and-tyson-walker-to-bourg-eurocup/amp/"
+   ]
+  },
+  {
+   "n": "Roi Huber",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Jerusalem",
+   "lg": "EuroCup / Winner League",
+   "pos": "PG/SG",
+   "src": [
+    "https://en.wikipedia.org/wiki/Roi_Huber"
+   ]
+  },
+  {
+   "n": "Yotam Hanochi",
+   "g": "il",
+   "st": "DUAL",
+   "team": "Hapoel Jerusalem",
+   "lg": "EuroCup / Winner League",
+   "pos": "SF",
+   "ht": 206,
+   "note": "Israeli-Portuguese.",
+   "src": [
+    "https://en.wikipedia.org/wiki/Yotam_Hanochi"
+   ]
+  },
+  {
+   "n": "Rany Belaga",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Galil Elyon",
+   "lg": "Winner League",
+   "pos": "G/F",
+   "note": "Israel U20 standout; first senior call-up Nov 2026.",
+   "src": [
+    "https://www.jpost.com/israel-news/sports/article-915119"
+   ]
+  },
+  {
+   "n": "Rafi Menco",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel HaEmek",
+   "lg": "Winner League",
+   "src": [
+    "https://www.365scores.com/basketball/player/will-rayman-102892"
+   ],
+   "note": "Listed with Hapoel HaEmek (check)."
+  },
+  {
+   "n": "Michael Brisker",
+   "g": "il",
+   "st": "IL",
+   "team": "Maccabi Rishon LeZion",
+   "lg": "Winner League",
+   "pos": "SG",
+   "src": [
+    "https://en.wikipedia.org/wiki/Michael_Brisker"
+   ]
+  },
+  {
+   "n": "Adam Ariel",
+   "g": "il",
+   "st": "IL",
+   "team": "Ironi Ness Ziona",
+   "lg": "Winner League",
+   "pos": "SG/SF",
+   "src": [
+    "https://en.wikipedia.org/wiki/Adam_Ariel"
+   ]
+  },
+  {
+   "n": "Yuval Sznajderman",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Ironi Eilat",
+   "lg": "Winner League",
+   "pos": "PG",
+   "src": [
+    "https://en.wikipedia.org/wiki/Yuval_Sznajderman"
+   ]
+  },
+  {
+   "n": "Joaquin Szuchman",
+   "g": "il",
+   "st": "DUAL",
+   "team": "—",
+   "lg": "Winner League",
+   "note": "Israeli-Argentinian; national team.",
+   "src": [
+    "https://www.fiba.basketball/en/events/fiba-basketball-world-cup-2027-european-qualifiers/teams/israel"
+   ]
+  },
+  {
+   "n": "Netanel Artzi",
+   "g": "il",
+   "st": "IL",
+   "team": "—",
+   "lg": "Winner League",
+   "note": "National team, 2026 World Cup qualifiers.",
+   "src": [
+    "https://www.eurobasket.com/Israel/Basketball-National-Team.aspx"
+   ]
+  },
+  {
+   "n": "Tamir Blatt",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "Hapoel roster.",
+   "src": []
+  },
+  {
+   "n": "Itay Segev",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "Hapoel roster.",
+   "src": []
+  },
+  {
+   "n": "Bar Timor",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "Hapoel roster.",
+   "src": []
+  },
+  {
+   "n": "Oz Blayzer",
+   "g": "il",
+   "st": "IL",
+   "team": "Hapoel Tel Aviv",
+   "lg": "EuroLeague / Winner League",
+   "note": "Hapoel roster.",
+   "src": []
+  }
+ ]
+}

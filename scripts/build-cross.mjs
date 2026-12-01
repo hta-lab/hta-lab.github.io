@@ -106,3 +106,33 @@ await import('./build-search.mjs');
   writeFileSync(join(SITE, 'tracker-games.json'), JSON.stringify(out));
   console.log(`✓ Game tracker index: ${out.length} leagues, ${out.reduce((a, x) => a + x.g.length, 0)} games`);
 }
+
+// Israeli market: the media research (media/israeli-market.json) + every player of every league on the site whose
+// nationality is Israel, with this season's numbers where we have the player.
+{
+  const R = existsSync('media/israeli-market.json') ? JSON.parse(readFileSync('media/israeli-market.json', 'utf8')) : { players: [] };
+  const rows = []; // every player of every league
+  for (const [k, L] of LEAGUES) {
+    const f = join(dirOf(k), 'player-stats.json'); if (!existsSync(f)) continue;
+    const d = JSON.parse(readFileSync(f, 'utf8')), pfx = k === 'el' ? '' : k + '/', ti = Object.fromEntries(d.tk.map((x, i) => [x, i]));
+    const teamName = new Map((d.teams || []).map((t) => [t[0], t[1]]));
+    for (const p of d.players) {
+      const [name, tv, team, href, pos, ht, , age, country, , gp, , min, , , tot] = p;
+      const g = gp || 0, per = (x) => (g && tot ? +(tot[ti[x]] / g).toFixed(1) : null);
+      rows.push({ key: norm(name), name, lg: k, lgName: L.shortName || L.leagueName || k, team: teamName.get(team) || tv || team, href: href ? pfx + href : '', pos, ht, age, country: country || '', gp: g, min: g && min ? +(min / g).toFixed(1) : null, pts: per('pts'), reb: per('reb'), ast: per('ast'), pir: per('pir') });
+    }
+  }
+  const byKey = new Map(); for (const r of rows) { if (!byKey.has(r.key)) byKey.set(r.key, []); byKey.get(r.key).push(r); }
+  const out = [], seen = new Set();
+  for (const p of R.players) { const ks = [p.n, ...(p.a || [])].map(norm); ks.forEach((k) => seen.add(k)); out.push({ ...p, site: ks.flatMap((k) => byKey.get(k) || []).filter((r) => r.gp) }); }
+  // players the site marks as Israeli that the research does not have yet
+  for (const r of rows) {
+    if (!/israel/i.test(r.country) || seen.has(r.key)) continue;
+    seen.add(r.key);
+    out.push({ n: r.name, g: r.lg === 'il' ? 'il' : 'abroad', st: /,|\//.test(r.country) ? 'DUAL' : 'IL', team: r.team, lg: r.lgName, pos: r.pos, ht: r.ht, auto: 1, note: 'Nationality from the official league data.', src: [], site: (byKey.get(r.key) || []).filter((x) => x.gp) });
+  }
+  // Winner League players for the staff to mark (the league's data has no nationality)
+  const il = rows.filter((r) => r.lg === 'il' && r.gp).map((r) => [r.name, r.team, r.pos, r.href, r.gp, r.pts]);
+  writeFileSync(join(SITE, 'israeli-market.json'), JSON.stringify({ updated: R.updated, note: R.note, players: out, il }));
+  console.log(`✓ Israeli market: ${out.length} players (${out.filter((x) => x.auto).length} from league data)`);
+}
