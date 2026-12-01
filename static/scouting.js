@@ -313,9 +313,32 @@
   S.tab = 'overview'; S.cmp = new Set();
   /** Many photos at once: each file is matched to a player by the name in the file name (Hapoel players first). */
   const normN = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-  const bulkIn = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: (e) => bulkPhotos([...e.target.files]).finally(() => { e.target.value = ''; }) });
+  const bulkIn = el('input', { type: 'file', accept: 'image/*,.zip,application/zip', multiple: true, hidden: true, onchange: (e) => bulkPhotos([...e.target.files]).finally(() => { e.target.value = ''; }) });
+  /** Images inside a .zip (stored or deflate), read in the browser. */
+  async function unzipImages(file) {
+    const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), out = [];
+    let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) return out;
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+    const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
+    for (let i = 0; i < n; i++) {
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(buf.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+      const base = name.split('/').pop(), type = TYPES[(base.split('.').pop() || '').toLowerCase()];
+      if (!type || !base || base.startsWith('.') || name.includes('__MACOSX')) continue;
+      const s0 = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), data = buf.subarray(s0, s0 + csize);
+      let bytes = null;
+      if (method === 0) bytes = data;
+      else if (method === 8) bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      if (bytes) out.push(new File([bytes], base, { type }));
+    }
+    return out;
+  }
   async function bulkPhotos(files) {
     const L = allPlayers(), ok = [], miss = [];
+    const flat = [];
+    for (const f of files) { if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) { try { flat.push(...await unzipImages(f)); } catch { miss.push(f.name); } } else flat.push(f); }
+    files = flat;
     for (const f of files) {
       const fn = normN(f.name.replace(/\.[^.]+$/, ''));
       const score = (p) => String(p.name).split(/[ ,]+/).map(normN).filter((w) => w.length >= 4 && fn.includes(w)).length;
