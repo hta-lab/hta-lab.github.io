@@ -51,7 +51,8 @@
       if (!src || document.querySelector('.ph-hero')) return;
       const i = new Image(); i.src = src; i.alt = MAP[mine].n; i.className = 'ph-hero';
       const side = document.querySelector('.cover .side');
-      if (side) { side.dataset.n = side.textContent.trim(); side.textContent = ''; side.classList.add('has-ph'); side.removeAttribute('aria-hidden'); side.append(i); }
+      if (/^data:image\/jpe?g/.test(src)) i.classList.add('ph-box'); // a photo with its own background: shown as a card
+      if (side) { side.classList.add('has-ph'); side.append(i); }
       else { const wrap = document.querySelector('.cover .wrap') || document.querySelector('.cover'); if (wrap) wrap.prepend(i); }
     });
     decorate(document);

@@ -1415,8 +1415,9 @@ body.sc-noscroll{overflow:hidden}
 .ph-av{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.25)}
 .pp-pl .ph-av{width:34px;height:34px;margin:0 0 3px}
 .ph-hero{width:150px;height:150px;border-radius:24px;object-fit:cover;object-position:top;box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.85)}
-.cover .side.has-ph{position:relative;-webkit-text-stroke:0;font-size:0;line-height:0}
-.cover .side.has-ph .ph-hero{display:block;width:230px;height:280px;border-radius:28px;background:#fff}
-.cover .side.has-ph[data-n]:not([data-n=""])::after{content:"#" attr(data-n);position:absolute;left:-18px;bottom:-14px;background:#fff;color:#c8102e;font:800 30px/1 var(--display);padding:8px 16px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.25)}
-@media (max-width:640px){.cover .side.has-ph{display:block;order:-1;margin-bottom:6px}.cover .side.has-ph .ph-hero{width:120px;height:146px;border-radius:20px}.cover .side.has-ph::after{font-size:18px;left:-8px;bottom:-8px;padding:5px 10px}}
+.cover .side.has-ph{position:relative;min-width:340px;min-height:330px;display:flex;align-items:center;justify-content:center;align-self:stretch}
+.cover .side.has-ph .ph-hero{position:absolute;left:50%;bottom:-56px;transform:translateX(-50%);height:calc(100% + 96px);max-height:470px;width:auto;max-width:none;border-radius:0;box-shadow:none;background:none;filter:drop-shadow(0 18px 26px rgba(0,0,0,.35));pointer-events:none}
+.cover .side.has-ph .ph-hero.ph-box{bottom:auto;top:50%;transform:translate(-50%,-50%);height:300px;width:250px;object-fit:cover;border-radius:28px;box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 0 4px rgba(255,255,255,.85);filter:none}
+.cover:has(.side.has-ph){overflow:hidden}
+@media (max-width:640px){.cover .side.has-ph{display:flex;order:-1;min-width:0;min-height:220px;font-size:150px;margin-bottom:-24px}.cover .side.has-ph .ph-hero{bottom:-30px;height:250px}.cover .side.has-ph .ph-hero.ph-box{height:170px;width:140px}}
 @media print{.ph-av{box-shadow:none}}

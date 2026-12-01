@@ -254,7 +254,7 @@
   function resizeImage(file, max = 640) {
     return new Promise((res, rej) => {
       const img = new Image(), url = URL.createObjectURL(file);
-      img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85)); };
+      img.onload = () => { const s = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const alpha = /png|webp|gif/.test(file.type); let out = alpha ? c.toDataURL('image/webp', 0.9) : c.toDataURL('image/jpeg', 0.85); if (alpha && !out.startsWith('data:image/webp')) out = c.toDataURL('image/png'); res(out); };
       img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('this file is not an image')); };
       img.src = url;
     });
@@ -262,7 +262,7 @@
   async function setPhoto(p, file) {
     if (!file) return;
     if (!/^image\//.test(file.type)) { alert('Please choose an image file (JPG, PNG, HEIC from the phone gallery).'); return; }
-    const data = await resizeImage(file);
+    const data = await resizeImage(file, 900);
     const rec = touchRec(p.id, p.official ? null : { src: 'M' }), path = photoPath(p.id);
     rec.photo = { path, v: Date.now() }; PENDING.set(path, data); PHOTOS.set(path + '#' + rec.photo.v, data);
     render();
