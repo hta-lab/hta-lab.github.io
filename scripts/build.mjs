@@ -4550,6 +4550,15 @@ if (IS_EL) {
     const r = poolFromDir(join('data', 'raw', L.dataDir), L.poolCode, today);
     for (const row of r.rows) { if (L.poolCode === 'EC') row[4] = titleCase(row[4]); ecRows.push(row); }
     if (r.games) ecNotes.push(`${L.leagueName}: ${r.rows.length} players from ${r.games} games`);
+    // Hapoel players on the roster who have not played yet (new signings): in the pool too, so photos and notes can be added
+    try {
+      const ppl = JSON.parse(readFileSync(join('data', 'raw', L.dataDir, '_people.json'), 'utf8')), arr = Array.isArray(ppl) ? ppl : Object.values(ppl);
+      const have = new Set(r.rows.map((x) => x[1])), ref = r.rows.find((x) => x[3] === 'HTA');
+      for (const p of arr) if (p.club === 'HTA' && p.active !== false && !have.has(p.code) && p.engName) {
+        const age = p.birthDate ? Math.floor((Date.parse(today) - Date.parse(p.birthDate)) / 31557600000) : null;
+        ecRows.push([L.poolCode, p.code, p.engName, 'HTA', ref ? ref[4] : 'Hapoel Tel Aviv', p.position || '', p.height || null, age, p.country || '', 0, ...Array(18).fill(0), ref ? ref[28] : '']);
+      }
+    } catch { /* no roster file for this league */ }
     console.log(`✓ Scouting pool ${key}: ${r.rows.length} players from ${r.games} games` + (r.skipped ? ` (${r.skipped} games left out by the checks)` : ''));
   }
   writeFileSync(join(OUT, 'scouting-pool.json'), JSON.stringify({ note: [`EuroLeague: ${el.length} players from ${info.games} games`, ...ecNotes].join(' · ') + '. Official stats, updated nightly.', players: [...el, ...ecRows] }));
