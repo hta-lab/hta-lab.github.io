@@ -1840,6 +1840,13 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 @media (max-width:700px){.fa-tabs{width:100%;justify-content:space-between}.fa-tabs button{padding:8px 10px;font-size:.85em;white-space:nowrap}.fa-tabs button b{display:none}.fa-board{grid-template-columns:repeat(5,80vw)}}
 @media print{.fa-top,.fa-bar,.fa-star,.im-modal{display:none!important}.fa-name{box-shadow:none;border-bottom:1px solid #ddd;border-radius:0}}
 
+/* practice plan: team colours */
+.pp-tchip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+.pp-tcol{border-top:5px solid var(--tc,#1d3461)}
+.pp-tcol h4{display:flex;align-items:center;gap:6px}
+.pp-tcol h4 .pp-tcsel{height:24px;min-height:0;width:auto;line-height:1;box-shadow:none;font:inherit;font-size:11px;padding:0 4px;border:1px solid #d5d8de;border-radius:8px;background:#fff;text-transform:none;letter-spacing:0}
+.pp-tcol .pp-mini.on{background:var(--tc);color:var(--tt);outline:1.5px solid #15171C22}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2258,4 +2265,5 @@ html.dark .fa-card p{color:#a4a9b3}
 html.dark .fa-empty{background:#17181c}
 html.dark .fa-ctl select,html.dark .fa-ctl input:not([type=checkbox]){border:1px solid #2c2e34}
 html.dark #fa-nt{border:1px solid #2c2e34}
+html.dark .pp-tcol h4 .pp-tcsel{border:1px solid #2c2e34;background:#17181c}
 /* ===== /DARK ===== */
