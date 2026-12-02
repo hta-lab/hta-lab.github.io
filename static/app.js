@@ -236,8 +236,7 @@ document.querySelectorAll('.nav-more').forEach((d) => {
 (() => {
   const html = document.documentElement;
   const set = (off) => { html.classList.toggle('side-off', off); try { localStorage.setItem('hta-side', off ? 'off' : 'on'); } catch { /* */ } window.dispatchEvent(new Event('resize')); };
-  document.querySelectorAll('.side-hide').forEach((b) => b.addEventListener('click', () => set(true)));
-  document.querySelectorAll('.side-show').forEach((b) => b.addEventListener('click', () => set(false)));
+  document.querySelectorAll('.side-toggle').forEach((b) => b.addEventListener('click', () => set(!html.classList.contains('side-off'))));
   document.addEventListener('keydown', (e) => { if (e.key === '\\' && !e.metaKey && !e.ctrlKey && !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); set(!html.classList.contains('side-off')); } });
 })();
 

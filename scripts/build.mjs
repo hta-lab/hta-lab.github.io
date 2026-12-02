@@ -4078,6 +4078,9 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       const top = players.filter((p) => p.team === oc && p.gp >= 2).sort((a, b) => b.ppg - a.ppg).slice(0, 5).map((p) => `${p.name} ${p.ppg.toFixed(1)} pts`);
       return { c: Number(u.c), date: String(u.utc || '').slice(0, 10), home: u.h.code === HC, opp: ON, code: oc, keys: ks, close: cf.map((id) => NM.get(id) || id), top, oppRoster: players.filter((p) => p.team === oc && p.gp >= 1).sort((a, b) => b.totalMin - a.totalMin).map((p) => [p.name, String(posOf.get(p.id) || '').slice(0, 1).toUpperCase()]) }; });
     const roster = HP.filter((p) => p.gp).sort((a, b) => b.totalMin - a.totalMin).map((p) => [p.name, p.totals.fta >= 5 ? +(100 * p.totals.ftm / p.totals.fta).toFixed(1) : null, p.totals.fga3 >= 5 ? +(100 * p.totals.fgm3 / p.totals.fga3).toFixed(1) : null]);
+    // + players on Hapoel's roster who have not played yet (new signings, injured)
+    try { const ppl = JSON.parse(readFileSync(join(dataDir, '_people.json'), 'utf8')); const have = new Set(roster.map((r) => r[0].toLowerCase()));
+      for (const p of Array.isArray(ppl) ? ppl : Object.values(ppl)) if (p.club === HC && p.active !== false && p.engName && !have.has(p.engName.toLowerCase())) roster.push([p.engName, null, null]); } catch { /* no roster file */ }
     writeFileSync(join(OUT, 'plan-seed.json'), JSON.stringify({ league: LEAGUE, comp: lgName, games: up, roster }));
     if (IS_EL) writePage('staff-room.html', 'Staff room', `<div id="sr-app"><p class="muted">Loading…</p></div>`, HOME,
       cover({ kicker: 'Staff only', title: 'Staff room', lede: 'Game plans for the next opponents, scouting assignments, practice shooting and the staff calendar — encrypted with the team password and shared with the whole staff.' }),
