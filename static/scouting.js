@@ -343,7 +343,7 @@
       const fn = normN(f.name.replace(/\.[^.]+$/, ''));
       const score = (p) => String(p.name).split(/[ ,]+/).map(normN).filter((w) => w.length >= 4 && fn.includes(w)).length;
       const hit = (list) => { const best = Math.max(0, ...list.map(score)); return best ? list.filter((p) => score(p) === best) : []; };
-      let m = hit(L.filter((p) => p.team === 'HTA'));
+      let m = hit(L.filter((p) => p.teamCode === 'HTA'));
       if (!m.length) m = hit(L);
       const names = new Set(m.map((p) => p.name));
       if (!m.length || names.size > 1) { miss.push(f.name); continue; }
