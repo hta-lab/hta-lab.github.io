@@ -1833,6 +1833,8 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 .fa-ctl .fa-tk{display:flex;gap:6px;align-items:center;font-size:.95em}
 .fa-dh{border-top:6px solid var(--red,#d0021b)}
 .fa-foot{margin-top:18px}
+.fa-del{border:0;background:none;color:#b8bcc4;font-size:14px;line-height:1;cursor:pointer;padding:4px 6px;border-radius:8px}.fa-del:hover{color:#fff;background:var(--red,#d0021b)}.fa-del.fa-res{color:#1a7f37;font-size:16px}.fa-del.fa-res:hover{background:#1a7f37}
+.fa-name{grid-template-columns:auto 1fr auto auto auto auto}.fa-hid{opacity:.5}.fa-hid strong{text-decoration:line-through}
 #fa-nt{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #ddd;border-radius:12px;font:inherit;margin:6px 0}
 .im-dh.fa-dh{background:linear-gradient(135deg,var(--red,#d0021b),#8f0013);color:#fff;border-top:0}
 @media (max-width:700px){.fa-tabs{width:100%;justify-content:space-between}.fa-tabs button{padding:8px 10px;font-size:.85em;white-space:nowrap}.fa-tabs button b{display:none}.fa-board{grid-template-columns:repeat(5,80vw)}}

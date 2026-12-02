@@ -10,12 +10,14 @@
   const STATUS = [['watch', 'Watching'], ['interest', 'Interested'], ['contact', 'Contacted agent'], ['nego', 'Negotiating'], ['no', 'Not for us']];
   const PRI = [['', '—'], ['A', 'A · top'], ['B', 'B'], ['C', 'C']];
   const posGroup = (p) => { const s = String(p || '').toUpperCase(); return /^C|CENTER|\/C/.test(s) ? 'C' : /F/.test(s) ? 'F' : 'G'; };
-  let D = null, S = null, ST = null, msg = '', detail = null, noteDraft = '', adding = null;
+  let D = null, S = null, ST = null, msg = '', detail = null, noteDraft = '', adding = null, undo = null, showHidden = false;
   let F = { tab: 'el', q: '', pos: '', grp: '', type: '', sort: 'default', max: '12' };
 
   const key = (lg, n) => lg + ':' + norm(n);
   const rec = (lg, n) => ST?.fa?.[key(lg, n)] || null;
   const manual = () => Object.values(ST?.fa || {}).filter((x) => x && !x.deleted && x.manual);
+  const hid = (x) => !!rec(x.lg, x.n)?.hidden;
+  const vis = (x) => showHidden || !hid(x);
   function elList() { return [...D.el.map((x) => ({ ...x, lg: 'el' })), ...manual().filter((x) => x.lg !== 'nba').map((x) => ({ ...x, lg: x.lg || 'other' }))]; }
   function nbaList() { return [...D.nba.map((x) => ({ ...x, lg: 'nba' })), ...manual().filter((x) => x.lg === 'nba')]; }
   const grpOf = (x) => (x.lg !== 'el' ? 'manual' : x.chk || x.moved ? 'moved' : x.gone ? 'gone' : /hapoel tel aviv|hapoel ibi/i.test(x.cur || x.team) ? 'ours' : 'exp');
@@ -27,34 +29,35 @@
     const r = rec(x.lg, x.n), on = r?.track;
     return ST ? `<button type="button" class="fa-star${on ? ' on' : ''}" data-track="${esc(x.lg)}|${esc(x.n)}" title="${on ? 'Stop tracking' : 'Track'}" aria-pressed="${on ? 'true' : 'false'}">${on ? '★' : '☆'}</button>` : '';
   }
+  function del(x) { return ST ? (hid(x) ? `<button type="button" class="fa-del fa-res" data-unhide="${esc(x.lg)}|${esc(x.n)}" title="Put him back on the list">↩</button>` : `<button type="button" class="fa-del" data-hide="${esc(x.lg)}|${esc(x.n)}" title="Remove from the list" aria-label="Remove ${esc(x.n)}">✕</button>`) : ''; }
   function badge(x) { const r = rec(x.lg, x.n); if (!r) return ''; const st = STATUS.find((s) => s[0] === r.status); return `${r.pri ? `<span class="fa-pri p${esc(r.pri)}">${esc(r.pri)}</span>` : ''}${st && r.track ? `<span class="fa-sts s-${st[0]}">${st[1]}</span>` : ''}${(r.notes || []).length ? `<span class="fa-nn">📝${r.notes.length}</span>` : ''}`; }
 
   function elRows(L) {
-    return `<div class="scroll"><table class="rtab fa-tab"><thead><tr><th></th><th>Player</th><th>Pos</th><th class="num">Age</th><th>Team now</th><th class="num">G</th><th class="num">Min</th><th class="num">Pts</th><th class="num">Reb</th><th class="num">Ast</th><th class="num">PIR</th><th>Contract</th></tr></thead><tbody>
-${L.map((x) => { const s = x.s || []; const g = grpOf(x); return `<tr data-detail="${esc(x.lg)}|${esc(x.n)}" class="g-${g}"><td>${star(x)}</td><td><strong>${esc(x.n)}</strong> ${badge(x)}</td><td>${esc(x.pos || '')}</td><td class="num">${x.age ?? (x.born ? new Date().getFullYear() - x.born : '')}</td><td>${esc(x.cur || x.team || '')}${x.cur && x.team && g === 'moved' ? `<br><span class="muted small">was ${esc(x.team)}</span>` : ''}</td><td class="num">${s[0] ?? ''}</td><td class="num">${s[1] ?? ''}</td><td class="num"><strong>${s[2] ?? ''}</strong></td><td class="num">${s[3] ?? ''}</td><td class="num">${s[4] ?? ''}</td><td class="num">${s[5] ?? ''}</td><td><span class="fa-g fa-${g}">${x.lg === 'el' ? (x.how === '1yr' ? 'One-year 2026-27' : g === 'moved' ? 'Check' : g === 'gone' ? 'Check' : 'Until 2027') : esc(x.until || 'Ends ' + (x.end || '2027'))}</span></td></tr>`; }).join('')}
+    return `<div class="scroll"><table class="rtab fa-tab"><thead><tr><th></th><th>Player</th><th>Pos</th><th class="num">Age</th><th>Team now</th><th class="num">G</th><th class="num">Min</th><th class="num">Pts</th><th class="num">Reb</th><th class="num">Ast</th><th class="num">PIR</th><th>Contract</th><th></th></tr></thead><tbody>
+${L.map((x) => { const s = x.s || []; const g = grpOf(x); return `<tr data-detail="${esc(x.lg)}|${esc(x.n)}" class="g-${g}${hid(x) ? ' fa-hid' : ''}"><td>${star(x)}</td><td><strong>${esc(x.n)}</strong> ${badge(x)}</td><td>${esc(x.pos || '')}</td><td class="num">${x.age ?? (x.born ? new Date().getFullYear() - x.born : '')}</td><td>${esc(x.cur || x.team || '')}${x.cur && x.team && g === 'moved' ? `<br><span class="muted small">was ${esc(x.team)}</span>` : ''}</td><td class="num">${s[0] ?? ''}</td><td class="num">${s[1] ?? ''}</td><td class="num"><strong>${s[2] ?? ''}</strong></td><td class="num">${s[3] ?? ''}</td><td class="num">${s[4] ?? ''}</td><td class="num">${s[5] ?? ''}</td><td><span class="fa-g fa-${g}">${x.lg === 'el' ? (x.how === '1yr' ? 'One-year 2026-27' : g === 'moved' ? 'Check' : g === 'gone' ? 'Check' : 'Until 2027') : esc(x.until || 'Ends ' + (x.end || '2027'))}</span></td><td>${del(x)}</td></tr>`; }).join('')}
 </tbody></table></div>`;
   }
   function nbaRows(L) {
-    return `<div class="fa-names">${L.map((x) => { const t = typeOf(x.type || ''); return `<div class="fa-name" data-detail="nba|${esc(x.n)}">${star(x)}<span class="fa-nm"><strong>${esc(x.n)}</strong> ${badge(x)}</span><span class="fa-pos">${esc(x.pos || '')}</span><span class="fa-t t-${t}" title="${esc(x.type || '')}">${TYPES[t]}</span><span class="fa-aav" title="Average salary per year (Spotrac)">${x.manual && !x.aav ? '' : money(x.aav)}</span></div>`; }).join('')}</div>`;
+    return `<div class="fa-names">${L.map((x) => { const t = typeOf(x.type || ''); return `<div class="fa-name${hid(x) ? ' fa-hid' : ''}" data-detail="nba|${esc(x.n)}">${star(x)}<span class="fa-nm"><strong>${esc(x.n)}</strong> ${badge(x)}</span><span class="fa-pos">${esc(x.pos || '')}</span><span class="fa-t t-${t}" title="${esc(x.type || '')}">${TYPES[t]}</span><span class="fa-aav" title="Average salary per year (Spotrac)">${x.manual && !x.aav ? '' : money(x.aav)}</span>${del(x)}</div>`; }).join('')}</div>`;
   }
 
   function filtered() {
     const q = norm(F.q);
     const match = (x) => (!q || norm([x.n, x.team, x.cur, x.pos].join(' ')).includes(q)) && (!F.pos || posGroup(x.pos) === F.pos);
     if (F.tab === 'el') {
-      let L = elList().filter((x) => match(x) && (!F.grp || grpOf(x) === F.grp));
+      let L = elList().filter((x) => vis(x) && match(x) && (!F.grp || grpOf(x) === F.grp));
       const so = { default: null, pts: (a, b) => ((b.s || [])[2] ?? -1) - ((a.s || [])[2] ?? -1), pir: (a, b) => ((b.s || [])[5] ?? -99) - ((a.s || [])[5] ?? -99), young: (a, b) => (a.age ?? 99) - (b.age ?? 99), name: (a, b) => a.n.localeCompare(b.n) }[F.sort];
       if (so) L = L.slice().sort(so);
       return L;
     }
     if (F.tab === 'nba') {
-      let L = nbaList().filter((x) => match(x) && (!F.type || typeOf(x.type || '') === F.type) && (!F.max || !x.aav || x.aav <= +F.max * 1e6));
+      let L = nbaList().filter((x) => vis(x) && match(x) && (!F.type || typeOf(x.type || '') === F.type) && (!F.max || !x.aav || x.aav <= +F.max * 1e6));
       const so = { default: null, young: (a, b) => (a.age ?? 99) - (b.age ?? 99), name: (a, b) => a.n.localeCompare(b.n), aav: (a, b) => (b.aav || 0) - (a.aav || 0) }[F.sort];
       if (so) L = L.slice().sort(so);
       return L;
     }
     // board: everything tracked, both markets
-    const all = [...elList(), ...nbaList()].filter((x) => rec(x.lg, x.n)?.track && match(x));
+    const all = [...elList(), ...nbaList()].filter((x) => rec(x.lg, x.n)?.track && !hid(x) && match(x));
     const pr = { A: 0, B: 1, C: 2, '': 3 };
     return all.sort((a, b) => (pr[rec(a.lg, a.n)?.pri || ''] - pr[rec(b.lg, b.n)?.pri || '']) || a.n.localeCompare(b.n));
   }
@@ -66,16 +69,17 @@ ${L.map((x) => { const s = x.s || []; const g = grpOf(x); return `<tr data-detai
   }
 
   function paint() {
-    const L = filtered(), tracked = Object.values(ST?.fa || {}).filter((x) => x && !x.deleted && x.track).length;
+    const L = filtered(), tracked = Object.values(ST?.fa || {}).filter((x) => x && !x.deleted && x.track && !x.hidden).length;
     const elAll = elList();
-    const tabs = [['el', 'EuroLeague', elAll.filter((x) => ['exp', 'ours'].includes(grpOf(x))).length], ['nba', 'NBA · ≤ $12M', nbaList().length], ['board', '★ Our board', tracked]];
+    const tabs = [['el', 'EuroLeague', elAll.filter((x) => !hid(x) && ['exp', 'ours'].includes(grpOf(x))).length], ['nba', 'NBA · ≤ $12M', nbaList().filter((x) => !hid(x)).length], ['board', '★ Our board', tracked]];
+    const nHid = Object.values(ST?.fa || {}).filter((x) => x && !x.deleted && x.hidden && (F.tab === 'board' || (F.tab === 'nba') === (x.lg === 'nba'))).length;
     app.innerHTML = `<div class="fa-top"><div class="fa-tabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${F.tab === k}" class="${F.tab === k ? 'on' : ''}" data-tab="${k}">${l}<b>${n}</b></button>`).join('')}</div>
 ${ST ? '<button type="button" class="btn small" data-addp="1">＋ Add a player</button>' : ''}<button type="button" class="btn ghost small" data-csv="1">CSV</button><button type="button" class="btn ghost small" data-print="1">Print</button></div>
 <div class="im-bar fa-bar"><input type="search" data-f="q" placeholder="Search name, team…" value="${esc(F.q)}">
 <select data-f="pos"><option value="">Every position</option>${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers']].map(([k, l]) => `<option value="${k}"${F.pos === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
 ${F.tab === 'el' ? `<select data-f="grp"><option value="">Every group</option>${Object.entries(GRP).map(([k, l]) => `<option value="${k}"${F.grp === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select data-f="sort">${[['default', 'Group order'], ['pts', 'Most points'], ['pir', 'Best PIR'], ['young', 'Youngest'], ['name', 'A–Z']].map(([k, l]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}
 ${F.tab === 'nba' ? `<select data-f="type"><option value="">Every contract type</option>${Object.entries(TYPES).map(([k, l]) => `<option value="${k}"${F.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select data-f="max">${[['12', 'Up to $12M'], ['8', 'Up to $8M'], ['5', 'Up to $5M'], ['3', 'Up to $3M']].map(([k, l]) => `<option value="${k}"${F.max === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select data-f="sort">${[['default', 'Highest salary first'], ['young', 'Youngest'], ['name', 'A–Z']].map(([k, l]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}
-<span class="muted small">${L.length} players</span>${!ST ? '<span class="muted small">Unlock (Scouting) to track players and write notes.</span>' : ''}${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}</div>
+<span class="muted small">${L.length} players</span>${!ST ? '<span class="muted small">Unlock (Scouting) to track players and write notes.</span>' : ''}${ST && nHid && F.tab !== 'board' ? `<button type="button" class="btn ghost small" data-showhid="1">${showHidden ? 'Hide removed' : `Show removed (${nHid})`}</button>` : ''}${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}${undo ? `<button type="button" class="linkish" data-undo="1">Undo</button>` : ''}</div>
 ${adding ? addForm() : ''}
 ${F.tab === 'el' ? (F.sort === 'default' && !F.grp ? Object.entries(GRP).map(([g, l]) => { const x = L.filter((p) => grpOf(p) === g); return x.length ? `<h2 class="im-h">${esc(l)} <small>${x.length}</small></h2>${g === 'moved' ? '<p class="muted small">They were listed until 2027 but changed club this summer — the new deal may run longer. Check before tracking.</p>' : g === 'gone' ? '<p class="muted small">Listed until 2027 in May, but not in this season’s EuroLeague or Winner League numbers: injured, left the league or released. Check.</p>' : ''}${elRows(x)}` : ''; }).join('') : elRows(L)) : F.tab === 'nba' ? nbaRows(L) : board(L)}
 <p class="muted small fa-foot">${esc(F.tab === 'nba' ? D.nba_note : F.tab === 'el' ? D.el_note : 'Tracked players, status, priority and notes are encrypted with the team password and shared with the staff.')} Updated ${esc(D.updated)}.<br>Sources: ${D.sources.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' · ')}</p>
@@ -106,7 +110,7 @@ ${ST ? `<h3>Our board</h3><div class="fa-ctl"><label class="fa-tk"><input type="
 <label>Agent <input data-dset="agent" value="${esc(r.agent || '')}" placeholder="Name / agency"></label>
 <label>Asking price <input data-dset="ask" value="${esc(r.ask || '')}" placeholder="e.g. €600K net"></label></div>
 <h3>Staff notes</h3><div class="im-notes">${(r.notes || []).slice().reverse().map((nt, i) => `<div class="im-note1"><span>${esc(nt.at ? new Date(nt.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')}${nt.by ? ' · ' + esc(nt.by) : ''}</span><p>${esc(nt.t)}</p><button type="button" class="linkish" data-rmnote="${(r.notes.length - 1 - i)}">delete</button></div>`).join('') || '<p class="muted">No notes yet.</p>'}</div>
-<textarea id="fa-nt" rows="3" placeholder="Fit for us, role, agent talk, medical, price…">${esc(noteDraft)}</textarea><div class="im-eb"><button type="button" class="btn" data-addnote="1">Add note</button>${x.manual ? '<button type="button" class="btn ghost" data-delman="1">Remove this player</button>' : ''}</div>` : '<p class="muted">Unlock (Scouting page) to track him and add notes.</p>'}
+<textarea id="fa-nt" rows="3" placeholder="Fit for us, role, agent talk, medical, price…">${esc(noteDraft)}</textarea><div class="im-eb"><button type="button" class="btn" data-addnote="1">Add note</button>${x.manual ? '<button type="button" class="btn ghost" data-delman="1">Delete this player</button>' : hid(x) ? `<button type="button" class="btn ghost" data-unhide="${esc(lg)}|${esc(n)}">Put him back on the list</button>` : `<button type="button" class="btn ghost" data-hide="${esc(lg)}|${esc(n)}">Remove from the list</button>`}</div>` : '<p class="muted">Unlock (Scouting page) to track him and add notes.</p>'}
 </div></div>`;
   }
 
@@ -114,9 +118,8 @@ ${ST ? `<h3>Our board</h3><div class="fa-ctl"><label class="fa-tk"><input type="
     msg = 'Saving…'; paint();
     try {
       ST = await S.save((pl) => { pl.fa ||= {}; const k = key(lg, n), b = pl.fa[k] && !pl.fa[k].deleted ? pl.fa[k] : { n, lg }; const o = fn({ ...b }); pl.fa[k] = { ...o, updatedAt: nowIso() }; }, label || 'Free agency: ' + n);
-      msg = '✓ Saved for the whole staff';
-    } catch (e) { msg = 'Not saved: ' + e.message; }
-    paint();
+      msg = '✓ Saved for the whole staff'; paint(); return true;
+    } catch (e) { msg = 'Not saved: ' + e.message; paint(); return false; }
   }
 
   function csv() {
@@ -145,6 +148,10 @@ ${ST ? `<h3>Our board</h3><div class="fa-ctl"><label class="fa-tk"><input type="
     const b = e.target.closest('button');
     if (!b) { const r = e.target.closest('[data-detail]'); if (r && !e.target.closest('a, input, select, textarea, .im-dlg')) { const v = r.dataset.detail, i = v.indexOf('|'); detail = [v.slice(0, i), v.slice(i + 1)]; noteDraft = ''; paint(); } return; }
     const d = b.dataset;
+    const ln = (v) => { const i = v.indexOf('|'); return [v.slice(0, i), v.slice(i + 1)]; };
+    if (d.hide) { const [lg, n] = ln(d.hide); detail = null; undo = [lg, n]; put(lg, n, (o) => ({ ...o, hidden: true }), 'Free agency: remove ' + n).then((ok) => { if (ok) { msg = `Removed ${n}.`; paint(); } else undo = null; }); return; }
+    if (d.unhide || d.undo) { const [lg, n] = d.undo ? undo : ln(d.unhide); undo = null; put(lg, n, (o) => ({ ...o, hidden: false }), 'Free agency: restore ' + n).then((ok) => { if (ok) { msg = `${n} is back on the list.`; paint(); } }); return; }
+    if (d.showhid) { showHidden = !showHidden; paint(); return; }
     if (d.tab) { F = { ...F, tab: d.tab, grp: '', type: '', sort: 'default' }; paint(); }
     else if (d.track) { const i = d.track.indexOf('|'), lg = d.track.slice(0, i), n = d.track.slice(i + 1); put(lg, n, (o) => ({ ...o, track: !o.track, status: o.status || 'watch' }), (rec(lg, n)?.track ? 'Untrack: ' : 'Track: ') + n); }
     else if (d.addnote) { const [lg, n] = detail, t = (app.querySelector('#fa-nt')?.value || '').trim(); if (!t) return; const BY = (() => { try { return localStorage.getItem('hta-scout-initials') || ''; } catch { return ''; } })(); noteDraft = ''; put(lg, n, (o) => ({ ...o, notes: [...(o.notes || []), { t, by: BY, at: nowIso() }] }), 'Free agency note: ' + n); }
