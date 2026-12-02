@@ -240,3 +240,12 @@ document.querySelectorAll('.nav-more').forEach((d) => {
   document.querySelectorAll('.side-show').forEach((b) => b.addEventListener('click', () => set(false)));
   document.addEventListener('keydown', (e) => { if (e.key === '\\' && !e.metaKey && !e.ctrlKey && !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); set(!html.classList.contains('side-off')); } });
 })();
+
+// loading placeholder: only while the box still says "Loading…" (a page that writes its messages there shows them)
+(() => {
+  for (const p of document.querySelectorAll('[id$="-app"] > p.muted:only-child')) {
+    if (!/^\s*Loading/i.test(p.textContent)) continue;
+    p.classList.add('skel');
+    new MutationObserver((m, o) => { if (!/^\s*Loading/i.test(p.textContent) || !p.isConnected) { p.classList.remove('skel'); o.disconnect(); } }).observe(p, { childList: true, characterData: true, subtree: true });
+  }
+})();
