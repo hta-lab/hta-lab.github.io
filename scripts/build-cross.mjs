@@ -137,3 +137,39 @@ await import('./build-search.mjs');
   writeFileSync(join(SITE, 'israeli-market.json'), JSON.stringify({ updated: R.updated, note: R.note, players: out, il }));
   console.log(`✓ Israeli market: ${out.length} players (${out.filter((x) => x.auto).length} from league data)`);
 }
+
+// Free agency (summer 2027): EuroLeague players on expiring deals (media/free-agents.json) matched to this season's
+// EuroLeague numbers on the site, plus the NBA list (names, type and average salary only).
+{
+  const R = existsSync('media/free-agents.json') ? JSON.parse(readFileSync('media/free-agents.json', 'utf8')) : null;
+  const f = join(SITE, 'player-stats.json');
+  if (R && existsSync(f)) {
+    const d = JSON.parse(readFileSync(f, 'utf8')), ti = Object.fromEntries(d.tk.map((x, i) => [x, i]));
+    const teamName = new Map((d.teams || []).map((t) => [t[0], t[1]]));
+    const last = (n) => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, '').trim().split(/\s+/).pop().replace(/[^a-z]/g, '');
+    const word = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 3 && !/^(basket|basketball|club|munich|istanbul|kaunas|belgrade|piraeus|athens)$/.test(w));
+    const sameTeam = (a, b) => { const A = word(a), B = word(b); return A.some((w) => B.some((v) => v.startsWith(w.slice(0, 5)) || w.startsWith(v.slice(0, 5)))); };
+    const k2 = (n) => norm(String(n || '').replace(/-/g, ' '));
+    const fi = (n) => String(n || '').normalize('NFD').toLowerCase().replace(/[^a-z ]/g, '').trim()[0];
+    const ilF = join(SITE, 'il', 'player-stats.json'), ilD = existsSync(ilF) ? JSON.parse(readFileSync(ilF, 'utf8')) : null;
+    const ilRows = ilD ? ilD.players.map((p) => ({ name: p[0], key: k2(p[0]), team: (new Map((ilD.teams || []).map((t) => [t[0], t[1]]))).get(p[2]) || p[2], href: p[3] ? 'il/' + p[3] : '', gp: p[10] || 0 })) : [];
+    const rows = d.players.map((p) => {
+      const [name, , team, href, pos, ht, , age, country, , gp, , min, , , tot] = p;
+      const g = gp || 0, per = (x) => (g && tot ? +(tot[ti[x]] / g).toFixed(1) : null);
+      return { name, key: k2(name), last: last(name), code: team, team: teamName.get(team) || team, href, pos, ht, age, country, gp: g, min: g && min ? +(min / g).toFixed(1) : null, pts: per('pts'), reb: per('reb'), ast: per('ast'), pir: per('pir') };
+    });
+    const el = R.el.map((x) => {
+      let m = rows.find((r) => r.key === k2(x.n));
+      if (!m) { const c = rows.filter((r) => r.last === last(x.n)); m = c.find((r) => sameTeam(r.team, x.team)) || c.find((r) => fi(r.name) === fi(x.n) && !/^[A-Z][a-z]+$/.test(x.n)); }
+      const o = { ...x };
+      if (!m) { const w = ilRows.find((r) => r.key === k2(x.n)); if (w) { o.cur = w.team + ' (Winner League)'; o.href = w.href; if (!sameTeam(w.team, x.team) && !x.chk) o.moved = 1; } else if (!x.chk && x.how !== '1yr') o.gone = 1; }
+      if (m) {
+        o.n = m.name; o.code = m.code; o.cur = m.team; o.href = m.href; o.ht = m.ht; o.age = m.age; o.country = m.country; o.s = m.gp ? [m.gp, m.min, m.pts, m.reb, m.ast, m.pir] : null;
+        if (!sameTeam(m.team, x.team) && !x.chk) { o.moved = 1; }
+      }
+      return o;
+    });
+    writeFileSync(join(SITE, 'free-agents.json'), JSON.stringify({ updated: R.updated, el_note: R.el_note, nba_note: R.nba_note, sources: R.sources, el, nba: R.nba }));
+    console.log(`✓ Free agency: ${el.length} EuroLeague (${el.filter((x) => x.s).length} with this season's numbers, ${el.filter((x) => x.moved).length} on another team now, ${el.filter((x) => x.gone).length} not found), ${R.nba.length} NBA`);
+  }
+}

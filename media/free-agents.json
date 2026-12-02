@@ -1,0 +1,2296 @@
+{
+ "updated": "2026-12-02",
+ "el_note": "EuroLeague players whose contracts end in summer 2027: BasketNews “signed until 2027” list (May 2026, players with a +1 option left out) plus the one-year deals signed in summer 2026. Contracts change during the season (buy-outs, extensions) — check before acting.",
+ "nba_note": "NBA players who can be free agents in summer 2027 (UFA, RFA, player and club options, two-way) with an average yearly salary of $12M or less, from Spotrac (December 2026). The figure is the contract’s average per year (AAV), not the exact 2026-27 salary.",
+ "sources": [
+  [
+   "Spotrac — NBA free agents 2027",
+   "https://www.spotrac.com/nba/free-agents/_/year/2027"
+  ],
+  [
+   "HoopsHype — NBA salaries",
+   "https://hoopshype.com/salaries/players/"
+  ],
+  [
+   "BasketNews — EuroLeague transfer market 2026",
+   "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+  ],
+  [
+   "Eurohoops — EuroLeague rosters & transfers 2026-27",
+   "https://www.eurohoops.net/en/trademarks/1986338/euroleague-rosters-and-transfers-index-2026-2027/"
+  ]
+ ],
+ "el": [
+  {
+   "n": "Tomas Satoransky",
+   "pos": "PG",
+   "team": "Hapoel Tel Aviv",
+   "note": "One-year deal, July 2026.",
+   "src": [
+    "https://www.eurohoops.net/en/euroleague/1991254/satoransky-joins-hapoel-tel-aviv-on-one-year-deal/"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Frederic Bourdillon",
+   "pos": "G",
+   "team": "Hapoel Tel Aviv",
+   "note": "One-year deal, August 2026.",
+   "src": [
+    "https://www.eurohoops.net/?p=202847"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Eugene German",
+   "pos": "G",
+   "team": "Hapoel Tel Aviv",
+   "note": "One-year deal, August 2026.",
+   "src": [
+    "https://www.eurohoops.net/?p=200010"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Johnny Juzang",
+   "pos": "G/F",
+   "team": "Fenerbahce",
+   "note": "One-year deal for 2026-27.",
+   "src": [
+    "https://www.eurohoops.net/en/euroleague/1994440/fenerbahce-signs-johnny-juzang-to-a-one-year-deal/"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Will Clyburn",
+   "pos": "SF",
+   "team": "Fenerbahce",
+   "note": "Left Barcelona; one-year deal with Fenerbahce for 2026-27.",
+   "src": [
+    "https://www.eurohoops.net/en/euroleague/1991992/will-clyburn-to-fenerbahce-euroleague/"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Scottie Wilbekin",
+   "pos": "PG",
+   "team": "Besiktas",
+   "note": "One-year deal for 2026-27.",
+   "src": [
+    "https://www.eurohoops.net/en/euroleague/1987368/scottie-wilbekin-to-besiktas-euroleague/"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Patty Mills",
+   "pos": "PG",
+   "team": "ASVEL",
+   "note": "One-year deal for 2026-27.",
+   "src": [
+    "https://eurohoops.net/en/euroleague/1997776/patty-mills-to-asvel-euroleague"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Nate Sestina",
+   "pos": "PF",
+   "team": "ASVEL",
+   "note": "One-year contract (team announcement).",
+   "src": [
+    "https://www.rotowire.com/euro/news.php?view=top"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Frank Ntilikina",
+   "pos": "PG",
+   "team": "Paris",
+   "note": "Left Olympiacos; one-year contract with Paris.",
+   "src": [
+    "https://www.rotowire.com/euro/news.php?view=top"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Nick Smith Jr.",
+   "pos": "G",
+   "team": "Real Madrid",
+   "note": "Deal through the end of 2026-27.",
+   "src": [
+    "https://www.eurohoops.net/en/euroleague/2008547/real-madrid-officially-sign-nick-smith-jr/"
+   ],
+   "how": "1yr"
+  },
+  {
+   "n": "Talen Horton-Tucker",
+   "pos": "G",
+   "team": "Fenerbahce",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Mikael Jantunen",
+   "pos": "F",
+   "team": "Fenerbahce",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Matthew Strazel",
+   "pos": "PG",
+   "team": "Monaco",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Mike James",
+   "pos": "PG",
+   "team": "Monaco",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Juhann Begarin",
+   "pos": "SG",
+   "team": "Monaco",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Kevarrius Hayes",
+   "pos": "C",
+   "team": "Partizan",
+   "note": "Was listed until 2027 with Monaco; left in July 2026, reportedly to Partizan — check his new contract.",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn",
+   "chk": 1
+  },
+  {
+   "n": "Tyler Dorsey",
+   "pos": "SG",
+   "team": "Olympiacos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Tyson Ward",
+   "pos": "SF",
+   "team": "Olympiacos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Moustapha Fall",
+   "pos": "C",
+   "team": "Olympiacos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Kostas Sloukas",
+   "pos": "PG",
+   "team": "Panathinaikos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Marius Grigonis",
+   "pos": "SG",
+   "team": "Panathinaikos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Cedi Osman",
+   "pos": "SF",
+   "team": "Panathinaikos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Juancho Hernangomez",
+   "pos": "PF",
+   "team": "Panathinaikos",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "TJ Shorts",
+   "pos": "PG",
+   "team": "Valencia",
+   "note": "Was listed until 2027 with Panathinaikos (May 2026); signed with Valencia in July 2026 — check his new contract.",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn",
+   "chk": 1
+  },
+  {
+   "n": "Juan Nunez",
+   "pos": "PG",
+   "team": "Barcelona",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Juani Marcos",
+   "pos": "PG",
+   "team": "Barcelona",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Kevin Punter",
+   "pos": "SG",
+   "team": "Barcelona",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "PJ Dozier",
+   "pos": "G",
+   "team": "Anadolu Efes",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Isaia Cordinier",
+   "pos": "SG",
+   "team": "Anadolu Efes",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "David Mutaf",
+   "pos": "G",
+   "team": "Anadolu Efes",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Erkan Yilmaz",
+   "pos": "G",
+   "team": "Anadolu Efes",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Ercan Osmani",
+   "pos": "C",
+   "team": "Anadolu Efes",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Facundo Campazzo",
+   "pos": "PG",
+   "team": "Real Madrid",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Andres Feliz",
+   "pos": "G",
+   "team": "Real Madrid",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Theo Maledon",
+   "pos": "PG",
+   "team": "Real Madrid",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Alberto Abalde",
+   "pos": "SF",
+   "team": "Real Madrid",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Chuma Okeke",
+   "pos": "PF",
+   "team": "Real Madrid",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Usman Garuba",
+   "pos": "PF",
+   "team": "Real Madrid",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Vladimir Lucic",
+   "pos": "SF",
+   "team": "Bayern Munich",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Niels Giffey",
+   "pos": "SF",
+   "team": "Bayern Munich",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Oscar da Silva",
+   "pos": "PF",
+   "team": "Bayern Munich",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Johannes Voigtmann",
+   "pos": "PF/C",
+   "team": "Bayern Munich",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Wenyen Gabriel",
+   "pos": "C",
+   "team": "Besiktas",
+   "note": "Was listed until 2027 with Bayern; signed with Besiktas in August 2026 — check his new contract.",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn",
+   "chk": 1
+  },
+  {
+   "n": "Jared Butler",
+   "pos": "PG",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Tyson Carter",
+   "pos": "SG",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Ognjen Dobric",
+   "pos": "SG/SF",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Nikola Kalinic",
+   "pos": "SF",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Semi Ojeleye",
+   "pos": "PF",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Jasiel Rivero",
+   "pos": "C",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Uros Plavsic",
+   "pos": "C",
+   "team": "Crvena Zvezda",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Diego Flaccadori",
+   "pos": "PG",
+   "team": "Olimpia Milano",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Lorenzo Brown",
+   "pos": "PG",
+   "team": "Olimpia Milano",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Giampaolo Ricci",
+   "pos": "PF/C",
+   "team": "Olimpia Milano",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Devin Booker",
+   "pos": "C",
+   "team": "Olimpia Milano",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Shake Milton",
+   "pos": "SG/PG",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Sterling Brown",
+   "pos": "SG/SF",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Arijan Lakic",
+   "pos": "SF/SG",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Isaac Bonga",
+   "pos": "SF/PF",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Aleksej Pokusevski",
+   "pos": "PF",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Joffrey Lauvergne",
+   "pos": "C",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Bruno Fernando",
+   "pos": "C",
+   "team": "Partizan",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Dovydas Giedraitis",
+   "pos": "SG/PG",
+   "team": "Zalgiris",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Arnas Butkevicius",
+   "pos": "SF",
+   "team": "Zalgiris",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Edgaras Ulanovas",
+   "pos": "SF",
+   "team": "Zalgiris",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Markquis Nowell",
+   "pos": "PG",
+   "team": "Baskonia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Mamadi Diakite",
+   "pos": "C/PF",
+   "team": "Baskonia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Armel Traore",
+   "pos": "SF",
+   "team": "ASVEL",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Bodian Massa",
+   "pos": "C",
+   "team": "ASVEL",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Bastien Vautier",
+   "pos": "C",
+   "team": "ASVEL",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Amit Ebo",
+   "pos": "PG",
+   "team": "Maccabi Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Oshae Brissett",
+   "pos": "SF/PF",
+   "team": "Maccabi Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Alen Smailagic",
+   "pos": "PF/C",
+   "team": "Virtus Bologna",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Yam Madar",
+   "pos": "PG/SG",
+   "team": "Maccabi Tel Aviv",
+   "note": "Was listed until 2027 with Hapoel (May 2026); moved to Maccabi Tel Aviv in July 2026 — check his new contract.",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn",
+   "chk": 1
+  },
+  {
+   "n": "Tyler Ennis",
+   "pos": "PG",
+   "team": "Hapoel Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Antonio Blakeney",
+   "pos": "SG",
+   "team": "Hapoel Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Levi Randolph",
+   "pos": "SF/SG",
+   "team": "Hapoel Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Oz Blayzer",
+   "pos": "SF",
+   "team": "Hapoel Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Tomer Ginat",
+   "pos": "PF",
+   "team": "Hapoel Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Tai Odiase",
+   "pos": "C",
+   "team": "Hapoel Tel Aviv",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Omari Moore",
+   "pos": "PG/SG",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Isaac Nogues",
+   "pos": "SG",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Josep Puerto",
+   "pos": "SG/SF",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Kameron Taylor",
+   "pos": "SF",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Xabi Lopez-Arostegui",
+   "pos": "SF",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Jaime Pradilla",
+   "pos": "PF/C",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Neal Sako",
+   "pos": "C",
+   "team": "Valencia",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "McKinley Wright IV",
+   "pos": "PG",
+   "team": "Dubai",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Nemanja Dangubic",
+   "pos": "SF",
+   "team": "Dubai",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Kenan Kamenjas",
+   "pos": "C",
+   "team": "Dubai",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  },
+  {
+   "n": "Mfiondu Kabengele",
+   "pos": "C",
+   "team": "Dubai",
+   "note": "Listed “signed until 2027” (BasketNews, May 2026).",
+   "src": [
+    "https://basketnews.com/news-220608-euroleague-transfer-market.html"
+   ],
+   "how": "bn"
+  }
+ ],
+ "nba": [
+  {
+   "n": "Davion Mitchell",
+   "pos": "PG",
+   "age": 28.5,
+   "type": "UFA / Bird",
+   "aav": 12000000
+  },
+  {
+   "n": "Isaiah Joe",
+   "pos": "SG",
+   "age": 27.7,
+   "type": "CLUB / $11.3M",
+   "aav": 12000000
+  },
+  {
+   "n": "Jarred Vanderbilt",
+   "pos": "PF",
+   "age": 27.9,
+   "type": "PLAYER / $13.3M",
+   "aav": 12000000
+  },
+  {
+   "n": "Donte DiVincenzo",
+   "pos": "SG",
+   "age": 30.1,
+   "type": "UFA / Bird",
+   "aav": 11717500
+  },
+  {
+   "n": "Reed Sheppard",
+   "pos": "SG",
+   "age": 22.8,
+   "type": "CLUB / $14.0M",
+   "aav": 11463256
+  },
+  {
+   "n": "Kon Knueppel",
+   "pos": "SF",
+   "age": 21.6,
+   "type": "CLUB / $11.0M",
+   "aav": 11371754
+  },
+  {
+   "n": "Scoot Henderson",
+   "pos": "PG",
+   "age": 23.1,
+   "type": "RFA / Bird",
+   "aav": 11090901
+  },
+  {
+   "n": "Isaac Okoro",
+   "pos": "SG",
+   "age": 26.1,
+   "type": "UFA / Bird",
+   "aav": 11000000
+  },
+  {
+   "n": "Stephon Castle",
+   "pos": "PG",
+   "age": 22.3,
+   "type": "CLUB / $12.7M",
+   "aav": 10337925
+  },
+  {
+   "n": "Ace Bailey",
+   "pos": "SF",
+   "age": 20.6,
+   "type": "CLUB / $10.0M",
+   "aav": 10302446
+  },
+  {
+   "n": "Jonas Valanciunas",
+   "pos": "C",
+   "age": 34.8,
+   "type": "UFA / Bird",
+   "aav": 10098333
+  },
+  {
+   "n": "Amen Thompson",
+   "pos": "PG",
+   "age": 24.1,
+   "type": "RFA / Bird",
+   "aav": 10002122
+  },
+  {
+   "n": "Derrick Jones Jr.",
+   "pos": "SF",
+   "age": 30.1,
+   "type": "UFA / Bird",
+   "aav": 10000000
+  },
+  {
+   "n": "Buddy Hield",
+   "pos": "SG",
+   "age": 34.2,
+   "type": "PLAYER / $10.1M",
+   "aav": 9439024
+  },
+  {
+   "n": "Ron Holland II",
+   "pos": "SF",
+   "age": 21.7,
+   "type": "CLUB / $11.5M",
+   "aav": 9365846
+  },
+  {
+   "n": "Tre Johnson",
+   "pos": "SG",
+   "age": 21.0,
+   "type": "CLUB / $9.1M",
+   "aav": 9359783
+  },
+  {
+   "n": "Ty Jerome",
+   "pos": "SG",
+   "age": 29.7,
+   "type": "PLAYER / $9.7M",
+   "aav": 9220050
+  },
+  {
+   "n": "Ausar Thompson",
+   "pos": "SG",
+   "age": 24.1,
+   "type": "RFA / Bird",
+   "aav": 9061601
+  },
+  {
+   "n": "Naji Marshall",
+   "pos": "SF",
+   "age": 29.2,
+   "type": "UFA / Bird",
+   "aav": 9000000
+  },
+  {
+   "n": "Jalen Smith",
+   "pos": "PF",
+   "age": 27.0,
+   "type": "UFA / Bird",
+   "aav": 9000000
+  },
+  {
+   "n": "Brook Lopez",
+   "pos": "C",
+   "age": 38.9,
+   "type": "UFA / Early Bird",
+   "aav": 8968750
+  },
+  {
+   "n": "Caleb Martin",
+   "pos": "SF",
+   "age": 31.4,
+   "type": "PLAYER / $9.4M",
+   "aav": 8760176
+  },
+  {
+   "n": "Jeremiah Fears",
+   "pos": "PG",
+   "age": 20.4,
+   "type": "CLUB / $8.3M",
+   "aav": 8548407
+  },
+  {
+   "n": "Tidjane Salaun",
+   "pos": "PF",
+   "age": 21.6,
+   "type": "CLUB / $10.4M",
+   "aav": 8508868
+  },
+  {
+   "n": "Goga Bitadze",
+   "pos": "C",
+   "age": 27.7,
+   "type": "UFA / Bird",
+   "aav": 8333333
+  },
+  {
+   "n": "Anthony Black",
+   "pos": "SG",
+   "age": 23.2,
+   "type": "RFA / Bird",
+   "aav": 8232459
+  },
+  {
+   "n": "Deandre Ayton",
+   "pos": "C",
+   "age": 28.7,
+   "type": "UFA / Early Bird",
+   "aav": 8104000
+  },
+  {
+   "n": "Tre Mann",
+   "pos": "PG",
+   "age": 26.1,
+   "type": "CLUB / $8.0M",
+   "aav": 8000000
+  },
+  {
+   "n": "Tre Jones",
+   "pos": "PG",
+   "age": 27.2,
+   "type": "CLUB / $8.0M",
+   "aav": 8000000
+  },
+  {
+   "n": "Max Christie",
+   "pos": "SG",
+   "age": 24.1,
+   "type": "PLAYER / $8.9M",
+   "aav": 8000000
+  },
+  {
+   "n": "Zeke Nnaji",
+   "pos": "PF",
+   "age": 26.2,
+   "type": "PLAYER / $7.5M",
+   "aav": 8000000
+  },
+  {
+   "n": "Jaylin Williams",
+   "pos": "C",
+   "age": 24.7,
+   "type": "CLUB / $7.8M",
+   "aav": 8000000
+  },
+  {
+   "n": "Kevon Looney",
+   "pos": "C",
+   "age": 31.1,
+   "type": "UFA / Early Bird",
+   "aav": 8000000
+  },
+  {
+   "n": "Egor Demin",
+   "pos": "PG",
+   "age": 21.0,
+   "type": "CLUB / $7.6M",
+   "aav": 7835171
+  },
+  {
+   "n": "Donovan Clingan",
+   "pos": "C",
+   "age": 23.1,
+   "type": "CLUB / $9.6M",
+   "aav": 7771255
+  },
+  {
+   "n": "Bilal Coulibaly",
+   "pos": "SF",
+   "age": 22.6,
+   "type": "RFA / Bird",
+   "aav": 7518783
+  },
+  {
+   "n": "Collin Murray-Boyles",
+   "pos": "PF",
+   "age": 21.8,
+   "type": "CLUB / $7.0M",
+   "aav": 7205691
+  },
+  {
+   "n": "Rob Dillingham",
+   "pos": "PG",
+   "age": 22.2,
+   "type": "CLUB / $8.8M",
+   "aav": 7122894
+  },
+  {
+   "n": "Jarace Walker",
+   "pos": "PF",
+   "age": 23.5,
+   "type": "RFA / Bird",
+   "aav": 6891526
+  },
+  {
+   "n": "Khaman Maluach",
+   "pos": "C",
+   "age": 20.5,
+   "type": "CLUB / $6.6M",
+   "aav": 6846700
+  },
+  {
+   "n": "Kenrich Williams",
+   "pos": "PF",
+   "age": 32.2,
+   "type": "UFA / Bird",
+   "aav": 6792500
+  },
+  {
+   "n": "Cedric Coward",
+   "pos": "SG",
+   "age": 23.5,
+   "type": "CLUB / $6.3M",
+   "aav": 6586466
+  },
+  {
+   "n": "Zach Edey",
+   "pos": "C",
+   "age": 24.8,
+   "type": "CLUB / $8.1M",
+   "aav": 6550644
+  },
+  {
+   "n": "Taylor Hendricks",
+   "pos": "PF",
+   "age": 23.3,
+   "type": "RFA / Bird",
+   "aav": 6337895
+  },
+  {
+   "n": "Saddiq Bey",
+   "pos": "SF",
+   "age": 27.9,
+   "type": "UFA / Bird",
+   "aav": 6333333
+  },
+  {
+   "n": "Ziaire Williams",
+   "pos": "SF",
+   "age": 25.5,
+   "type": "UFA / Bird",
+   "aav": 6250000
+  },
+  {
+   "n": "Day'Ron Sharpe",
+   "pos": "C",
+   "age": 25.3,
+   "type": "UFA / Bird",
+   "aav": 6250000
+  },
+  {
+   "n": "Cody Williams",
+   "pos": "SG",
+   "age": 22.3,
+   "type": "CLUB / $7.7M",
+   "aav": 6224273
+  },
+  {
+   "n": "John Konchar",
+   "pos": "SG",
+   "age": 31.0,
+   "type": "UFA / Bird",
+   "aav": 6165000
+  },
+  {
+   "n": "Derik Queen",
+   "pos": "C",
+   "age": 22.2,
+   "type": "CLUB / $5.7M",
+   "aav": 6088950
+  },
+  {
+   "n": "Cason Wallace",
+   "pos": "PG",
+   "age": 23.3,
+   "type": "RFA / Bird",
+   "aav": 6022082
+  },
+  {
+   "n": "Jaden Hardy",
+   "pos": "SG",
+   "age": 24.7,
+   "type": "CLUB / $6.0M",
+   "aav": 6000000
+  },
+  {
+   "n": "Jake LaRavia",
+   "pos": "PF",
+   "age": 25.3,
+   "type": "UFA / Early Bird",
+   "aav": 6000000
+  },
+  {
+   "n": "Matas Buzelis",
+   "pos": "SF",
+   "age": 22.4,
+   "type": "CLUB / $7.6M",
+   "aav": 5987681
+  },
+  {
+   "n": "Carter Bryant",
+   "pos": "PF",
+   "age": 21.2,
+   "type": "CLUB / $5.4M",
+   "aav": 5854965
+  },
+  {
+   "n": "D'Angelo Russell",
+   "pos": "PG",
+   "age": 31.1,
+   "type": "UFA / Early Bird",
+   "aav": 5827125
+  },
+  {
+   "n": "Al Horford",
+   "pos": "C",
+   "age": 40.8,
+   "type": "UFA / Early Bird",
+   "aav": 5827125
+  },
+  {
+   "n": "Nikola Topic",
+   "pos": "PG",
+   "age": 21.6,
+   "type": "CLUB / $7.5M",
+   "aav": 5757713
+  },
+  {
+   "n": "Nicolas Batum",
+   "pos": "SF",
+   "age": 38.2,
+   "type": "UFA / Bird",
+   "aav": 5741640
+  },
+  {
+   "n": "Thomas Sorber",
+   "pos": "C",
+   "age": 21.2,
+   "type": "CLUB / $5.1M",
+   "aav": 5628183
+  },
+  {
+   "n": "Dereck Lively II",
+   "pos": "C",
+   "age": 23.1,
+   "type": "RFA / Bird",
+   "aav": 5570673
+  },
+  {
+   "n": "Devin Carter",
+   "pos": "PG",
+   "age": 25.0,
+   "type": "CLUB / $7.4M",
+   "aav": 5535424
+  },
+  {
+   "n": "Bradley Beal",
+   "pos": "SG",
+   "age": 33.7,
+   "type": "UFA / Early Bird",
+   "aav": 5487850
+  },
+  {
+   "n": "Paul Reed",
+   "pos": "C",
+   "age": 27.8,
+   "type": "UFA / Bird",
+   "aav": 5469292
+  },
+  {
+   "n": "Kris Dunn",
+   "pos": "PG",
+   "age": 33.0,
+   "type": "UFA / Bird",
+   "aav": 5426400
+  },
+  {
+   "n": "Gradey Dick",
+   "pos": "SG",
+   "age": 23.3,
+   "type": "RFA / Bird",
+   "aav": 5355638
+  },
+  {
+   "n": "Yang Hansen",
+   "pos": "C",
+   "age": 21.7,
+   "type": "CLUB / $4.9M",
+   "aav": 5348397
+  },
+  {
+   "n": "Bub Carrington",
+   "pos": "PG",
+   "age": 21.7,
+   "type": "CLUB / $7.3M",
+   "aav": 5322693
+  },
+  {
+   "n": "Kevin Porter Jr.",
+   "pos": "PG",
+   "age": 26.8,
+   "type": "UFA / Bird",
+   "aav": 5262350
+  },
+  {
+   "n": "Marcus Smart",
+   "pos": "PG",
+   "age": 33.0,
+   "type": "UFA / Early Bird",
+   "aav": 5262350
+  },
+  {
+   "n": "Jordan Hawkins",
+   "pos": "SG",
+   "age": 24.8,
+   "type": "RFA / Bird",
+   "aav": 5149764
+  },
+  {
+   "n": "Kel'el Ware",
+   "pos": "C",
+   "age": 22.9,
+   "type": "CLUB / $7.1M",
+   "aav": 5116518
+  },
+  {
+   "n": "Joan Beringer",
+   "pos": "C",
+   "age": 20.3,
+   "type": "CLUB / $4.6M",
+   "aav": 5082911
+  },
+  {
+   "n": "Jared McCain",
+   "pos": "PG",
+   "age": 23.1,
+   "type": "CLUB / $6.8M",
+   "aav": 4862147
+  },
+  {
+   "n": "Walter Clayton Jr.",
+   "pos": "PG",
+   "age": 24.0,
+   "type": "CLUB / $4.4M",
+   "aav": 4831118
+  },
+  {
+   "n": "Keyonte George",
+   "pos": "SG",
+   "age": 23.3,
+   "type": "RFA / Bird",
+   "aav": 4704221
+  },
+  {
+   "n": "Dalton Knecht",
+   "pos": "SF",
+   "age": 25.9,
+   "type": "CLUB / $6.5M",
+   "aav": 4620805
+  },
+  {
+   "n": "Nolan Traore",
+   "pos": "PG",
+   "age": 20.8,
+   "type": "CLUB / $4.2M",
+   "aav": 4615971
+  },
+  {
+   "n": "Jose Alvarado",
+   "pos": "PG",
+   "age": 28.9,
+   "type": "UFA / Bird",
+   "aav": 4500000
+  },
+  {
+   "n": "Kasparas Jakucionis",
+   "pos": "PG",
+   "age": 20.8,
+   "type": "CLUB / $4.0M",
+   "aav": 4432652
+  },
+  {
+   "n": "Tristan Da Silva",
+   "pos": "SF",
+   "age": 25.8,
+   "type": "CLUB / $6.1M",
+   "aav": 4391907
+  },
+  {
+   "n": "Miles McBride",
+   "pos": "PG",
+   "age": 26.5,
+   "type": "UFA / Bird",
+   "aav": 4333333
+  },
+  {
+   "n": "Will Riley",
+   "pos": "SF",
+   "age": 21.1,
+   "type": "CLUB / $3.9M",
+   "aav": 4305048
+  },
+  {
+   "n": "Jaime Jaquez Jr.",
+   "pos": "SF",
+   "age": 26.1,
+   "type": "RFA / Bird",
+   "aav": 4249285
+  },
+  {
+   "n": "Ja'Kobe Walter",
+   "pos": "SG",
+   "age": 22.5,
+   "type": "CLUB / $5.9M",
+   "aav": 4196283
+  },
+  {
+   "n": "Drake Powell",
+   "pos": "SF",
+   "age": 21.5,
+   "type": "CLUB / $3.7M",
+   "aav": 4180998
+  },
+  {
+   "n": "Asa Newell",
+   "pos": "PF",
+   "age": 21.4,
+   "type": "CLUB / $3.6M",
+   "aav": 4060164
+  },
+  {
+   "n": "Brandin Podziemski",
+   "pos": "SG",
+   "age": 24.1,
+   "type": "RFA / Bird",
+   "aav": 4059955
+  },
+  {
+   "n": "Jaylon Tyson",
+   "pos": "SG",
+   "age": 24.2,
+   "type": "CLUB / $5.6M",
+   "aav": 4029675
+  },
+  {
+   "n": "Ryan Rollins",
+   "pos": "SG",
+   "age": 24.7,
+   "type": "PLAYER / $4.0M",
+   "aav": 4000000
+  },
+  {
+   "n": "Nique Clifford",
+   "pos": "SF",
+   "age": 25.1,
+   "type": "CLUB / $3.4M",
+   "aav": 3942450
+  },
+  {
+   "n": "Yves Missi",
+   "pos": "C",
+   "age": 22.8,
+   "type": "CLUB / $5.6M",
+   "aav": 3913707
+  },
+  {
+   "n": "Daniss Jenkins",
+   "pos": "G",
+   "age": 25.6,
+   "type": "RFA / Two-Way",
+   "aav": 3904762
+  },
+  {
+   "n": "Cam Whitmore",
+   "pos": "SF",
+   "age": 22.7,
+   "type": "RFA / Bird",
+   "aav": 3898828
+  },
+  {
+   "n": "Haywood Highsmith",
+   "pos": "F",
+   "age": 30.2,
+   "type": "UFA / Early Bird",
+   "aav": 3846142
+  },
+  {
+   "n": "Jase Richardson",
+   "pos": "SG",
+   "age": 21.4,
+   "type": "CLUB / $3.3M",
+   "aav": 3827141
+  },
+  {
+   "n": "DaRon Holmes II",
+   "pos": "PF",
+   "age": 24.6,
+   "type": "CLUB / $5.5M",
+   "aav": 3800915
+  },
+  {
+   "n": "Gary Trent Jr.",
+   "pos": "SG",
+   "age": 28.2,
+   "type": "UFA / Bird",
+   "aav": 3789533
+  },
+  {
+   "n": "Noah Clowney",
+   "pos": "PF",
+   "age": 22.7,
+   "type": "RFA / Bird",
+   "aav": 3786569
+  },
+  {
+   "n": "Sviatoslav Mykhailiuk",
+   "pos": "SG",
+   "age": 29.8,
+   "type": "CLUB / $4.0M",
+   "aav": 3762500
+  },
+  {
+   "n": "Gary Harris",
+   "pos": "SG",
+   "age": 32.5,
+   "type": "UFA / Early Bird",
+   "aav": 3725007
+  },
+  {
+   "n": "Ben Saraf",
+   "pos": "PG",
+   "age": 20.9,
+   "type": "CLUB / $3.2M",
+   "aav": 3701704
+  },
+  {
+   "n": "AJ Johnson",
+   "pos": "PG",
+   "age": 22.2,
+   "type": "CLUB / $5.5M",
+   "aav": 3654072
+  },
+  {
+   "n": "Danny Wolf",
+   "pos": "PF",
+   "age": 22.8,
+   "type": "CLUB / $3.1M",
+   "aav": 3596050
+  },
+  {
+   "n": "Kyshawn George",
+   "pos": "SG",
+   "age": 23.2,
+   "type": "CLUB / $5.4M",
+   "aav": 3584043
+  },
+  {
+   "n": "Hugo Gonzalez",
+   "pos": "SF",
+   "age": 21.1,
+   "type": "CLUB / $3.1M",
+   "aav": 3574536
+  },
+  {
+   "n": "Kris Murray",
+   "pos": "PF",
+   "age": 26.6,
+   "type": "RFA / Bird",
+   "aav": 3571131
+  },
+  {
+   "n": "Taurean Prince",
+   "pos": "PF",
+   "age": 33.0,
+   "type": "UFA / Bird",
+   "aav": 3559818
+  },
+  {
+   "n": "Liam McNeeley",
+   "pos": "SF",
+   "age": 21.4,
+   "type": "CLUB / $3.0M",
+   "aav": 3548535
+  },
+  {
+   "n": "Yanic Konan Niederhauser",
+   "pos": "F",
+   "age": 24.0,
+   "type": "CLUB / $3.0M",
+   "aav": 3522899
+  },
+  {
+   "n": "Dominick Barlow",
+   "pos": "PF",
+   "age": 23.8,
+   "type": "UFA / Early Bird",
+   "aav": 3415000
+  },
+  {
+   "n": "Marcus Sasser",
+   "pos": "PG",
+   "age": 26.5,
+   "type": "RFA / Bird",
+   "aav": 3366206
+  },
+  {
+   "n": "Terrence Shannon Jr.",
+   "pos": "SG",
+   "age": 26.6,
+   "type": "CLUB / $5.1M",
+   "aav": 3269130
+  },
+  {
+   "n": "De'Anthony Melton",
+   "pos": "SG",
+   "age": 28.8,
+   "type": "UFA / Early Bird",
+   "aav": 3266350
+  },
+  {
+   "n": "Ben Sheppard",
+   "pos": "SF",
+   "age": 25.7,
+   "type": "RFA / Bird",
+   "aav": 3255857
+  },
+  {
+   "n": "Pacome Dadiet",
+   "pos": "SG",
+   "age": 21.6,
+   "type": "CLUB / $5.4M",
+   "aav": 3253242
+  },
+  {
+   "n": "Ryan Dunn",
+   "pos": "SF",
+   "age": 24.2,
+   "type": "CLUB / $5.0M",
+   "aav": 3249588
+  },
+  {
+   "n": "Isaiah Collier",
+   "pos": "PG",
+   "age": 22.4,
+   "type": "CLUB / $5.0M",
+   "aav": 3225947
+  },
+  {
+   "n": "Baylor Scheierman",
+   "pos": "SG",
+   "age": 26.4,
+   "type": "CLUB / $5.0M",
+   "aav": 3202588
+  },
+  {
+   "n": "Brice Sensabaugh",
+   "pos": "SF",
+   "age": 23.3,
+   "type": "RFA / Bird",
+   "aav": 3144019
+  },
+  {
+   "n": "Julian Strawther",
+   "pos": "SF",
+   "age": 24.9,
+   "type": "RFA / Bird",
+   "aav": 3121183
+  },
+  {
+   "n": "Kobe Brown",
+   "pos": "PF",
+   "age": 27.2,
+   "type": "UFA / Bird",
+   "aav": 3098545
+  },
+  {
+   "n": "Julian Champagnie",
+   "pos": "SF",
+   "age": 25.7,
+   "type": "UFA / Bird",
+   "aav": 3000000
+  },
+  {
+   "n": "Kyle Filipowski",
+   "pos": "PF",
+   "age": 23.3,
+   "type": "CLUB / $3.0M",
+   "aav": 3000000
+  },
+  {
+   "n": "Tristan Vukcevic",
+   "pos": "C",
+   "age": 24.0,
+   "type": "CLUB / $3.0M",
+   "aav": 2952381
+  },
+  {
+   "n": "Ajay Mitchell",
+   "pos": "PG",
+   "age": 24.8,
+   "type": "CLUB / $2.9M",
+   "aav": 2900000
+  },
+  {
+   "n": "Dru Smith",
+   "pos": "SG",
+   "age": 29.2,
+   "type": "CLUB / $2.9M",
+   "aav": 2632717
+  },
+  {
+   "n": "Trendon Watford",
+   "pos": "PF",
+   "age": 26.3,
+   "type": "UFA / Early Bird",
+   "aav": 2631405
+  },
+  {
+   "n": "Luka Garza",
+   "pos": "C",
+   "age": 28.2,
+   "type": "UFA / Early Bird",
+   "aav": 2631405
+  },
+  {
+   "n": "Jericho Sims",
+   "pos": "C",
+   "age": 28.4,
+   "type": "UFA / Bird",
+   "aav": 2631405
+  },
+  {
+   "n": "Sandro Mamukelashvili",
+   "pos": "C",
+   "age": 27.8,
+   "type": "UFA / Early Bird",
+   "aav": 2631405
+  },
+  {
+   "n": "Pat Connaughton",
+   "pos": "SG",
+   "age": 34.2,
+   "type": "UFA / Early Bird",
+   "aav": 2565838
+  },
+  {
+   "n": "Vit Krejci",
+   "pos": "PG",
+   "age": 26.8,
+   "type": "CLUB / $3.0M",
+   "aav": 2546303
+  },
+  {
+   "n": "Jay Huff",
+   "pos": "C",
+   "age": 28.6,
+   "type": "CLUB / $3.0M",
+   "aav": 2527660
+  },
+  {
+   "n": "Josh Minott",
+   "pos": "SF",
+   "age": 24.3,
+   "type": "UFA / Early Bird",
+   "aav": 2481705
+  },
+  {
+   "n": "Justin Champagnie",
+   "pos": "SF",
+   "age": 25.7,
+   "type": "CLUB / $3.0M",
+   "aav": 2455652
+  },
+  {
+   "n": "Scotty Pippen Jr.",
+   "pos": "PG",
+   "age": 26.3,
+   "type": "CLUB / $2.8M",
+   "aav": 2402233
+  },
+  {
+   "n": "Neemias Queta",
+   "pos": "C",
+   "age": 27.7,
+   "type": "UFA / Bird",
+   "aav": 2393376
+  },
+  {
+   "n": "Taj Gibson",
+   "pos": "C",
+   "age": 41.8,
+   "type": "UFA / Early Bird",
+   "aav": 2388307
+  },
+  {
+   "n": "Justin Edwards",
+   "pos": "SG",
+   "age": 23.2,
+   "type": "CLUB / $2.6M",
+   "aav": 2358779
+  },
+  {
+   "n": "Tyler Kolek",
+   "pos": "PG",
+   "age": 25.9,
+   "type": "CLUB / $2.5M",
+   "aav": 2265671
+  },
+  {
+   "n": "Micah Potter",
+   "pos": "C",
+   "age": 28.9,
+   "type": "UFA / Early Bird",
+   "aav": 2164576
+  },
+  {
+   "n": "Johnny Furphy",
+   "pos": "SG",
+   "age": 22.2,
+   "type": "CLUB / $2.5M",
+   "aav": 2147371
+  },
+  {
+   "n": "G.G. Jackson",
+   "pos": "PF",
+   "age": 22.2,
+   "type": "UFA / Bird",
+   "aav": 2127792
+  },
+  {
+   "n": "Bryce McGowens",
+   "pos": "SG",
+   "age": 24.3,
+   "type": "CLUB / $2.9M",
+   "aav": 2081293
+  },
+  {
+   "n": "Leonard Miller",
+   "pos": "SF",
+   "age": 23.2,
+   "type": "UFA / Bird",
+   "aav": 2079935
+  },
+  {
+   "n": "Jalen Pickett",
+   "pos": "PG",
+   "age": 27.4,
+   "type": "UFA / Bird",
+   "aav": 2056971
+  },
+  {
+   "n": "Jonathan Mogbo",
+   "pos": "C",
+   "age": 25.3,
+   "type": "RFA / Bird",
+   "aav": 2037971
+  },
+  {
+   "n": "Julian Phillips",
+   "pos": "SF",
+   "age": 23.3,
+   "type": "UFA / Bird",
+   "aav": 2029935
+  },
+  {
+   "n": "Bobi Klintman",
+   "pos": "SF",
+   "age": 24.0,
+   "type": "CLUB / $2.5M",
+   "aav": 1998949
+  },
+  {
+   "n": "Maxime Raynaud",
+   "pos": "C",
+   "age": 23.9,
+   "type": "CLUB / $2.5M",
+   "aav": 1983230
+  },
+  {
+   "n": "Adou Thiero",
+   "pos": "SF",
+   "age": 22.8,
+   "type": "CLUB / $2.5M",
+   "aav": 1983229
+  },
+  {
+   "n": "Bronny James",
+   "pos": "PG",
+   "age": 22.4,
+   "type": "CLUB / $2.5M",
+   "aav": 1973949
+  },
+  {
+   "n": "Cameron Christie",
+   "pos": "SG",
+   "age": 21.7,
+   "type": "CLUB / $2.5M",
+   "aav": 1973949
+  },
+  {
+   "n": "Jaylen Wells",
+   "pos": "SG",
+   "age": 23.5,
+   "type": "CLUB / $2.5M",
+   "aav": 1973949
+  },
+  {
+   "n": "Adem Bona",
+   "pos": "C",
+   "age": 23.9,
+   "type": "CLUB / $2.5M",
+   "aav": 1973949
+  },
+  {
+   "n": "Oso Ighodaro",
+   "pos": "C",
+   "age": 24.7,
+   "type": "CLUB / $2.5M",
+   "aav": 1973949
+  },
+  {
+   "n": "Andre Jackson Jr.",
+   "pos": "SG",
+   "age": 25.3,
+   "type": "UFA / Bird",
+   "aav": 1909826
+  },
+  {
+   "n": "Jordan Walsh",
+   "pos": "SF",
+   "age": 23.0,
+   "type": "UFA",
+   "aav": 1909826
+  },
+  {
+   "n": "Mouhamed Gueye",
+   "pos": "PF",
+   "age": 24.3,
+   "type": "UFA / Bird",
+   "aav": 1909826
+  },
+  {
+   "n": "Trayce Jackson-Davis",
+   "pos": "PF",
+   "age": 27.1,
+   "type": "UFA / Bird",
+   "aav": 1909826
+  },
+  {
+   "n": "Moussa Diabate",
+   "pos": "PF",
+   "age": 25.2,
+   "type": "UFA",
+   "aav": 1896653
+  },
+  {
+   "n": "Karlo Matkovic",
+   "pos": "PF",
+   "age": 25.9,
+   "type": "RFA / Bird",
+   "aav": 1802934
+  },
+  {
+   "n": "Jamison Battle",
+   "pos": "SF",
+   "age": 25.8,
+   "type": "RFA / Bird",
+   "aav": 1750549
+  },
+  {
+   "n": "Killian Hayes",
+   "pos": "PG",
+   "age": 25.6,
+   "type": "UFA / Early Bird",
+   "aav": 1731408
+  },
+  {
+   "n": "Kobe Bufkin",
+   "pos": "PG",
+   "age": 23.5,
+   "type": "UFA / Early Bird",
+   "aav": 1671210
+  },
+  {
+   "n": "Jabari Walker",
+   "pos": "SF",
+   "age": 24.6,
+   "type": "UFA / Early Bird",
+   "aav": 1654569
+  },
+  {
+   "n": "Jordan Miller",
+   "pos": "SF",
+   "age": 27.2,
+   "type": "RFA / Early Bird",
+   "aav": 1605225
+  },
+  {
+   "n": "Sidy Cissoko",
+   "pos": "SG",
+   "age": 22.9,
+   "type": "UFA / Bird",
+   "aav": 1592028
+  },
+  {
+   "n": "Jamaree Bouyea",
+   "pos": "PG",
+   "age": 27.7,
+   "type": "UFA / Early Bird",
+   "aav": 1579375
+  },
+  {
+   "n": "Nae'qwan Tomlin",
+   "pos": "F",
+   "age": 26.2,
+   "type": "RFA / Early Bird",
+   "aav": 1564620
+  },
+  {
+   "n": "Amari Williams",
+   "pos": "C",
+   "age": 25.1,
+   "type": "RFA / Early Bird",
+   "aav": 1320523
+  },
+  {
+   "n": "Kobe Sanders",
+   "pos": "G",
+   "age": 24.8,
+   "type": "RFA / Early Bird",
+   "aav": 1313197
+  },
+  {
+   "n": "Ryan Nembhard",
+   "pos": "PG",
+   "age": 24.0,
+   "type": "RFA / Early Bird",
+   "aav": 1236396
+  },
+  {
+   "n": "Max Shulga",
+   "pos": "G",
+   "age": 24.8,
+   "type": "RFA / Early Bird",
+   "aav": 1181531
+  },
+  {
+   "n": "L.J. Cryer",
+   "pos": "PG",
+   "age": 25.4,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Tristen Newton",
+   "pos": "PG",
+   "age": 25.8,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Zyon Pullin",
+   "pos": "PG",
+   "age": 26.0,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Blake Hinson",
+   "pos": "SG",
+   "age": 27.2,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Cormac Ryan",
+   "pos": "SG",
+   "age": 28.3,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Chris Youngblood",
+   "pos": "SG",
+   "age": 25.1,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Jayson Kent",
+   "pos": "SG",
+   "age": 25.1,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Riley Minix",
+   "pos": "SF",
+   "age": 26.5,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Emanuel Miller",
+   "pos": "SF",
+   "age": 26.8,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Payton Sandfort",
+   "pos": "SF",
+   "age": 24.7,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Malevy Leons",
+   "pos": "PF",
+   "age": 27.5,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "P.J. Hall",
+   "pos": "PF",
+   "age": 25.1,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Tristan Enaruna",
+   "pos": "PF",
+   "age": 25.7,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Rocco Zikarsky",
+   "pos": "C",
+   "age": 20.7,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Isaac Jones",
+   "pos": "C",
+   "age": 26.7,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Julian Reese",
+   "pos": "F",
+   "age": 23.7,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "CJ Huntley",
+   "pos": "F",
+   "age": 25.2,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Javon Small",
+   "pos": "G",
+   "age": 24.2,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "John Poulakidas",
+   "pos": "G",
+   "age": 23.9,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  },
+  {
+   "n": "Keshon Gilbert",
+   "pos": "G",
+   "age": 23.7,
+   "type": "RFA / Two-Way",
+   "aav": 0
+  }
+ ]
+}

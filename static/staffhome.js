@@ -61,6 +61,7 @@ ${last.length ? `<p class="sh-last">Last: ${last.map((g) => `<a href="${esc(g[6]
     for (const g of Object.values(ST.sgames || {})) if (!g.deleted) add('Game tracker', 'game-tracker.html', `${g.date} ${g.home} vs ${g.away}`, g);
     for (const r of Object.values(ST.rplan || {})) if (!r.deleted) add('Roster planner', 'roster-planner.html', r.name, r);
     for (const r of Object.values(ST.imkt || {})) if (!r.deleted) add('Israeli market', 'israeli-market.html', r.n, r);
+    for (const r of Object.values(ST.fa || {})) if (!r.deleted) add('Free agency', 'free-agency.html#board', r.n, r);
     for (const r of Object.values(ST.plans || {})) add('Game plans', 'staff-room.html', r.opp || r.id, r);
     for (const r of Object.values(ST.events || {})) add('Staff calendar', 'staff-room.html', r.title || r.id, r);
     for (const r of Object.values(ST.pnotes || {})) add('Page notes', r.page || '#', r.page || 'Note', r);

@@ -181,7 +181,7 @@ document.querySelectorAll('.nav-more').forEach((d) => {
   // quick search
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const STAFF = [['Today — staff home', 'staff-home.html'], ['Strategy', 'strategy.html'], ['Practice plan', 'practice-plan.html'], ['Game tracker', 'game-tracker.html'], ['Staff tools', 'staff-tools.html'], ['Roster planner', 'roster-planner.html'], ['Israeli market', 'israeli-market.html'], ['Scouting', 'scouting.html'], ['Bench mode', 'bench.html'], ['Calendar & birthdays', 'calendar.html'], ['Hapoel', 'index.html'], ['All pages', 'tools.html']];
+  const STAFF = [['Today — staff home', 'staff-home.html'], ['Strategy', 'strategy.html'], ['Free agency', 'free-agency.html'], ['Practice plan', 'practice-plan.html'], ['Game tracker', 'game-tracker.html'], ['Staff tools', 'staff-tools.html'], ['Roster planner', 'roster-planner.html'], ['Israeli market', 'israeli-market.html'], ['Scouting', 'scouting.html'], ['Bench mode', 'bench.html'], ['Calendar & birthdays', 'calendar.html'], ['Hapoel', 'index.html'], ['All pages', 'tools.html']];
   let IDX = null, box = null, sel = 0, items = [];
   async function load() { if (IDX) return IDX; try { IDX = await (await fetch(ROOT + 'search-index.json')).json(); } catch { IDX = { leagues: [], teams: [], players: [], pages: [] }; } return IDX; }
   function results(q) {
