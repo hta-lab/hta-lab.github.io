@@ -10,7 +10,7 @@
   const STATUS = [['watch', 'Watching'], ['interest', 'Interested'], ['contact', 'Contacted agent'], ['nego', 'Negotiating'], ['no', 'Not for us']];
   const PRI = [['', '—'], ['A', 'A · top'], ['B', 'B'], ['C', 'C']];
   const posGroup = (p) => { const s = String(p || '').toUpperCase(); return /^C|CENTER|\/C/.test(s) ? 'C' : /F/.test(s) ? 'F' : 'G'; };
-  let D = null, S = null, ST = null, msg = '', detail = null, noteDraft = '', adding = null, undo = null, showHidden = false;
+  let D = null, S = null, ST = null, msg = '', detail = null, noteDraft = '', adding = null, undo = null, showHidden = false, picker = false, pq = '';
   let F = { tab: 'el', q: '', pos: '', grp: '', type: '', sort: 'default', max: '12' };
 
   const key = (lg, n) => lg + ':' + norm(n);
@@ -18,7 +18,16 @@
   const manual = () => Object.values(ST?.fa || {}).filter((x) => x && !x.deleted && x.manual);
   const hid = (x) => !!rec(x.lg, x.n)?.hidden;
   const vis = (x) => showHidden || !hid(x);
-  function elList() { return [...D.el.map((x) => ({ ...x, lg: 'el' })), ...manual().filter((x) => x.lg !== 'nba').map((x) => ({ ...x, lg: x.lg || 'other' }))]; }
+  const poolRow = (n) => (D.pool || []).find((r) => norm(r[0]) === norm(n));
+  const enrich = (x) => { const r = x.site ? (D.pool || []).find((p) => p[0] === x.n && p[1] === x.site) || poolRow(x.n) : poolRow(x.n); if (!r) return x; return { ...x, cur: r[2] + (r[1] === 'Winner League' ? ' (Winner League)' : ''), pos: x.pos || r[3], age: r[4], href: r[5], s: r[6] ? [r[6], r[7], r[8], r[9], r[10], r[11]] : null }; };
+  function elList() { return [...D.el.map((x) => ({ ...x, lg: 'el' })), ...manual().filter((x) => x.lg !== 'nba').map((x) => enrich({ ...x, lg: x.lg || 'other' }))]; }
+  function pickerHtml() {
+    const on = new Set(elList().map((x) => norm(x.n))), q = norm(pq);
+    const L = q.length < 2 ? [] : (D.pool || []).filter((r) => norm([r[0], r[2]].join(' ')).includes(q) || norm(r[0]).split(' ').some((w) => w.startsWith(q))).slice(0, 40);
+    return `<div class="im-mark fa-pick"><div class="im-mh"><h3>Add a player from the site</h3><input type="search" data-pq="1" placeholder="Type a name or a team — EuroLeague and Winner League…" value="${esc(pq)}"><button type="button" class="btn ghost small" data-picker="1">Close</button></div>
+<p class="muted small">Every player we have numbers for. He joins the EuroLeague list with his stats, saved for the whole staff — then track him, set a status and write notes like the others.</p>
+<div class="im-mlist">${q.length < 2 ? '<p class="muted small">Start typing…</p>' : L.map((r) => { const has = on.has(norm(r[0])); return `<div class="im-mrow${has ? ' on' : ''}"><span><b>${esc(r[0])}</b> <span class="muted">${esc(r[2])} · ${esc(r[1])}${r[3] ? ' · ' + esc(r[3]) : ''}${r[6] ? ` · ${r[8] ?? '–'} pts · ${r[11] ?? '–'} PIR` : ''}</span></span>${has ? '<span class="muted small">on the list</span>' : `<span><button type="button" class="pp-mini" data-pick="${esc(r[0])}|${esc(r[1])}" data-until="2027">＋ Add</button></span>`}</div>`; }).join('') || '<p class="muted small">No player found.</p>'}</div></div>`;
+  }
   function nbaList() { return [...D.nba.map((x) => ({ ...x, lg: 'nba' })), ...manual().filter((x) => x.lg === 'nba')]; }
   const grpOf = (x) => (x.lg !== 'el' ? 'manual' : x.chk || x.moved ? 'moved' : x.gone ? 'gone' : /hapoel tel aviv|hapoel ibi/i.test(x.cur || x.team) ? 'ours' : 'exp');
   const GRP = { exp: 'Expiring 2027', ours: 'Our own — expiring', moved: 'Moved this summer — check', gone: 'Not in this season’s data', manual: 'Added by the staff' };
@@ -34,7 +43,7 @@
 
   function elRows(L) {
     return `<div class="scroll"><table class="rtab fa-tab"><thead><tr><th></th><th>Player</th><th>Pos</th><th class="num">Age</th><th>Team now</th><th class="num">G</th><th class="num">Min</th><th class="num">Pts</th><th class="num">Reb</th><th class="num">Ast</th><th class="num">PIR</th><th>Contract</th><th></th></tr></thead><tbody>
-${L.map((x) => { const s = x.s || []; const g = grpOf(x); return `<tr data-detail="${esc(x.lg)}|${esc(x.n)}" class="g-${g}${hid(x) ? ' fa-hid' : ''}"><td>${star(x)}</td><td><strong>${esc(x.n)}</strong> ${badge(x)}</td><td>${esc(x.pos || '')}</td><td class="num">${x.age ?? (x.born ? new Date().getFullYear() - x.born : '')}</td><td>${esc(x.cur || x.team || '')}${x.cur && x.team && g === 'moved' ? `<br><span class="muted small">was ${esc(x.team)}</span>` : ''}</td><td class="num">${s[0] ?? ''}</td><td class="num">${s[1] ?? ''}</td><td class="num"><strong>${s[2] ?? ''}</strong></td><td class="num">${s[3] ?? ''}</td><td class="num">${s[4] ?? ''}</td><td class="num">${s[5] ?? ''}</td><td><span class="fa-g fa-${g}">${x.lg === 'el' ? (x.how === '1yr' ? 'One-year 2026-27' : g === 'moved' ? 'Check' : g === 'gone' ? 'Check' : 'Until 2027') : esc(x.until || 'Ends ' + (x.end || '2027'))}</span></td><td>${del(x)}</td></tr>`; }).join('')}
+${L.map((x) => { const s = x.s || []; const g = grpOf(x); return `<tr data-detail="${esc(x.lg)}|${esc(x.n)}" class="g-${g}${hid(x) ? ' fa-hid' : ''}"><td>${star(x)}</td><td><strong>${esc(x.n)}</strong> ${badge(x)}</td><td>${esc(x.pos || '')}</td><td class="num">${x.age ?? (x.born ? new Date().getFullYear() - x.born : '')}</td><td>${esc(x.cur || x.team || '')}${x.cur && x.team && g === 'moved' ? `<br><span class="muted small">was ${esc(x.team)}</span>` : ''}</td><td class="num">${s[0] ?? ''}</td><td class="num">${s[1] ?? ''}</td><td class="num"><strong>${s[2] ?? ''}</strong></td><td class="num">${s[3] ?? ''}</td><td class="num">${s[4] ?? ''}</td><td class="num">${s[5] ?? ''}</td><td><span class="fa-g fa-${g}">${x.lg === 'el' ? (x.how === '1yr' ? 'One-year 2026-27' : g === 'moved' ? 'Check' : g === 'gone' ? 'Check' : 'Until 2027') : esc(rec(x.lg, x.n)?.until || x.until || 'Contract: ?')}</span></td><td>${del(x)}</td></tr>`; }).join('')}
 </tbody></table></div>`;
   }
   function nbaRows(L) {
@@ -74,13 +83,13 @@ ${L.map((x) => { const s = x.s || []; const g = grpOf(x); return `<tr data-detai
     const tabs = [['el', 'EuroLeague', elAll.filter((x) => !hid(x) && ['exp', 'ours'].includes(grpOf(x))).length], ['nba', 'NBA · ≤ $12M', nbaList().filter((x) => !hid(x)).length], ['board', '★ Our board', tracked]];
     const nHid = Object.values(ST?.fa || {}).filter((x) => x && !x.deleted && x.hidden && (F.tab === 'board' || (F.tab === 'nba') === (x.lg === 'nba'))).length;
     app.innerHTML = `<div class="fa-top"><div class="fa-tabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${F.tab === k}" class="${F.tab === k ? 'on' : ''}" data-tab="${k}">${l}<b>${n}</b></button>`).join('')}</div>
-${ST ? '<button type="button" class="btn small" data-addp="1">＋ Add a player</button>' : ''}<button type="button" class="btn ghost small" data-csv="1">CSV</button><button type="button" class="btn ghost small" data-print="1">Print</button></div>
+${ST && F.tab !== 'nba' ? '<button type="button" class="btn small" data-picker="1">＋ Add from the site</button>' : ''}${ST ? '<button type="button" class="btn ghost small" data-addp="1">＋ Add manually</button>' : ''}<button type="button" class="btn ghost small" data-csv="1">CSV</button><button type="button" class="btn ghost small" data-print="1">Print</button></div>
 <div class="im-bar fa-bar"><input type="search" data-f="q" placeholder="Search name, team…" value="${esc(F.q)}">
 <select data-f="pos"><option value="">Every position</option>${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers']].map(([k, l]) => `<option value="${k}"${F.pos === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
 ${F.tab === 'el' ? `<select data-f="grp"><option value="">Every group</option>${Object.entries(GRP).map(([k, l]) => `<option value="${k}"${F.grp === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select data-f="sort">${[['default', 'Group order'], ['pts', 'Most points'], ['pir', 'Best PIR'], ['young', 'Youngest'], ['name', 'A–Z']].map(([k, l]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}
 ${F.tab === 'nba' ? `<select data-f="type"><option value="">Every contract type</option>${Object.entries(TYPES).map(([k, l]) => `<option value="${k}"${F.type === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select data-f="max">${[['12', 'Up to $12M'], ['8', 'Up to $8M'], ['5', 'Up to $5M'], ['3', 'Up to $3M']].map(([k, l]) => `<option value="${k}"${F.max === k ? ' selected' : ''}>${l}</option>`).join('')}</select><select data-f="sort">${[['default', 'Highest salary first'], ['young', 'Youngest'], ['name', 'A–Z']].map(([k, l]) => `<option value="${k}"${F.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}
 <span class="muted small">${L.length} players</span>${!ST ? '<span class="muted small">Unlock (Scouting) to track players and write notes.</span>' : ''}${ST && nHid && F.tab !== 'board' ? `<button type="button" class="btn ghost small" data-showhid="1">${showHidden ? 'Hide removed' : `Show removed (${nHid})`}</button>` : ''}${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}${undo ? `<button type="button" class="linkish" data-undo="1">Undo</button>` : ''}</div>
-${adding ? addForm() : ''}
+${picker && F.tab !== 'nba' ? pickerHtml() : ''}${adding ? addForm() : ''}
 ${F.tab === 'el' ? (F.sort === 'default' && !F.grp ? Object.entries(GRP).map(([g, l]) => { const x = L.filter((p) => grpOf(p) === g); return x.length ? `<h2 class="im-h">${esc(l)} <small>${x.length}</small></h2>${g === 'moved' ? '<p class="muted small">They were listed until 2027 but changed club this summer — the new deal may run longer. Check before tracking.</p>' : g === 'gone' ? '<p class="muted small">Listed until 2027 in May, but not in this season’s EuroLeague or Winner League numbers: injured, left the league or released. Check.</p>' : ''}${elRows(x)}` : ''; }).join('') : elRows(L)) : F.tab === 'nba' ? nbaRows(L) : board(L)}
 <p class="muted small fa-foot">${esc(F.tab === 'nba' ? D.nba_note : F.tab === 'el' ? D.el_note : 'Tracked players, status, priority and notes are encrypted with the team password and shared with the staff.')} Updated ${esc(D.updated)}.<br>Sources: ${D.sources.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join(' · ')}</p>
 ${detail ? detailHtml() : ''}`;
@@ -108,6 +117,7 @@ ${ST ? `<h3>Our board</h3><div class="fa-ctl"><label class="fa-tk"><input type="
 <label>Status <select data-dset="status">${STATUS.map(([k, l]) => `<option value="${k}"${(r.status || 'watch') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label>Priority <select data-dset="pri">${PRI.map(([k, l]) => `<option value="${k}"${(r.pri || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label>Agent <input data-dset="agent" value="${esc(r.agent || '')}" placeholder="Name / agency"></label>
+<label>Contract ends <input data-dset="until" value="${esc(r.until || '')}" placeholder="June 2027, 2027 +1…"></label>
 <label>Asking price <input data-dset="ask" value="${esc(r.ask || '')}" placeholder="e.g. €600K net"></label></div>
 <h3>Staff notes</h3><div class="im-notes">${(r.notes || []).slice().reverse().map((nt, i) => `<div class="im-note1"><span>${esc(nt.at ? new Date(nt.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')}${nt.by ? ' · ' + esc(nt.by) : ''}</span><p>${esc(nt.t)}</p><button type="button" class="linkish" data-rmnote="${(r.notes.length - 1 - i)}">delete</button></div>`).join('') || '<p class="muted">No notes yet.</p>'}</div>
 <textarea id="fa-nt" rows="3" placeholder="Fit for us, role, agent talk, medical, price…">${esc(noteDraft)}</textarea><div class="im-eb"><button type="button" class="btn" data-addnote="1">Add note</button>${x.manual ? '<button type="button" class="btn ghost" data-delman="1">Delete this player</button>' : hid(x) ? `<button type="button" class="btn ghost" data-unhide="${esc(lg)}|${esc(n)}">Put him back on the list</button>` : `<button type="button" class="btn ghost" data-hide="${esc(lg)}|${esc(n)}">Remove from the list</button>`}</div>` : '<p class="muted">Unlock (Scouting page) to track him and add notes.</p>'}
@@ -133,6 +143,7 @@ ${ST ? `<h3>Our board</h3><div class="fa-ctl"><label class="fa-tk"><input type="
   app.addEventListener('input', (e) => {
     const d = e.target.dataset;
     if (e.target.id === 'fa-nt') { noteDraft = e.target.value; return; }
+    if (d.pq) { pq = e.target.value; paint(); keepFocus('[data-pq]'); return; }
     if (d.f === 'q') { F.q = e.target.value; paint(); keepFocus('[data-f="q"]'); }
     else if (d.a && adding) adding[d.a] = e.target.value;
   });
@@ -151,6 +162,8 @@ ${ST ? `<h3>Our board</h3><div class="fa-ctl"><label class="fa-tk"><input type="
     const ln = (v) => { const i = v.indexOf('|'); return [v.slice(0, i), v.slice(i + 1)]; };
     if (d.hide) { const [lg, n] = ln(d.hide); detail = null; undo = [lg, n]; put(lg, n, (o) => ({ ...o, hidden: true }), 'Free agency: remove ' + n).then((ok) => { if (ok) { msg = `Removed ${n}.`; paint(); } else undo = null; }); return; }
     if (d.unhide || d.undo) { const [lg, n] = d.undo ? undo : ln(d.unhide); undo = null; put(lg, n, (o) => ({ ...o, hidden: false }), 'Free agency: restore ' + n).then((ok) => { if (ok) { msg = `${n} is back on the list.`; paint(); } }); return; }
+    if (d.picker) { picker = !picker; adding = null; if (picker && F.tab === 'board') F.tab = 'el'; paint(); if (picker) keepFocus('[data-pq]'); return; }
+    if (d.pick) { const [n, lgName] = ln(d.pick), r = (D.pool || []).find((x) => x[0] === n && x[1] === lgName); put('other', n, (o) => ({ ...o, n, lg: 'other', manual: 1, site: lgName, hidden: false, team: r?.[2] || '', pos: r?.[3] || '', until: o.until || '', track: o.track || false }), 'Free agency: add ' + n).then((ok) => { if (ok) { msg = `${n} added to the list.`; paint(); keepFocus('[data-pq]'); } }); return; }
     if (d.showhid) { showHidden = !showHidden; paint(); return; }
     if (d.tab) { F = { ...F, tab: d.tab, grp: '', type: '', sort: 'default' }; paint(); }
     else if (d.track) { const i = d.track.indexOf('|'), lg = d.track.slice(0, i), n = d.track.slice(i + 1); put(lg, n, (o) => ({ ...o, track: !o.track, status: o.status || 'watch' }), (rec(lg, n)?.track ? 'Untrack: ' : 'Track: ') + n); }

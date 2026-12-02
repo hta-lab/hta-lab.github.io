@@ -152,7 +152,8 @@ await import('./build-search.mjs');
     const k2 = (n) => norm(String(n || '').replace(/-/g, ' '));
     const fi = (n) => String(n || '').normalize('NFD').toLowerCase().replace(/[^a-z ]/g, '').trim()[0];
     const ilF = join(SITE, 'il', 'player-stats.json'), ilD = existsSync(ilF) ? JSON.parse(readFileSync(ilF, 'utf8')) : null;
-    const ilRows = ilD ? ilD.players.map((p) => ({ name: p[0], key: k2(p[0]), team: (new Map((ilD.teams || []).map((t) => [t[0], t[1]]))).get(p[2]) || p[2], href: p[3] ? 'il/' + p[3] : '', gp: p[10] || 0 })) : [];
+    const ilTi = ilD ? Object.fromEntries(ilD.tk.map((x, i) => [x, i])) : {}, ilTeam = new Map((ilD?.teams || []).map((t) => [t[0], t[1]]));
+    const ilRows = ilD ? ilD.players.map((p) => { const g = p[10] || 0, tot = p[15], per = (x) => (g && tot && ilTi[x] != null ? +(tot[ilTi[x]] / g).toFixed(1) : null); return { name: p[0], key: k2(p[0]), team: ilTeam.get(p[2]) || p[2], href: p[3] ? 'il/' + p[3] : '', pos: p[4], age: p[7], gp: g, min: g && p[12] ? +(p[12] / g).toFixed(1) : null, pts: per('pts'), reb: per('reb'), ast: per('ast'), pir: per('pir') }; }) : [];
     const rows = d.players.map((p) => {
       const [name, , team, href, pos, ht, , age, country, , gp, , min, , , tot] = p;
       const g = gp || 0, per = (x) => (g && tot ? +(tot[ti[x]] / g).toFixed(1) : null);
@@ -169,7 +170,9 @@ await import('./build-search.mjs');
       }
       return o;
     });
-    writeFileSync(join(SITE, 'free-agents.json'), JSON.stringify({ updated: R.updated, el_note: R.el_note, nba_note: R.nba_note, sources: R.sources, el, nba: R.nba }));
+    // every player on the site, for "add from the site": [name, league, team, pos, age, href, gp, min, pts, reb, ast, pir]
+    const pool = [...rows.map((r) => [r.name, 'EuroLeague', r.team, r.pos, r.age, r.href, r.gp, r.min, r.pts, r.reb, r.ast, r.pir]), ...ilRows.map((r) => [r.name, 'Winner League', r.team, r.pos, r.age, r.href, r.gp, r.min, r.pts, r.reb, r.ast, r.pir])];
+    writeFileSync(join(SITE, 'free-agents.json'), JSON.stringify({ updated: R.updated, el_note: R.el_note, nba_note: R.nba_note, sources: R.sources, el, nba: R.nba, pool }));
     console.log(`✓ Free agency: ${el.length} EuroLeague (${el.filter((x) => x.s).length} with this season's numbers, ${el.filter((x) => x.moved).length} on another team now, ${el.filter((x) => x.gone).length} not found), ${R.nba.length} NBA`);
   }
 }
