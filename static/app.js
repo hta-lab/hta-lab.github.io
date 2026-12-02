@@ -231,3 +231,12 @@ document.querySelectorAll('.nav-more').forEach((d) => {
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); const on = bar.querySelector('a.on'); if (on) bar.scrollTo({ left: on.offsetLeft - 40, behavior: 'smooth' }); } }, { rootMargin: '-30% 0px -60% 0px' });
   secs.forEach((h) => io.observe(h.closest('section')));
 })();
+
+// hide / show the sidebar on desktop (remembered on this device); shortcut: backslash
+(() => {
+  const html = document.documentElement;
+  const set = (off) => { html.classList.toggle('side-off', off); try { localStorage.setItem('hta-side', off ? 'off' : 'on'); } catch { /* */ } window.dispatchEvent(new Event('resize')); };
+  document.querySelectorAll('.side-hide').forEach((b) => b.addEventListener('click', () => set(true)));
+  document.querySelectorAll('.side-show').forEach((b) => b.addEventListener('click', () => set(false)));
+  document.addEventListener('keydown', (e) => { if (e.key === '\\' && !e.metaKey && !e.ctrlKey && !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); set(!html.classList.contains('side-off')); } });
+})();

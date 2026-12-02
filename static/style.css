@@ -1785,6 +1785,20 @@ main.wrap { padding-top: 6px; }
 html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
+
+/* ---------- hide the sidebar (desktop) ---------- */
+.side-hide { width: 100%; border: 0; border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; background: none; color: #9aa0aa; font: 600 14px var(--body); text-align: left; cursor: pointer; }
+.side-hide:hover { background: #1f2024; color: #fff; }
+.side-show { display: none; }
+@media (min-width: 1100px) {
+  .top { transition: transform .2s ease; } body:has(> header.top) { transition: padding-left .2s ease; }
+  html.side-off body:has(> header.top) { padding-left: 0; }
+  html.side-off .top { transform: translateX(-100%); }
+  html.side-off .side-show { display: grid; place-items: center; position: fixed; top: 14px; left: 14px; z-index: 45; width: 44px; height: 44px; border: 0; border-radius: 12px; background: #121316; color: #fff; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  html.side-off .side-show:hover { background: var(--red); }
+}
+@media (max-width: 1099px) { .side-hide { display: none; } }
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
