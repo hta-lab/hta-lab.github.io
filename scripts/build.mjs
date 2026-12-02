@@ -1965,6 +1965,16 @@ writePage('lineups.html', 'Lineups', `<div id="lineups-app"><p class="muted">Loa
   { scripts: `<script src="lineups.js?v=${assetVersion()}" defer></script>` });
 
 // ---- Live games (read from the official live feed in the browser) ----
+const LIVE_CFG = IS_EL ? {
+  season: cfg.seasonCode,
+  firstCode: Math.max(0, ...games.map((g) => Number(g.gameCode) || 0)) + 1,
+  schedule: upcoming.slice(0, 40).map((x) => ({ c: Number(x.c), r: x.r, utc: x.utc, ok: x.ok, venue: x.venue ? titleCase(x.venue) : '', h: x.h, a: x.a })),
+  crests: Object.fromEntries([...crests]),
+  players: Object.fromEntries(players.map((q) => [q.id, playerHref(q.id)]))
+} : null;
+if (IS_EL) writePage('hapoel-live.html', 'Live — our game', `<div id="live-app"><p class="muted">Connecting to the EuroLeague live feed…</p></div>
+<script type="application/json" id="live-config">${JSON.stringify({ ...LIVE_CFG, us: 'HTA', schedule: upcoming.filter((x) => x.h.code === 'HTA' || x.a.code === 'HTA').slice(0, 6).map((x) => ({ c: Number(x.c), r: x.r, utc: x.utc, ok: x.ok, venue: x.venue ? titleCase(x.venue) : '', h: x.h, a: x.a })) }).replace(/</g, '\\u003c')}</script>`, 'index.html',
+  '', { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script type="module" src="live.js?v=${assetVersion()}"></script>` });
 if (IS_EL) writePage('live.html', 'Live', `<div id="live-app"><p class="muted">Connecting to the EuroLeague live feed…</p></div>
 <script type="application/json" id="live-config">${JSON.stringify({
   season: cfg.seasonCode,
