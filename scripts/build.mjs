@@ -4592,7 +4592,7 @@ copyFileSync('static/scouting.js', join(OUT, 'scouting.js'));
 copyFileSync('static/live.js', join(OUT, 'live.js'));
 for (const f of ['clips.js', 'staff.js', 'keys.js', 'injuries.js', 'pagenotes.js', 'sw.js']) if (existsSync('static/' + f)) copyFileSync('static/' + f, join(OUT, f));
 mkdirSync(join(OUT, 'lib'), { recursive: true });
-for (const f of ['parse.mjs', 'pbp.mjs', 'game.mjs', 'zones.mjs']) copyFileSync(join('lib', f), join(OUT, 'lib', f));
+for (const f of ['parse.mjs', 'pbp.mjs', 'game.mjs', 'zones.mjs', 'refs-he.mjs']) copyFileSync(join('lib', f), join(OUT, 'lib', f));
 writeFileSync(join(OUT, 'players.json'), JSON.stringify(players.map((p) => ({
   id: p.id, name: p.name, team: teamName.get(p.team) ? titleCase(teamName.get(p.team)) : p.team, tv: p.tv, gp: p.gp,
   stats: [['PTS', p.ppg], ['REB', p.rpg], ['AST', p.apg], ['STL', p.spg], ['BLK', p.bpg], ['PIR', p.pirpg], ['MIN', p.mpg], ['TS%', p.ts], ['USG%', p.usg]].map(([k, v]) => [k, f1(v)])
