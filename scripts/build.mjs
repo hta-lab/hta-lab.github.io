@@ -1247,11 +1247,12 @@ if (IS_EL && HAP_GAME_CODE) {
     if (o && o.on.poss >= 150 && o.teamTot.poss - o.on.poss >= 100) { const net = (x) => 100 * (x.pf - x.pa) / x.poss; const sw = net(o.on) - net({ poss: o.teamTot.poss - o.on.poss, pf: o.teamTot.pf - o.on.pf, pa: o.teamTot.pa - o.on.pa }); if (Math.abs(sw) >= 12) out.push(`${sw > 0 ? 'Key Player' : 'Weak Link'} - team is ${sw > 0 ? 'much better' : 'much worse'} with him on the court (${sw > 0 ? '+' : ''}${f(sw)} per 100)`); }
     return out.slice(0, 8);
   };
-  const boxOf = (g, c) => { const me = side(g, c), op = other(g, c); return { date: g.date, home: g.home.code === c, opp: titleCase(op.name), oppCode: op.code, oppCrest: crests.get(op.code) || null, us: me.score, them: op.score, q: [me.quarters, op.quarters],
-    pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0]),
+  const boxOf = (g, c) => { const me = side(g, c), op = other(g, c); return { c: g.gameCode, date: g.date, home: g.home.code === c, opp: titleCase(op.name), oppCode: op.code, oppCrest: crests.get(op.code) || null, us: me.score, them: op.score, q: [me.quarters, op.quarters],
+    pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0, x.id]),
     tot: [me.totals.pts, me.totals.fgm2, me.totals.fga2, me.totals.fgm3, me.totals.fga3, me.totals.ftm, me.totals.fta, me.totals.ast, me.totals.tov, me.totals.oreb, me.totals.reb, me.totals.stl, me.totals.blk, me.totals.pf],
     otot: [op.totals.pts, op.totals.fgm2, op.totals.fga2, op.totals.fgm3, op.totals.fga3, op.totals.ftm, op.totals.fta, op.totals.ast, op.totals.tov, op.totals.oreb, op.totals.reb, op.totals.stl, op.totals.blk, op.totals.pf] }; };
   const hapSplit = splitOf(HAP_GAME_CODE), hapRoster = players.filter((q) => q.team === HAP_GAME_CODE).sort((a, b) => b.totalMin - a.totalMin).map(lineOf);
+  const hapGames = games.filter((g) => g.home.code === HAP_GAME_CODE || g.away.code === HAP_GAME_CODE).sort((a, b) => b.date.localeCompare(a.date)).map((g) => boxOf(g, HAP_GAME_CODE));
   mkdirSync(join(OUT, 'pregame'), { recursive: true });
   const index = [];
   for (const t of teams) {
@@ -1263,9 +1264,9 @@ if (IS_EL && HAP_GAME_CODE) {
     let pf5 = null; try { const P = probableFive(t.code); if (P) pf5 = { ids: P.five.map((c) => c.id), conf: P.conf }; } catch { /* optional */ }
     const D = { code: t.code, name: titleCase(t.name), tv: t.tv || t.code, crest: crests.get(t.code) || null, hapCrest: crests.get(HAP_GAME_CODE) || null, w: t.w, l: t.l, updated: todayISO,
       next: nx ? { utc: nx.utc, r: nx.r, home: nx.h.code === HAP_GAME_CODE, venue: nx.venue ? titleCase(nx.venue) : '' } : null,
-      tk: TK, players: pl, split: splitOf(t.code), hap: { split: hapSplit, roster: hapRoster },
+      tk: TK, players: pl, split: splitOf(t.code), hap: { split: hapSplit, roster: hapRoster, games: hapGames },
       recent: G.slice(0, 8).map((g) => { const me = side(g, t.code), op = other(g, t.code); return { date: g.date, opp: titleCase(op.name), home: g.home.code === t.code, us: me.score, them: op.score, q: [me.quarters, op.quarters] }; }),
-      last3: G.slice(0, 3).map((g) => boxOf(g, t.code)), pf5 };
+      games: G.map((g) => boxOf(g, t.code)), pf5 };
     writeFileSync(join(OUT, 'pregame', `${safe(t.code)}.json`), JSON.stringify(D));
     index.push([t.code, titleCase(t.name), crests.get(t.code) || null, nx?.utc || null]);
   }

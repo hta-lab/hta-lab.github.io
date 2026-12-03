@@ -127,6 +127,43 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
     return pages.join('');
   }
 
+  // ---------- box scores built from the games (any split, any players) ----------
+  const SPL = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', sel: 'The games chosen below' };
+  const selCodes = () => (R().games && R().games.length ? R().games : D.games.slice(0, 3).map((g) => g.c));
+  const pick = (list, k) => (k === 'h' ? list.filter((g) => g.home) : k === 'a' ? list.filter((g) => !g.home) : k === 'w' ? list.filter((g) => g.us > g.them) : k === 'l' ? list.filter((g) => g.us < g.them) : k === 'l5' ? list.slice(0, 5) : k === 'l3' ? list.slice(0, 3) : k === 'sel' ? list.filter((g) => selCodes().includes(g.c)) : list);
+  function linesFrom(list, hide) {
+    const M = new Map();
+    for (const g of list) for (const r of g.pl) {
+      const id = r[19]; if (!id || hide.has(id) || !(r[2] > 0)) continue;
+      const x = M.get(id) || { id, n: r[1], no: r[0], gp: 0, gs: 0, min: 0, t: new Array(D.tk.length).fill(0) };
+      x.gp++; x.gs += r[18] ? 1 : 0; x.min += r[2] || 0;
+      const add = (k, v) => { x.t[K[k]] += v || 0; };
+      add('pts', r[3]); add('fgm2', r[4]); add('fga2', r[5]); add('fgm3', r[6]); add('fga3', r[7]); add('ftm', r[8]); add('fta', r[9]); add('ast', r[10]); add('tov', r[11]); add('oreb', r[12]); add('reb', r[13]); add('dreb', (r[13] || 0) - (r[12] || 0)); add('stl', r[14]); add('blk', r[15]); add('pf', r[16]);
+      M.set(id, x);
+    }
+    return [...M.values()];
+  }
+  const recOf = (list) => { const w = list.filter((g) => g.us > g.them).length; return `${list.length} games, ${w}–${list.length - w}`; };
+  function boxEditor(which) {
+    const views = which === 'o' ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(which === 'o' ? R().hideO || [] : R().hideH || []);
+    const roster = which === 'o' ? D.players.map((p) => [p.id, p.n, p.no]) : linesFrom(D.hap.games, new Set()).sort((a, b) => b.min - a.min).map((x) => [x.id, x.n, x.no]);
+    return `<div class="pg-boxed no-print"><div class="pg-bxr"><b>Box scores:</b>${views.map((v, i) => `<span class="pg-chipx">${esc(SPL[v] || v)}<button type="button" data-rmview="${which}|${i}" aria-label="Remove">✕</button></span>`).join('')}<select data-addview="${which}"><option value="">＋ Add a box score…</option>${Object.entries(SPL).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+<div class="pg-bxr"><b>Players:</b>${roster.map(([id, n, no]) => `<label class="pg-pchk${hide.has(id) ? '' : ' on'}"><input type="checkbox" data-boxpl="${which}|${esc(id)}"${hide.has(id) ? '' : ' checked'}>${no ? '#' + esc(no) + ' ' : ''}${esc(n)}</label>`).join('')}</div></div>`;
+  }
+  function boxPage(which) {
+    const isO = which === 'o', views = isO ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(isO ? R().hideO || [] : R().hideH || []);
+    const list = isO ? D.games : D.hap.games, team = isO ? D.name : 'Hapoel Tel Aviv';
+    let html = edit ? boxEditor(which) : '';
+    for (const v of views) { const G = pick(list, v); html += seasonBox(`${team} Box Score - EuroLeague · ${SPL[v] || v} (${recOf(G)})`, linesFrom(G, hide)); }
+    if (isO && D.players.some((p) => p.dom?.length)) html += seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length && !hide.has(p.id)).map((p) => ({ ...p.dom[0], n: p.n, no: p.no })));
+    if (!isO && D.hap.il?.length) html += seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il);
+    return html;
+  }
+  function gamesPicker() {
+    const sel = new Set(selCodes());
+    return `<div class="pg-boxed no-print"><div class="pg-bxr"><b>Games in the report:</b> <button type="button" class="linkish" data-gamesdef="1">last 3 (default)</button></div><div class="pg-glist">${D.games.map((g) => `<label class="pg-pchk${sel.has(g.c) ? ' on' : ''}"><input type="checkbox" data-gsel="${g.c}"${sel.has(g.c) ? ' checked' : ''}>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'} ${esc(g.opp)} <b class="${g.us > g.them ? 'pos' : 'neg'}">${g.us > g.them ? 'W' : 'L'} ${g.us}-${g.them}</b></label>`).join('')}</div></div>`;
+  }
+
   // ---------- box scores ----------
   function seasonBox(title, list, key = null) {
     const L = list.filter((x) => x.gp > 0).sort((a, b) => pg(b, 'pts') - pg(a, 'pts'));
@@ -140,7 +177,7 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
     const trow = (l, t) => `<tr class="tt"><td></td><td class="nm">${l}</td><td></td><td><b>${t[0]}</b></td><td>${t[1]}-${t[2]}</td><td>${pc(t[1], t[2])}</td><td>${t[3]}-${t[4]}</td><td>${pc(t[3], t[4])}</td><td>${t[5]}-${t[6]}</td><td>${pc(t[5], t[6])}</td><td>${t[7]}</td><td>${t[8]}</td><td>${t[9]}</td><td>${t[10]}</td><td>${t[11]}</td><td>${t[12]}</td><td>${t[13]}</td><td></td></tr>`;
     const day = new Date(b.date).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
     return `<div class="pg-game"><div class="pg-gh"><div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}<b>${esc(D.name)}</b></div><div class="pg-gs"><span class="${b.us > b.them ? 'w' : ''}">${b.us}</span><span class="${b.them > b.us ? 'w' : ''}">${b.them}</span><small>${esc(day)} · ${b.home ? 'Home' : 'Away'}</small></div><div><b>${esc(b.opp)}</b>${b.oppCrest ? `<img src="${esc(b.oppCrest)}" alt="">` : ''}</div></div>
-<div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr>${H.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${b.pl.map(row).join('')}${trow('Team Total', b.tot)}${trow(esc(b.opp), b.otot)}</tbody></table></div></div>`;
+<div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr>${H.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${b.pl.filter((r) => !new Set(R().hideO || []).has(r[19]) && (r[2] > 0 || r[18])).map(row).join('')}${trow('Team Total', b.tot)}${trow(esc(b.opp), b.otot)}</tbody></table></div></div>`;
   }
   function shotsPages() {
     const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X').sort((a, b) => b.shots.a - a.shots.a);
@@ -151,9 +188,9 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
 
   function hero() {
     const n = D.next, r = R(), wrote = D.players.filter((p) => r.desc?.[p.id] != null).length, total = D.players.filter((p) => groupOf(p) !== 'X').length;
-    const nav = [['pg-depth', 'Depth chart'], ['pg-team', 'Team stats'], ['pg-G', 'Guards'], ['pg-F', 'Forwards'], ['pg-C', 'Centers'], ['pg-L', 'Limited role'], ['pg-box', 'Box scores'], ['pg-shots', 'Shot charts'], ['pg-last', 'Last games']];
+    const nav = [['pg-depth', 'Depth chart'], ['pg-team', 'Team stats'], ['pg-G', 'Guards'], ['pg-F', 'Forwards'], ['pg-C', 'Centers'], ['pg-L', 'Limited role'], ['pg-box', 'Box scores'], ['pg-hbox', 'Hapoel box'], ['pg-shots', 'Shot charts'], ['pg-last', 'Games']];
     return `<div class="pg-hero no-print"><div class="pg-hm"><span class="pg-hc">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="Hapoel">` : ''}</span><div><p class="pg-k">Pre-game scouting report${n ? ` · EuroLeague Round ${n.r} · ${n.home ? 'Home' : 'Away'}` : ''}</p><h2>Hapoel <span>vs</span> ${esc(D.name)}</h2><p class="pg-hs">${n ? esc(when()) + (n.venue ? ' · ' + esc(n.venue) : '') + ' · ' : ''}${D.w}–${D.l} this season</p></div><span class="pg-hc">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></div>
-<div class="pg-prog"><div><b>${wrote}/${total}</b><span>players with your description</span></div><div><b>${r.depth ? '✓ yours' : 'auto'}</b><span>depth chart</span></div><div><b>${r.keys ? linesOf(r.keys).length : 0}</b><span>keys to the game</span></div><div><b>${D.last3.length}</b><span>last games in full</span></div></div>
+<div class="pg-prog"><div><b>${wrote}/${total}</b><span>players with your description</span></div><div><b>${r.depth ? '✓ yours' : 'auto'}</b><span>depth chart</span></div><div><b>${r.keys ? linesOf(r.keys).length : 0}</b><span>keys to the game</span></div><div><b>${selCodes().length}</b><span>games in full</span></div></div>
 <nav class="pg-nav">${nav.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav></div>`;
   }
 
@@ -176,10 +213,11 @@ ${hero()}
 ${page(`Depth Chart - ${D.name} 2026/27`, depthHtml() + pfHtml() + notes + leaders() + compareHtml() + periodsHtml(), 'pg-first', 'pg-depth')}
 ${page(`Team Stats - EuroLeague 2026/27 (${D.w}-${D.l})`, splitsHtml(), '', 'pg-team')}
 ${groupPages()}
-${page('', seasonBox(`${D.name} Box Score - EuroLeague`, D.players.filter((p) => groupOf(p) !== 'X')) + (D.players.some((p) => p.dom?.length) ? seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length).map((p) => ({ ...p.dom[0], n: p.n, no: p.no }))) : ''), '', 'pg-box')}
-${page('', seasonBox('Hapoel Tel Aviv Box Score - EuroLeague', D.hap.roster) + (D.hap.il?.length ? seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il) : ''))}
+${page('', boxPage('o'), '', 'pg-box')}
+${page('', boxPage('h'), '', 'pg-hbox')}
 ${shotsPages()}
-${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'pg-gamepage', i ? '' : 'pg-last')).join('')}`;
+${edit ? `<section class="pg-page no-print" id="pg-last"><h3 class="pg-title"><span>${esc(D.name)} — games in the report</span></h3>${gamesPicker()}</section>` : ''}
+${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `${D.name} — games`, gameBox(b), 'pg-gamepage', i || edit ? '' : 'pg-last')).join('')}`;
     loadPhotos();
   }
 
@@ -255,6 +293,9 @@ ${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'p
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { load(e.target.value); return; }
+    if (d.addview) { const [w] = [d.addview], v = e.target.value; if (!v) return; const key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => ({ ...o, [key]: [...(o[key] || ['all']), v] }), `Box scores: ${D.name}`); return; }
+    if (d.boxpl) { const [w, id] = [d.boxpl.slice(0, 1), d.boxpl.slice(2)], on = e.target.checked, key = w === 'o' ? 'hideO' : 'hideH'; put((o) => { const h = new Set(o[key] || []); if (on) h.delete(id); else h.add(id); return { ...o, [key]: [...h] }; }, `Box score players: ${D.name}`); return; }
+    if (d.gsel) { const c = Number(d.gsel), on = e.target.checked; put((o) => { const h = new Set(o.games && o.games.length ? o.games : D.games.slice(0, 3).map((g) => g.c)); if (on) h.add(c); else h.delete(c); return { ...o, games: D.games.map((g) => g.c).filter((x) => h.has(x)) }; }, `Games in the report: ${D.name}`); return; }
     if (d.photofile) { const id = d.photofile, file = e.target.files?.[0]; if (file) uploadPhoto(id, file); return; }
     if (d.grp) { const id = d.grp, v = e.target.value; put((o) => { o.grp[id] = v; return o; }); return; }
     if (d.depth) { const cur = JSON.parse(JSON.stringify(depth())), c = d.depth, i = +d.i, v = e.target.value; cur[c] ||= []; for (const k of Object.keys(cur)) cur[k] = (cur[k] || []).map((x) => (x === v && !(k === c) ? '' : x)); cur[c][i] = v; for (const k of Object.keys(cur)) cur[k] = cur[k].filter(Boolean); put((o) => ({ ...o, depth: cur }), `Depth chart: ${D.name}`); }
@@ -271,6 +312,8 @@ ${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'p
     else if (d.savekeys) { const v = (drafts.__keys ?? '').trim(); delete drafts.__keys; put((o) => ({ ...o, keys: v })); }
     else if (d.savetitle) { const v = (drafts.__title ?? '').trim(); delete drafts.__title; put((o) => ({ ...o, title: v })); }
     else if (d.autodepth) put((o) => { delete o.depth; return o; });
+    else if (d.rmview) { const [w, i] = d.rmview.split('|'), key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => { const v = [...(o[key] || ['all'])]; v.splice(+i, 1); return { ...o, [key]: v }; }); }
+    else if (d.gamesdef) put((o) => { delete o.games; return o; });
   });
 
   async function load(c) {
