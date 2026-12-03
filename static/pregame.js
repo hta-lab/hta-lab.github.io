@@ -128,9 +128,12 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
   }
 
   // ---------- box scores built from the games (any split, any players) ----------
-  const SPL = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', sel: 'The games chosen below' };
+  const SPL = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', pick: 'Games I choose' };
+  const nv = (v) => (typeof v === 'string' ? { k: v } : v || { k: 'all' });
+  const vTitle = (v) => (v.k === 'pick' ? `Chosen games` : SPL[v.k] || v.k);
   const selCodes = () => (R().games && R().games.length ? R().games : D.games.slice(0, 3).map((g) => g.c));
-  const pick = (list, k) => (k === 'h' ? list.filter((g) => g.home) : k === 'a' ? list.filter((g) => !g.home) : k === 'w' ? list.filter((g) => g.us > g.them) : k === 'l' ? list.filter((g) => g.us < g.them) : k === 'l5' ? list.slice(0, 5) : k === 'l3' ? list.slice(0, 3) : k === 'sel' ? list.filter((g) => selCodes().includes(g.c)) : list);
+  const pick = (list, k) => (k === 'h' ? list.filter((g) => g.home) : k === 'a' ? list.filter((g) => !g.home) : k === 'w' ? list.filter((g) => g.us > g.them) : k === 'l' ? list.filter((g) => g.us < g.them) : k === 'l5' ? list.slice(0, 5) : k === 'l3' ? list.slice(0, 3) : k === 'pick' ? list : list);
+  const pickV = (list, v) => (v.k === 'pick' ? list.filter((g) => (v.g || []).includes(g.c)) : pick(list, v.k));
   function linesFrom(list, hide) {
     const M = new Map();
     for (const g of list) for (const r of g.pl) {
@@ -147,14 +150,16 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
   function boxEditor(which) {
     const views = which === 'o' ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(which === 'o' ? R().hideO || [] : R().hideH || []);
     const roster = which === 'o' ? D.players.map((p) => [p.id, p.n, p.no]) : linesFrom(D.hap.games, new Set()).sort((a, b) => b.min - a.min).map((x) => [x.id, x.n, x.no]);
-    return `<div class="pg-boxed no-print"><div class="pg-bxr"><b>Box scores:</b>${views.map((v, i) => `<span class="pg-chipx">${esc(SPL[v] || v)}<button type="button" data-rmview="${which}|${i}" aria-label="Remove">✕</button></span>`).join('')}<select data-addview="${which}"><option value="">＋ Add a box score…</option>${Object.entries(SPL).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
+    const games = which === 'o' ? D.games : D.hap.games;
+    return `<div class="pg-boxed no-print"><div class="pg-bxr"><b>Box scores:</b>${views.map((v0, i) => { const v = nv(v0); return `<span class="pg-chipx">${esc(vTitle(v))}${v.k === 'pick' ? ` (${(v.g || []).length})` : ''}<button type="button" data-rmview="${which}|${i}" aria-label="Remove">✕</button></span>`; }).join('')}<select data-addview="${which}"><option value="">＋ Add a box score…</option>${Object.entries(SPL).map(([k, l]) => `<option value="${k}">${k === 'pick' ? '✓ Choose the games myself…' : l}</option>`).join('')}</select></div>
+${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const sel = new Set(v.g || []); return `<div class="pg-bxr pg-vg"><b>Games for box score ${i + 1}:</b> <button type="button" class="linkish" data-vgall="${which}|${i}">all</button> · <button type="button" class="linkish" data-vgnone="${which}|${i}">none</button> · <button type="button" class="linkish" data-vgh="${which}|${i}|h">home</button> · <button type="button" class="linkish" data-vgh="${which}|${i}|a">away</button></div><div class="pg-glist">${games.map((g) => `<label class="pg-pchk${sel.has(g.c) ? ' on' : ''}"><input type="checkbox" data-vg="${which}|${i}|${g.c}"${sel.has(g.c) ? ' checked' : ''}>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'} ${esc(g.opp)} <b class="${g.us > g.them ? 'pos' : 'neg'}">${g.us > g.them ? 'W' : 'L'} ${g.us}-${g.them}</b></label>`).join('')}</div>`; }).join('')}
 <div class="pg-bxr"><b>Players:</b>${roster.map(([id, n, no]) => `<label class="pg-pchk${hide.has(id) ? '' : ' on'}"><input type="checkbox" data-boxpl="${which}|${esc(id)}"${hide.has(id) ? '' : ' checked'}>${no ? '#' + esc(no) + ' ' : ''}${esc(n)}</label>`).join('')}</div></div>`;
   }
   function boxPage(which) {
     const isO = which === 'o', views = isO ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(isO ? R().hideO || [] : R().hideH || []);
     const list = isO ? D.games : D.hap.games, team = isO ? D.name : 'Hapoel Tel Aviv';
     let html = edit ? boxEditor(which) : '';
-    for (const v of views) { const G = pick(list, v); html += seasonBox(`${team} Box Score - EuroLeague · ${SPL[v] || v} (${recOf(G)})`, linesFrom(G, hide)); }
+    for (const v0 of views) { const v = nv(v0), G = pickV(list, v); if (v.k === 'pick' && !G.length) { if (edit) html += `<p class="muted no-print">Tick the games for this box score above.</p>`; continue; } html += seasonBox(`${team} Box Score - EuroLeague · ${vTitle(v)} (${recOf(G)}${v.k === 'pick' ? ': ' + G.map((g) => `${g.home ? 'vs' : 'at'} ${g.opp}`).join(', ') : ''})`, linesFrom(G, hide)); }
     if (isO && D.players.some((p) => p.dom?.length)) html += seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length && !hide.has(p.id)).map((p) => ({ ...p.dom[0], n: p.n, no: p.no })));
     if (!isO && D.hap.il?.length) html += seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il);
     return html;
@@ -293,8 +298,9 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { load(e.target.value); return; }
-    if (d.addview) { const [w] = [d.addview], v = e.target.value; if (!v) return; const key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => ({ ...o, [key]: [...(o[key] || ['all']), v] }), `Box scores: ${D.name}`); return; }
+    if (d.addview) { const [w] = [d.addview], v = e.target.value; if (!v) return; const key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => ({ ...o, [key]: [...(o[key] || ['all']), v === 'pick' ? { k: 'pick', g: [] } : v] }), `Box scores: ${D.name}`); return; }
     if (d.boxpl) { const [w, id] = [d.boxpl.slice(0, 1), d.boxpl.slice(2)], on = e.target.checked, key = w === 'o' ? 'hideO' : 'hideH'; put((o) => { const h = new Set(o[key] || []); if (on) h.delete(id); else h.add(id); return { ...o, [key]: [...h] }; }, `Box score players: ${D.name}`); return; }
+    if (d.vg) { const [w, i, c] = d.vg.split('|'), on = e.target.checked, key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => { const vs = [...(o[key] || ['all'])].map(nv); const v = { ...vs[+i] }; const h = new Set(v.g || []); if (on) h.add(Number(c)); else h.delete(Number(c)); v.g = [...h]; vs[+i] = v; return { ...o, [key]: vs }; }, `Box score games: ${D.name}`); return; }
     if (d.gsel) { const c = Number(d.gsel), on = e.target.checked; put((o) => { const h = new Set(o.games && o.games.length ? o.games : D.games.slice(0, 3).map((g) => g.c)); if (on) h.add(c); else h.delete(c); return { ...o, games: D.games.map((g) => g.c).filter((x) => h.has(x)) }; }, `Games in the report: ${D.name}`); return; }
     if (d.photofile) { const id = d.photofile, file = e.target.files?.[0]; if (file) uploadPhoto(id, file); return; }
     if (d.grp) { const id = d.grp, v = e.target.value; put((o) => { o.grp[id] = v; return o; }); return; }
@@ -314,6 +320,7 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     else if (d.autodepth) put((o) => { delete o.depth; return o; });
     else if (d.rmview) { const [w, i] = d.rmview.split('|'), key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => { const v = [...(o[key] || ['all'])]; v.splice(+i, 1); return { ...o, [key]: v }; }); }
     else if (d.gamesdef) put((o) => { delete o.games; return o; });
+    else if (d.vgall || d.vgnone || d.vgh) { const [w, i, hk] = (d.vgall || d.vgnone || d.vgh).split('|'), key = w === 'o' ? 'boxViews' : 'hapViews', list = w === 'o' ? D.games : D.hap.games; put((o) => { const vs = [...(o[key] || ['all'])].map(nv); vs[+i] = { ...vs[+i], g: d.vgnone ? [] : list.filter((g) => !hk || (hk === 'h' ? g.home : !g.home)).map((g) => g.c) }; return { ...o, [key]: vs }; }); }
   });
 
   async function load(c) {
