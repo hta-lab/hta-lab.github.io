@@ -54,6 +54,30 @@
   }
   const page = (title, body, cls = '', id = '') => `<section class="pg-page ${cls}"${id ? ` id="${id}"` : ''}>${head()}${title ? `<h3 class="pg-title"><span>${esc(title)}</span></h3>` : ''}${body}</section>`;
 
+  // ---------- per-section choice of games and players (saved with the report) ----------
+  const SECMODES = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', pick: 'Games I choose' };
+  const sc = (sec) => ({ k: 'all', g: [], hide: [], ...(R().sec?.[sec] || {}) });
+  const secGames = (sec, list) => { const c = sc(sec); return c.k === 'pick' ? list.filter((g) => c.g.includes(g.c)) : pick(list, c.k); };
+  const secHide = (sec) => new Set(sc(sec).hide || []);
+  const secLabel = (sec, list) => { const c = sc(sec); if (c.k === 'all') return ''; const G = secGames(sec, list); return ` · ${c.k === 'pick' ? 'chosen games' : SECMODES[c.k].toLowerCase()} (${G.length})`; };
+  // player lines for a section: the season line, or the line from the chosen games
+  function secLines(sec) { const c = sc(sec); if (c.k === 'all') return null; return new Map(linesFrom(secGames(sec, D.games), new Set()).map((x) => [x.id, x])); }
+  const ZL0 = () => ({ gp: 0, gs: 0, min: 0, t: new Array(D.tk.length).fill(0) });
+  function teamAgg(G) {
+    const T = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'ast', 'tov', 'oreb', 'reb', 'stl', 'blk', 'pf'];
+    const z = () => Object.fromEntries(T.map((k) => [k, 0])), off = z(), def = z();
+    for (const g of G) T.forEach((k, i) => { off[k] += g.tot[i] || 0; def[k] += g.otot[i] || 0; });
+    return { off: { n: G.length, t: off }, def: { n: G.length, t: def } };
+  }
+  function secEditor(sec, { list = D.games, players = null, games = true, note = '' } = {}) {
+    if (!edit) return '';
+    const c = sc(sec), hide = new Set(c.hide || []), sel = new Set(c.g || []);
+    return `<div class="pg-boxed pg-sec no-print">${games ? `<div class="pg-bxr"><b>Games:</b><select data-secmode="${sec}">${Object.entries(SECMODES).map(([k, l]) => `<option value="${k}"${c.k === k ? ' selected' : ''}>${l}</option>`).join('')}</select>${c.k !== 'all' ? `<span class="muted small">${secGames(sec, list).length} games</span>` : ''}</div>
+${c.k === 'pick' ? `<div class="pg-bxr"><button type="button" class="linkish" data-secset="${sec}|all">all</button> · <button type="button" class="linkish" data-secset="${sec}|none">none</button> · <button type="button" class="linkish" data-secset="${sec}|h">home</button> · <button type="button" class="linkish" data-secset="${sec}|a">away</button></div><div class="pg-glist">${list.map((g) => `<label class="pg-pchk${sel.has(g.c) ? ' on' : ''}"><input type="checkbox" data-secg="${sec}|${g.c}"${sel.has(g.c) ? ' checked' : ''}>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'} ${esc(g.opp)} <b class="${g.us > g.them ? 'pos' : 'neg'}">${g.us > g.them ? 'W' : 'L'} ${g.us}-${g.them}</b></label>`).join('')}</div>` : ''}` : ''}
+${players ? `<div class="pg-bxr"><b>Players:</b>${players.map((p) => `<label class="pg-pchk${hide.has(p.id) ? '' : ' on'}"><input type="checkbox" data-secpl="${sec}|${esc(p.id)}"${hide.has(p.id) ? '' : ' checked'}>${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}</label>`).join('')}</div>` : ''}${note ? `<p class="muted small" style="margin:0">${note}</p>` : ''}</div>`;
+  }
+  function secSave(sec, fn) { return put((o) => { const all = { ...(o.sec || {}) }; all[sec] = fn({ k: 'all', g: [], hide: [], ...(all[sec] || {}) }); return { ...o, sec: all }; }, `Scouting report (${sec}): ${D.name}`); }
+
   // ---------- page 1: depth chart, leaders, comparison, points per period ----------
   function depthHtml() {
     const d = depth(), cols = ['PG', 'SG', 'SF', 'PF', 'C'], opts = D.players.filter((p) => p.gp >= 1);
@@ -61,13 +85,15 @@
     return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => { const p = byId((d[c] || [])[i]); return `<td>${p ? `${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
   }
   function leaders() {
-    const L = D.players.filter((p) => p.gp >= 2 && groupOf(p) !== 'X');
+    const FL = secLines('lead'), hide = secHide('lead');
+    const L = D.players.filter((p) => groupOf(p) !== 'X' && !hide.has(p.id)).map((p) => (FL ? { ...p, ...(FL.get(p.id) || ZL0()) } : p)).filter((p) => p.gp >= (FL ? 1 : 2));
     const tbl = (title, rows, heads) => `<div class="pg-lead"><h4>${title}</h4><table><thead><tr><th>#</th><th>Player</th>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r[0].no)}</td><td>${esc(r[0].n)}</td>${r.slice(1).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const top = (arr, f) => arr.slice().sort((a, b) => f(b) - f(a)).slice(0, 5);
-    return `<div class="pg-leads">
+    const min3 = FL ? 3 : 8;
+    return `${secEditor('lead', { players: D.players.filter((p) => groupOf(p) !== 'X') })}${secLabel('lead', D.games) ? `<p class="pg-note">Leader tables${secLabel('lead', D.games)}</p>` : ''}<div class="pg-leads">
 ${tbl('Top Scorers', top(L, (p) => pg(p, 'pts')).map((p) => [p, f1(pg(p, 'pts')), `${f1(pg(p, 'fgm2') + pg(p, 'fgm3'))}-${f1(pg(p, 'fga2') + pg(p, 'fga3'))}`, `${tv(p, 'fgm2') + tv(p, 'fgm3')}-${tv(p, 'fga2') + tv(p, 'fga3')}`, pc(tv(p, 'fgm2') + tv(p, 'fgm3'), tv(p, 'fga2') + tv(p, 'fga3'))]), ['PTS', 'FGM-A', 'FGM-A', 'FG%'])}
-${tbl('Top 3PT Shooters', top(L.filter((p) => tv(p, 'fga3') >= 8), (p) => pg(p, 'fgm3')).map((p) => [p, ma(p, 'fgm3', 'fga3'), mat(p, 'fgm3', 'fga3'), pc(tv(p, 'fgm3'), tv(p, 'fga3'))]), ['3PM-A', '3PM-A', '3P%'])}
-${tbl('Free Throw Shooters (worst first)', L.filter((p) => tv(p, 'fta') >= 8).sort((a, b) => tv(a, 'ftm') / tv(a, 'fta') - tv(b, 'ftm') / tv(b, 'fta')).slice(0, 5).map((p) => [p, ma(p, 'ftm', 'fta'), mat(p, 'ftm', 'fta'), pc(tv(p, 'ftm'), tv(p, 'fta'))]), ['FTM-A', 'FTM-A', 'FT%'])}
+${tbl('Top 3PT Shooters', top(L.filter((p) => tv(p, 'fga3') >= min3), (p) => pg(p, 'fgm3')).map((p) => [p, ma(p, 'fgm3', 'fga3'), mat(p, 'fgm3', 'fga3'), pc(tv(p, 'fgm3'), tv(p, 'fga3'))]), ['3PM-A', '3PM-A', '3P%'])}
+${tbl('Free Throw Shooters (worst first)', L.filter((p) => tv(p, 'fta') >= min3).sort((a, b) => tv(a, 'ftm') / tv(a, 'fta') - tv(b, 'ftm') / tv(b, 'fta')).slice(0, 5).map((p) => [p, ma(p, 'ftm', 'fta'), mat(p, 'ftm', 'fta'), pc(tv(p, 'ftm'), tv(p, 'fta'))]), ['FTM-A', 'FTM-A', 'FT%'])}
 ${tbl('Top Rebounders', top(L, (p) => pg(p, 'reb')).map((p) => [p, f1(pg(p, 'reb')), f1(pg(p, 'oreb'))]), ['REB', 'ORB'])}
 ${tbl('Ball Control', top(L, (p) => pg(p, 'ast')).map((p) => [p, f1(pg(p, 'ast')), f1(pg(p, 'tov'))]), ['AST', 'TO'])}
 ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) => [p, f1(pg(p, 'stl')), f1(pg(p, 'blk'))]), ['STL', 'BLK'])}
@@ -76,13 +102,15 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
   const TROWS = [['PTS', (t, n) => f1(t.pts / n)], ['FGM-A', (t, n) => `${f1((t.fgm2 + t.fgm3) / n)}-${f1((t.fga2 + t.fga3) / n)}`], ['FG%', (t) => pc(t.fgm2 + t.fgm3, t.fga2 + t.fga3)], ['3PM-A', (t, n) => `${f1(t.fgm3 / n)}-${f1(t.fga3 / n)}`], ['3P%', (t) => pc(t.fgm3, t.fga3)], ['FTM-A', (t, n) => `${f1(t.ftm / n)}-${f1(t.fta / n)}`], ['FT%', (t) => pc(t.ftm, t.fta)], ['AST', (t, n) => f1(t.ast / n)], ['ORB', (t, n) => f1(t.oreb / n)], ['REB', (t, n) => f1(t.reb / n)], ['STL', (t, n) => f1(t.stl / n)], ['BLK', (t, n) => f1(t.blk / n)], ['TO', (t, n) => f1(t.tov / n)]];
   const cell = (x, f) => (x && x.n ? f(x.t, x.n) : '–');
   function compareHtml() {
-    const H = D.hap.split.all, O = D.split.all, me = short(D.name);
-    return `<h4 class="pg-sub">Team Stats Comparison — EuroLeague</h4><table class="pg-tab pg-cmp"><thead><tr><th>Stat</th><th>Hapoel</th><th>${esc(me)}</th><th>Hapoel allows</th><th>${esc(me)} allows</th></tr></thead><tbody>${TROWS.map(([l, f]) => `<tr><th>${l}</th><td>${cell(H.off, f)}</td><td>${cell(O.off, f)}</td><td>${cell(H.def, f)}</td><td>${cell(O.def, f)}</td></tr>`).join('')}</tbody></table>`;
+    const me = short(D.name), cO = sc('cmp'), cH = sc('cmpH');
+    const O = cO.k === 'all' ? D.split.all : teamAgg(secGames('cmp', D.games)), H = cH.k === 'all' ? D.hap.split.all : teamAgg(secGames('cmpH', D.hap.games));
+    return `<h4 class="pg-sub">Team Stats Comparison — EuroLeague${secLabel('cmp', D.games) ? ` · ${esc(me)}${secLabel('cmp', D.games)}` : ''}${secLabel('cmpH', D.hap.games) ? ` · Hapoel${secLabel('cmpH', D.hap.games)}` : ''}</h4>${edit ? `<div class="pg-two no-print"><div><b class="small">${esc(me)}</b>${secEditor('cmp')}</div><div><b class="small">Hapoel</b>${secEditor('cmpH', { list: D.hap.games })}</div></div>` : ''}<table class="pg-tab pg-cmp"><thead><tr><th>Stat</th><th>Hapoel</th><th>${esc(me)}</th><th>Hapoel allows</th><th>${esc(me)} allows</th></tr></thead><tbody>${TROWS.map(([l, f]) => `<tr><th>${l}</th><td>${cell(H.off, f)}</td><td>${cell(O.off, f)}</td><td>${cell(H.def, f)}</td><td>${cell(O.def, f)}</td></tr>`).join('')}</tbody></table>`;
   }
   function periodsHtml() {
-    const L = D.recent.filter((g) => g.q && g.q[0] && g.q[1]).slice(0, 4);
-    if (!L.length) return '';
-    return `<h4 class="pg-sub">${esc(short(D.name))} — recent games, points per period</h4><div class="pg-periods">${L.map((g) => `<table class="pg-tab"><thead><tr><th>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'}</th><th>1ST</th><th>2ND</th><th>3RD</th><th>4TH</th><th>Game</th></tr></thead><tbody><tr><th>${esc(short(D.name))}</th>${g.q[0].map((x) => `<td>${x}</td>`).join('')}<td><b>${g.us}</b></td></tr><tr><th>${esc(g.opp)}</th>${g.q[1].map((x) => `<td>${x}</td>`).join('')}<td><b>${g.them}</b></td></tr></tbody></table>`).join('')}</div>`;
+    const c = sc('per'), L = (c.k === 'all' ? D.games.slice(0, 4) : secGames('per', D.games)).filter((g) => g.q && g.q[0] && g.q[1]);
+    const ed = secEditor('per', { note: '“All games” shows the last 4.' });
+    if (!L.length) return ed;
+    return `<h4 class="pg-sub">${esc(short(D.name))} — ${c.k === 'all' ? 'recent games' : 'chosen games'}, points per period</h4>${ed}<div class="pg-periods">${L.map((g) => `<table class="pg-tab"><thead><tr><th>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'}</th><th>1ST</th><th>2ND</th><th>3RD</th><th>4TH</th><th>Game</th></tr></thead><tbody><tr><th>${esc(short(D.name))}</th>${g.q[0].map((x) => `<td>${x}</td>`).join('')}<td><b>${g.us}</b></td></tr><tr><th>${esc(g.opp)}</th>${g.q[1].map((x) => `<td>${x}</td>`).join('')}<td><b>${g.them}</b></td></tr></tbody></table>`).join('')}</div>`;
   }
   function pfHtml() {
     if (!D.pf5) return '';
@@ -103,25 +131,28 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
   function card(p) {
     const slot = slotOf(p.id) || posShort(p.pos), d = descOf(p), auto = p.b || [], lines = d != null ? linesOf(d) : auto, g = groupOf(p);
     const draft = drafts[p.id] ?? (d != null ? d : auto.join('\n'));
-    const tiles = [['PTS', f1(pg(p, 'pts'))], ['REB', f1(pg(p, 'reb'))], ['AST', f1(pg(p, 'ast'))], ['3P%', tv(p, 'fga3') ? (100 * tv(p, 'fgm3') / tv(p, 'fga3')).toFixed(1) : '–'], ['MIN', f1(p.min / Math.max(1, p.gp))]];
+    const FL = CARDL, x = FL ? { ...(FL.get(p.id) || ZL0()) } : p;
+    const tiles = [['PTS', f1(pg(x, 'pts'))], ['REB', f1(pg(x, 'reb'))], ['AST', f1(pg(x, 'ast'))], ['3P%', tv(x, 'fga3') ? (100 * tv(x, 'fgm3') / tv(x, 'fga3')).toFixed(1) : '–'], ['MIN', f1(x.min / Math.max(1, x.gp))]];
     return `<article class="pg-card" data-pid="${esc(p.id)}">
 <div class="pg-left"><div class="pg-ph" data-photo="${esc(p.id)}"><span>${esc(p.no || '')}</span></div>${ST ? `<label class="pg-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(p.id)}" hidden>📷 ${photoState[p.id] || 'Photo'}</label>` : ''}</div>
 <div class="pg-cb">
 <div class="pg-name"><span class="pg-no">${esc(p.no || '')}</span><h4>${esc(p.n)}</h4><span class="pg-chips">${slot ? `<i>${esc(slot)}</i>` : ''}${p.ht ? `<i>${p.ht} cm</i>` : ''}${p.age ? `<i>${p.age} yo</i>` : ''}<i class="r">${role(p)} · ${p.gs}/${p.gp} GS</i></span></div>
 <div class="pg-tiles">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${lineRow('26-27 EuroLeague', p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}</tbody></table></div>
+<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${FL ? lineRow(`26-27 EL${secLabel('cards', D.games)}`, x) : ''}${lineRow('26-27 EuroLeague', p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}</tbody></table></div>
 ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)}">${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited role / injuries'], ['X', 'Leave out of the report']].map(([k, l]) => `<option value="${k}"${g === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="pg-ta">Main description <small>one point per line — “Label - text” makes the label bold${d == null ? ' · this is the automatic draft from the numbers' : ''}</small><textarea data-desc="${esc(p.id)}" rows="${Math.max(5, linesOf(draft).length + 1)}">${esc(draft)}</textarea></label>
 <div class="pg-edb"><button type="button" class="btn small" data-savedesc="${esc(p.id)}">Save</button><button type="button" class="btn ghost small" data-autodesc="${esc(p.id)}">＋ Add the automatic points</button>${d != null ? `<button type="button" class="linkish" data-cleardesc="${esc(p.id)}">Clear (back to automatic)</button>` : ''}</div></div>`
     : `<div class="pg-mdh"><span>Main Description</span>${d == null && auto.length ? '<small class="pg-auto no-print">automatic — press Edit to write yours</small>' : ''}</div><ul class="pg-desc">${lines.map(bulletHtml).join('') || '<li class="muted">—</li>'}</ul>`}
 </div></article>`;
   }
+  let CARDL = null;
   function groupPages() {
+    CARDL = secLines('cards');
     const order = [['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited Role/Injuries']];
     const pages = [];
     for (const [k, l] of order) {
       const L = D.players.filter((p) => groupOf(p) === k).sort((a, b) => b.min - a.min);
-      for (let i = 0; i < L.length; i += 3) pages.push(page(i ? `${l} (cont.)` : l, L.slice(i, i + 3).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k));
+      for (let i = 0; i < L.length; i += 4) pages.push(page(i ? `${l} (cont.)` : l, (k === 'G' && !i ? secEditor('cards', { note: 'Games for the numbers on every player card (the season line stays under it).' }) : '') + L.slice(i, i + 4).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k));
     }
     if (edit) { const X = D.players.filter((p) => groupOf(p) === 'X'); if (X.length) pages.push(`<section class="pg-page no-print"><h3 class="pg-title">Left out of the report</h3>${X.map(card).join('')}</section>`); }
     return pages.join('');
@@ -185,9 +216,10 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
 <div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr>${H.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${b.pl.filter((r) => !new Set(R().hideO || []).has(r[19]) && (r[2] > 0 || r[18])).map(row).join('')}${trow('Team Total', b.tot)}${trow(esc(b.opp), b.otot)}</tbody></table></div></div>`;
   }
   function shotsPages() {
-    const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X').sort((a, b) => b.shots.a - a.shots.a);
+    const hide = secHide('shots'), ed = secEditor('shots', { games: false, players: D.players.filter((p) => p.shots), note: 'Shot charts are the whole season (the shot locations are not split by game here).' });
+    const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X' && !hide.has(p.id)).sort((a, b) => b.shots.a - a.shots.a);
     const out = [];
-    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : 'Shot charts — EuroLeague', `<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots'));
+    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : 'Shot charts — EuroLeague', `${i ? '' : ed}<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots'));
     return out.join('');
   }
 
@@ -300,6 +332,9 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     if (d.team) { load(e.target.value); return; }
     if (d.addview) { const [w] = [d.addview], v = e.target.value; if (!v) return; const key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => ({ ...o, [key]: [...(o[key] || ['all']), v === 'pick' ? { k: 'pick', g: [] } : v] }), `Box scores: ${D.name}`); return; }
     if (d.boxpl) { const [w, id] = [d.boxpl.slice(0, 1), d.boxpl.slice(2)], on = e.target.checked, key = w === 'o' ? 'hideO' : 'hideH'; put((o) => { const h = new Set(o[key] || []); if (on) h.delete(id); else h.add(id); return { ...o, [key]: [...h] }; }, `Box score players: ${D.name}`); return; }
+    if (d.secmode) { const v = e.target.value; secSave(d.secmode, (c) => ({ ...c, k: v, g: v === 'pick' && !(c.g || []).length ? [] : c.g })); return; }
+    if (d.secg) { const [sec, cc] = d.secg.split('|'), on = e.target.checked; secSave(sec, (c) => { const h = new Set(c.g || []); if (on) h.add(Number(cc)); else h.delete(Number(cc)); return { ...c, g: [...h] }; }); return; }
+    if (d.secpl) { const i = d.secpl.indexOf('|'), sec = d.secpl.slice(0, i), id = d.secpl.slice(i + 1), on = e.target.checked; secSave(sec, (c) => { const h = new Set(c.hide || []); if (on) h.delete(id); else h.add(id); return { ...c, hide: [...h] }; }); return; }
     if (d.vg) { const [w, i, c] = d.vg.split('|'), on = e.target.checked, key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => { const vs = [...(o[key] || ['all'])].map(nv); const v = { ...vs[+i] }; const h = new Set(v.g || []); if (on) h.add(Number(c)); else h.delete(Number(c)); v.g = [...h]; vs[+i] = v; return { ...o, [key]: vs }; }, `Box score games: ${D.name}`); return; }
     if (d.gsel) { const c = Number(d.gsel), on = e.target.checked; put((o) => { const h = new Set(o.games && o.games.length ? o.games : D.games.slice(0, 3).map((g) => g.c)); if (on) h.add(c); else h.delete(c); return { ...o, games: D.games.map((g) => g.c).filter((x) => h.has(x)) }; }, `Games in the report: ${D.name}`); return; }
     if (d.photofile) { const id = d.photofile, file = e.target.files?.[0]; if (file) uploadPhoto(id, file); return; }
@@ -320,6 +355,7 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     else if (d.autodepth) put((o) => { delete o.depth; return o; });
     else if (d.rmview) { const [w, i] = d.rmview.split('|'), key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => { const v = [...(o[key] || ['all'])]; v.splice(+i, 1); return { ...o, [key]: v }; }); }
     else if (d.gamesdef) put((o) => { delete o.games; return o; });
+    else if (d.secset) { const [sec, m] = d.secset.split('|'), list = sec === 'cmpH' ? D.hap.games : D.games; secSave(sec, (c) => ({ ...c, g: m === 'none' ? [] : list.filter((g) => m === 'all' || (m === 'h' ? g.home : !g.home)).map((g) => g.c) })); }
     else if (d.addpick) { const w = d.addpick, key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => ({ ...o, [key]: [...(o[key] || ['all']).map(nv), { k: 'pick', g: [] }] }), `Box scores: ${D.name}`).then(() => app.querySelector(`#${w === 'o' ? 'pg-box' : 'pg-hbox'} .pg-vg:last-of-type`)?.scrollIntoView({ block: 'center' })); }
     else if (d.editbox) { edit = true; drafts = {}; render(); app.querySelector(d.editbox === 'o' ? '#pg-box' : '#pg-hbox')?.scrollIntoView(); }
     else if (d.vgall || d.vgnone || d.vgh) { const [w, i, hk] = (d.vgall || d.vgnone || d.vgh).split('|'), key = w === 'o' ? 'boxViews' : 'hapViews', list = w === 'o' ? D.games : D.hap.games; put((o) => { const vs = [...(o[key] || ['all'])].map(nv); vs[+i] = { ...vs[+i], g: d.vgnone ? [] : list.filter((g) => !hk || (hk === 'h' ? g.home : !g.home)).map((g) => g.c) }; return { ...o, [key]: vs }; }); }
