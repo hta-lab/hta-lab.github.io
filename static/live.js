@@ -291,6 +291,40 @@ function tally(plays) {
   return { T, Q };
 }
 
+// Extra live numbers: live-ball / dead-ball turnovers and the points off each, fast-break points (estimate),
+// bench points, time leading. Everything from the official play-by-play; any failure just hides the card.
+function liveExtras(plays, g) {
+  const Z = () => ({ tov: 0, ltov: 0, dtov: 0, ptsL: 0, ptsD: 0, fb: 0, lead: 0, big: 0 });
+  const X = { H: Z(), A: Z() }, opp = (w) => (w === 'H' ? 'A' : 'H');
+  const ptsOf = (ty) => (ty === '2FGM' ? 2 : ty === '3FGM' ? 3 : ty === 'FTM' ? 1 : 0);
+  let tag = { H: null, A: null }, gain = { H: null, A: null }, lastT = 0, lastM = 0;
+  for (let i = 0; i < plays.length; i++) {
+    const p = plays[i], w = p[2], ty = p[4], t = p[7] ?? 0;
+    // time leading: margin (home - away) holds from the last scoring play until this one
+    if (t > lastT) { if (lastM > 0) X.H.lead += t - lastT; else if (lastM < 0) X.A.lead += t - lastT; lastT = t; }
+    if (w !== 'H' && w !== 'A') continue;
+    const o = opp(w);
+    if (ty === 'TO') {
+      X[w].tov++;
+      let live = false; for (let j = Math.max(0, i - 3); j <= Math.min(plays.length - 1, i + 3); j++) { const q = plays[j]; if (q[4] === 'ST' && q[2] === o && Math.abs((q[7] ?? 0) - t) <= 3) { live = true; break; } }
+      if (live) X[w].ltov++; else X[w].dtov++;
+      tag[o] = live ? 'L' : 'D'; if (live) gain[o] = t; else gain[o] = null;
+    } else if (ty === 'D') { gain[w] = t; tag[o] = null; tag[w] = null; }
+    else if (ty === 'ST') { gain[w] = t; }
+    const v = ptsOf(ty);
+    if (v) {
+      if (tag[w] === 'L') X[w].ptsL += v; else if (tag[w] === 'D') X[w].ptsD += v;
+      if ((ty === '2FGM' || ty === '3FGM') && gain[w] != null && t - gain[w] <= 8) X[w].fb += v;
+      if (ty !== 'FTM') { tag[w] = null; gain[w] = null; }
+      tag[o] = null; gain[o] = null;
+      const m = (p[5] ?? 0) - (p[6] ?? 0); lastM = m; X.H.big = Math.max(X.H.big, m); X.A.big = Math.max(X.A.big, -m);
+    }
+  }
+  const bench = (s) => s.players.filter((q) => !q.starter).reduce((a, q) => a + (q.pts || 0), 0);
+  X.H.bench = bench(g.home); X.A.bench = bench(g.away);
+  return X;
+}
+
 // ---------- Our game: one page for the bench, always from Hapoel's side ----------
 let wake = null, pbpOpen = false;
 async function keepAwake(on) {
@@ -376,10 +410,17 @@ function usView(h, g, raw, onCourt, log, st, updated) {
   const conn = plays.length ? connections(plays) : [];
   const connL = (w) => el('ol', { class: 'hl-conn' }, conn.filter((c) => c.side === w).slice(0, 5).map((c) => el('li', {}, `${short(c.from)} → ${short(c.to)}`, el('b', {}, ` ${c.n}× · ${c.pts} pts`))));
   const zoneT2 = el('table', { class: 'hl-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', {}, tvU), el('th', {}, tvO))), el('tbody', {}, ZONES.map(([k, l], i) => { const a = zU[i], b = zO[i]; return el('tr', {}, el('th', {}, l), el('td', {}, a.a ? `${a.m}/${a.a} · ${Math.round(100 * a.m / a.a)}%` : '–'), el('td', {}, b.a ? `${b.m}/${b.a} · ${Math.round(100 * b.m / b.a)}%` : '–')); })));
+  let extra = null;
+  try {
+    const E = liveExtras(plays, g), a = E[us], b = E[ot], mmssX = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+    const rowsE = [['Turnovers', A1.tov, A2.tov, -1], ['  · live-ball (stolen)', a.ltov, b.ltov, -1], ['  · dead-ball', a.dtov, b.dtov, -1], ['Points off live-ball TOs', a.ptsL, b.ptsL, 1], ['Points off dead-ball TOs', a.ptsD, b.ptsD, 1], ['Fast-break points (est.)', a.fb, b.fb, 1], ['Second-chance points', A1.second, A2.second, 1], ['Bench points', a.bench, b.bench, 1], ['Steals', A1.stl, A2.stl, 1], ['Blocks', A1.blk, A2.blk, 1], ['Fouls', A1.pf, A2.pf, -1], ['Free-throw attempts', A1.fta, A2.fta, 1], ['Biggest lead', a.big, b.big, 1], ['Time leading', mmssX(a.lead), mmssX(b.lead), 0]];
+    extra = el('div', { class: 'hl-card', id: 'hl-ext' }, el('h3', {}, 'Turnovers, transition & more'), el('table', { class: 'hl-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', {}, tvU), el('th', {}, tvO))), el('tbody', {}, rowsE.map(([l, x, y, dir]) => { const nx = parseFloat(x), ny = parseFloat(y), win = dir && nx !== ny ? ((nx > ny) === dir > 0 ? 0 : 1) : -1; return el('tr', { class: l.startsWith('  ') ? 'hl-subrow' : '' }, el('th', {}, l.trim()), el('td', { class: win === 0 ? 'hl-win' : '' }, String(x)), el('td', { class: win === 1 ? 'hl-win' : '' }, String(y))); }))),
+      el('p', { class: 'muted small' }, 'Live-ball = the turnover was a steal (the ball stays live, they can run). Fast-break points = a basket within 8 seconds of a defensive rebound or steal (estimate from the play-by-play).'));
+  } catch { extra = null; }
   const report = el('div', { class: 'hl-report' },
-    el('nav', { class: 'hl-jump' }, [['hl-how', 'How we score'], ['hl-fac', 'Ratings'], ['hl-qq', 'Quarters'], ['hl-lu', 'Lineups'], ['hl-pairs', 'Pairs'], ['hl-zones', 'Shooting'], ['hl-box', 'Box scores'], ['hl-pbp', 'Play-by-play']].map(([id, l]) => el('a', { href: '#' + id }, l))),
+    el('nav', { class: 'hl-jump' }, [['hl-how', 'How we score'], ['hl-ext', 'Turnovers'], ['hl-fac', 'Ratings'], ['hl-qq', 'Quarters'], ['hl-lu', 'Lineups'], ['hl-pairs', 'Pairs'], ['hl-zones', 'Shooting'], ['hl-box', 'Box scores'], ['hl-pbp', 'Play-by-play']].map(([id, l]) => el('a', { href: '#' + id }, l))),
     el('div', { class: 'hl-grid2', id: 'hl-how' }, el('div', { class: 'hl-card' }, el('h3', {}, `How we score — ${sU}`), how(A1, zU)), el('div', { class: 'hl-card' }, el('h3', {}, `How they score on us — ${sO}`), how(A2, zO))),
-    el('div', { class: 'hl-grid2' }, el('div', { class: 'hl-card', id: 'hl-fac' }, el('h3', {}, 'Ratings & four factors'), factors), el('div', { class: 'hl-card', id: 'hl-qq' }, el('h3', {}, 'Quarter by quarter'), quarters, flowP)));
+    el('div', { class: 'hl-grid2' }, el('div', { class: 'hl-card', id: 'hl-fac' }, el('h3', {}, 'Ratings & four factors'), factors), el('div', { class: 'hl-card', id: 'hl-qq' }, el('h3', {}, 'Quarter by quarter'), quarters, flowP)), extra);
   const lineups = stints ? el('div', { class: 'hl-card', id: 'hl-lu' }, el('h3', {}, 'Lineups tonight'),
     st === 'live' && curS ? (() => { const tot = ourU.find((u) => u.ids.join(',') === curK); const sg = (x) => `${x > 0 ? '+' : ''}${x}`; return el('p', { class: 'hl-curlu' }, el('b', {}, 'Our five right now: '), `${ourU.length && tot ? tot.ids.map(short).join(' · ') : ''} — since the last change ${mmss(curS[2])}, ${curS[0]}–${curS[1]} (${sg(curS[0] - curS[1])})${tot ? ` · tonight together ${mmss(tot.secs)}, ${tot.pf}–${tot.pa} (${sg(tot.pf - tot.pa)})` : ''}`); })() : null,
     el('div', { class: 'hl-grid2' }, el('div', {}, el('h4', {}, `${tvU} — every five used`), luTab(ourU, curK, 12)), el('div', {}, el('h4', {}, `${tvO} — their most used fives`), luTab(theirU, curO, 6))),
