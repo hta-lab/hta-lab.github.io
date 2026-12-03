@@ -129,7 +129,7 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
 
   // ---------- box scores built from the games (any split, any players) ----------
   const SPL = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', pick: 'Games I choose' };
-  const nv = (v) => (typeof v === 'string' ? { k: v } : v || { k: 'all' });
+  const nv = (v) => (v === 'sel' ? { k: 'pick', g: (R().games && R().games.length ? R().games : D.games.slice(0, 3).map((g) => g.c)) } : typeof v === 'string' ? { k: v } : v || { k: 'all' });
   const vTitle = (v) => (v.k === 'pick' ? `Chosen games` : SPL[v.k] || v.k);
   const selCodes = () => (R().games && R().games.length ? R().games : D.games.slice(0, 3).map((g) => g.c));
   const pick = (list, k) => (k === 'h' ? list.filter((g) => g.home) : k === 'a' ? list.filter((g) => !g.home) : k === 'w' ? list.filter((g) => g.us > g.them) : k === 'l' ? list.filter((g) => g.us < g.them) : k === 'l5' ? list.slice(0, 5) : k === 'l3' ? list.slice(0, 3) : k === 'pick' ? list : list);
@@ -151,14 +151,14 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
     const views = which === 'o' ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(which === 'o' ? R().hideO || [] : R().hideH || []);
     const roster = which === 'o' ? D.players.map((p) => [p.id, p.n, p.no]) : linesFrom(D.hap.games, new Set()).sort((a, b) => b.min - a.min).map((x) => [x.id, x.n, x.no]);
     const games = which === 'o' ? D.games : D.hap.games;
-    return `<div class="pg-boxed no-print"><div class="pg-bxr"><b>Box scores:</b>${views.map((v0, i) => { const v = nv(v0); return `<span class="pg-chipx">${esc(vTitle(v))}${v.k === 'pick' ? ` (${(v.g || []).length})` : ''}<button type="button" data-rmview="${which}|${i}" aria-label="Remove">✕</button></span>`; }).join('')}<select data-addview="${which}"><option value="">＋ Add a box score…</option>${Object.entries(SPL).map(([k, l]) => `<option value="${k}">${k === 'pick' ? '✓ Choose the games myself…' : l}</option>`).join('')}</select></div>
+    return `<div class="pg-boxed no-print"><div class="pg-bxr"><b>Box scores:</b>${views.map((v0, i) => { const v = nv(v0); return `<span class="pg-chipx">${esc(vTitle(v))}${v.k === 'pick' ? ` (${(v.g || []).length})` : ''}<button type="button" data-rmview="${which}|${i}" aria-label="Remove">✕</button></span>`; }).join('')}<button type="button" class="btn small" data-addpick="${which}">＋ Box score from games I choose</button><select data-addview="${which}"><option value="">＋ Other box score…</option>${Object.entries(SPL).filter(([k]) => k !== 'pick').map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
 ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const sel = new Set(v.g || []); return `<div class="pg-bxr pg-vg"><b>Games for box score ${i + 1}:</b> <button type="button" class="linkish" data-vgall="${which}|${i}">all</button> · <button type="button" class="linkish" data-vgnone="${which}|${i}">none</button> · <button type="button" class="linkish" data-vgh="${which}|${i}|h">home</button> · <button type="button" class="linkish" data-vgh="${which}|${i}|a">away</button></div><div class="pg-glist">${games.map((g) => `<label class="pg-pchk${sel.has(g.c) ? ' on' : ''}"><input type="checkbox" data-vg="${which}|${i}|${g.c}"${sel.has(g.c) ? ' checked' : ''}>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'} ${esc(g.opp)} <b class="${g.us > g.them ? 'pos' : 'neg'}">${g.us > g.them ? 'W' : 'L'} ${g.us}-${g.them}</b></label>`).join('')}</div>`; }).join('')}
 <div class="pg-bxr"><b>Players:</b>${roster.map(([id, n, no]) => `<label class="pg-pchk${hide.has(id) ? '' : ' on'}"><input type="checkbox" data-boxpl="${which}|${esc(id)}"${hide.has(id) ? '' : ' checked'}>${no ? '#' + esc(no) + ' ' : ''}${esc(n)}</label>`).join('')}</div></div>`;
   }
   function boxPage(which) {
     const isO = which === 'o', views = isO ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(isO ? R().hideO || [] : R().hideH || []);
     const list = isO ? D.games : D.hap.games, team = isO ? D.name : 'Hapoel Tel Aviv';
-    let html = edit ? boxEditor(which) : '';
+    let html = edit ? boxEditor(which) : (ST ? `<p class="no-print pg-boxhint"><button type="button" class="btn ghost small" data-editbox="${which}">✎ Choose games and players for these box scores</button></p>` : '');
     for (const v0 of views) { const v = nv(v0), G = pickV(list, v); if (v.k === 'pick' && !G.length) { if (edit) html += `<p class="muted no-print">Tick the games for this box score above.</p>`; continue; } html += seasonBox(`${team} Box Score - EuroLeague · ${vTitle(v)} (${recOf(G)}${v.k === 'pick' ? ': ' + G.map((g) => `${g.home ? 'vs' : 'at'} ${g.opp}`).join(', ') : ''})`, linesFrom(G, hide)); }
     if (isO && D.players.some((p) => p.dom?.length)) html += seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length && !hide.has(p.id)).map((p) => ({ ...p.dom[0], n: p.n, no: p.no })));
     if (!isO && D.hap.il?.length) html += seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il);
@@ -320,6 +320,8 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     else if (d.autodepth) put((o) => { delete o.depth; return o; });
     else if (d.rmview) { const [w, i] = d.rmview.split('|'), key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => { const v = [...(o[key] || ['all'])]; v.splice(+i, 1); return { ...o, [key]: v }; }); }
     else if (d.gamesdef) put((o) => { delete o.games; return o; });
+    else if (d.addpick) { const w = d.addpick, key = w === 'o' ? 'boxViews' : 'hapViews'; put((o) => ({ ...o, [key]: [...(o[key] || ['all']).map(nv), { k: 'pick', g: [] }] }), `Box scores: ${D.name}`).then(() => app.querySelector(`#${w === 'o' ? 'pg-box' : 'pg-hbox'} .pg-vg:last-of-type`)?.scrollIntoView({ block: 'center' })); }
+    else if (d.editbox) { edit = true; drafts = {}; render(); app.querySelector(d.editbox === 'o' ? '#pg-box' : '#pg-hbox')?.scrollIntoView(); }
     else if (d.vgall || d.vgnone || d.vgh) { const [w, i, hk] = (d.vgall || d.vgnone || d.vgh).split('|'), key = w === 'o' ? 'boxViews' : 'hapViews', list = w === 'o' ? D.games : D.hap.games; put((o) => { const vs = [...(o[key] || ['all'])].map(nv); vs[+i] = { ...vs[+i], g: d.vgnone ? [] : list.filter((g) => !hk || (hk === 'h' ? g.home : !g.home)).map((g) => g.c) }; return { ...o, [key]: vs }; }); }
   });
 
