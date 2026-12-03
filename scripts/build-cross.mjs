@@ -6,7 +6,7 @@
 // know it, the same age. A name shared by two players in one league is left out rather than guessed.
 //
 //   node scripts/build-cross.mjs
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { esc } from '../lib/render.mjs';
 
@@ -174,5 +174,35 @@ await import('./build-search.mjs');
     const pool = [...rows.map((r) => [r.name, 'EuroLeague', r.team, r.pos, r.age, r.href, r.gp, r.min, r.pts, r.reb, r.ast, r.pir]), ...ilRows.map((r) => [r.name, 'Winner League', r.team, r.pos, r.age, r.href, r.gp, r.min, r.pts, r.reb, r.ast, r.pir])];
     writeFileSync(join(SITE, 'free-agents.json'), JSON.stringify({ updated: R.updated, el_note: R.el_note, nba_note: R.nba_note, sources: R.sources, el, nba: R.nba, pool }));
     console.log(`✓ Free agency: ${el.length} EuroLeague (${el.filter((x) => x.s).length} with this season's numbers, ${el.filter((x) => x.moved).length} on another team now, ${el.filter((x) => x.gone).length} not found), ${R.nba.length} NBA`);
+  }
+}
+
+// Pre-game report: add each opponent player's domestic-league line (leagues in our pool) and Hapoel's Winner League box.
+{
+  const dir = join(SITE, 'pregame');
+  if (existsSync(dir)) {
+    const TK = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'oreb', 'dreb', 'reb', 'ast', 'stl', 'tov', 'blk', 'pf'];
+    const lines = new Map(); // norm name -> [{lg, gp, gs, min, t[]}]
+    let ilHap = [];
+    for (const [k, L] of LEAGUES) {
+      if (k === 'el' || k === 'ec') continue;
+      const f = join(dirOf(k), 'player-stats.json'); if (!existsSync(f)) continue;
+      const d = JSON.parse(readFileSync(f, 'utf8')), ix = Object.fromEntries(d.tk.map((x, i) => [x, i]));
+      for (const p of d.players) {
+        const [name, , team, , , , , , , no, gp, gs, min, , , tot] = p; if (!gp) continue;
+        const x = { lg: L.shortName || k.toUpperCase(), gp, gs: gs || 0, min: min || 0, t: TK.map((q) => (ix[q] != null ? tot[ix[q]] || 0 : 0)) };
+        const key = norm(name); if (!lines.has(key)) lines.set(key, []); lines.get(key).push(x);
+        if (k === 'il' && /hapoel/i.test((d.teams || []).find((t) => t[0] === team)?.[1] || '') && /tel aviv/i.test((d.teams || []).find((t) => t[0] === team)?.[1] || '')) ilHap.push({ id: 'IL' + name, n: name, no: no || '', ...x });
+      }
+    }
+    let n = 0;
+    for (const f of readdirSync(dir)) {
+      if (!f.endsWith('.json') || f === 'index.json') continue;
+      const P = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+      for (const p of P.players) { const L = (lines.get(norm(p.n)) || []).filter((x) => x.gp >= 1).sort((a, b) => b.gp - a.gp); if (L.length) { p.dom = L.slice(0, 2); n++; } }
+      if (ilHap.length) P.hap.il = ilHap;
+      writeFileSync(join(dir, f), JSON.stringify(P));
+    }
+    console.log(`✓ Pre-game reports: ${n} domestic-league lines added${ilHap.length ? `, Hapoel Winner League box (${ilHap.length} players)` : ''}`);
   }
 }

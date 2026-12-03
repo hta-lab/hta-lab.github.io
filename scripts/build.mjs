@@ -1179,6 +1179,71 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
 }
 
 
+// ---- Pre-game scouting report data (pregame/<team>.json): everything the printed report needs, per opponent ----
+if (IS_EL && HAP_GAME_CODE) {
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
+  const TK = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'oreb', 'dreb', 'reb', 'ast', 'stl', 'tov', 'blk', 'pf'];
+  const side = (g, c) => (g.home.code === c ? g.home : g.away), other = (g, c) => (g.home.code === c ? g.away : g.home);
+  const splitOf = (c) => {
+    const G = games.filter((g) => g.home.code === c || g.away.code === c);
+    const agg = (L, me) => { const t = Object.fromEntries(TK.map((k) => [k, 0])); for (const g of L) { const x = me ? side(g, c) : other(g, c); for (const k of TK) t[k] += x.totals[k] || 0; } return { n: L.length, t }; };
+    const W = G.filter((g) => side(g, c).score > other(g, c).score), Lo = G.filter((g) => side(g, c).score < other(g, c).score), H = G.filter((g) => g.home.code === c), A = G.filter((g) => g.away.code === c);
+    const out = {}; for (const [k, L] of [['all', G], ['w', W], ['l', Lo], ['h', H], ['a', A]]) out[k] = { off: agg(L, true), def: agg(L, false) };
+    return out;
+  };
+  const lineOf = (p) => { const person = findPerson(peopleIndex, p); return { id: p.id, n: p.name, no: p.number || person?.dorsal || '', pos: person?.position || '', ht: person?.height || null, age: person ? ageOn(person.birthDate, todayISO) : null, gp: p.gp, gs: p.gs, min: r1(p.totalMin), t: TK.map((k) => p.totals[k] || 0) }; };
+  const bullets = (p, team) => {
+    const s = p.totals, g = p.gp || 1, out = [], f = (v) => (v).toFixed(1), pc = (m, a) => (a ? (100 * m / a).toFixed(1) : '0.0');
+    const mates = players.filter((q) => q.team === team && q.gp >= 3);
+    const lead = (k, per) => mates.length && mates.every((q) => q.id === p.id || (q.totals[k] / q.gp) <= s[k] / g) && s[k] / g >= per;
+    const tpa = s.fga3 / g, tpm = s.fgm3 / g, tp = s.fga3 ? 100 * s.fgm3 / s.fga3 : 0, twa = s.fga2 / g, tw = s.fga2 ? 100 * s.fgm2 / s.fga2 : 0, fta = s.fta / g;
+    if (tpa >= 4) out.push(`Volume Shooter - ${f(tpa)} 3PA a game at ${pc(s.fgm3, s.fga3)}% (${f(tpm)} 3PM/G)`);
+    else if (tpa >= 1.5 && s.fga3 >= 12 && tp >= 37) out.push(`Good Shooter - ${pc(s.fgm3, s.fga3)} 3PT% on ${f(tpm)} 3PM/G`);
+    else if (tpa >= 1.5 && s.fga3 >= 12 && tp < 30) out.push(`Streaky Shooter - ${pc(s.fgm3, s.fga3)} 3PT% on ${f(tpa)} 3PA/G — can go under screens`);
+    else if (p.mpg >= 12 && tpa < 0.7) out.push(`Not A Shooter - ${s.fga3} 3PA all season — help off him`);
+    if (twa >= 3 && tw >= 58) out.push(`Efficient Finisher - ${pc(s.fgm2, s.fga2)} 2PT% on ${f(s.fgm2 / g)} 2PM/G`);
+    else if (twa >= 3 && tw < 45) out.push(`Struggles Inside - ${pc(s.fgm2, s.fga2)} 2PT% on ${f(twa)} 2PA/G`);
+    if (fta >= 3) out.push(`Gets To The Line - ${f(fta)} FTA/G (${pc(s.ftm, s.fta)}% FT)`);
+    if (s.fta >= 12 && 100 * s.ftm / s.fta < 65) out.push(`Weak FT Shooter - ${pc(s.ftm, s.fta)}% — foul candidate late`);
+    if (s.ast / g >= 3) out.push(`Playmaker - ${f(s.ast / g)} AST / ${f(s.tov / g)} TO a game`);
+    else if (s.tov / g >= 2) out.push(`TO Alert - ${f(s.tov / g)} turnovers a game — pressure him`);
+    if (s.oreb / g >= 1.5) out.push(`OREB Threat - ${f(s.oreb / g)} OR/G in ${f(p.mpg)} MIN — box him out`);
+    if (lead('stl', 0.7)) out.push(`STL Alert - Team leader in steals (${f(s.stl / g)} in ${f(p.mpg)} MIN)`);
+    else if (s.stl / g >= 1.2) out.push(`Active Hands - ${f(s.stl / g)} steals a game`);
+    if (s.blk / g >= 0.7) out.push(`Rim Protector - ${f(s.blk / g)} blocks a game`);
+    if (lead('pts', 8)) out.push(`Main Scorer - Team leader in points (${f(s.pts / g)} PPG)`);
+    if (s.pf / g >= 3) out.push(`Foul Trouble - ${f(s.pf / g)} fouls a game — attack him`);
+    const sh = ALLSHOTS.filter((x) => x.pid === p.id && x.xy);
+    if (sh.length >= 25) { const rim = sh.filter((x) => x.z && groupOf(x.z) === 'rim').length, th = sh.filter((x) => x.is3).length; out.push(`Shot Diet - ${Math.round(100 * rim / sh.length)}% at the rim, ${Math.round(100 * th / sh.length)}% threes (${sh.length} shots)`); }
+    return out.slice(0, 6);
+  };
+  const boxOf = (g, c) => { const me = side(g, c), op = other(g, c); return { date: g.date, home: g.home.code === c, opp: titleCase(op.name), oppCode: op.code, oppCrest: crests.get(op.code) || null, us: me.score, them: op.score, q: [me.quarters, op.quarters],
+    pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0]),
+    tot: [me.totals.pts, me.totals.fgm2, me.totals.fga2, me.totals.fgm3, me.totals.fga3, me.totals.ftm, me.totals.fta, me.totals.ast, me.totals.tov, me.totals.oreb, me.totals.reb, me.totals.stl, me.totals.blk, me.totals.pf],
+    otot: [op.totals.pts, op.totals.fgm2, op.totals.fga2, op.totals.fgm3, op.totals.fga3, op.totals.ftm, op.totals.fta, op.totals.ast, op.totals.tov, op.totals.oreb, op.totals.reb, op.totals.stl, op.totals.blk, op.totals.pf] }; };
+  const hapSplit = splitOf(HAP_GAME_CODE), hapRoster = players.filter((q) => q.team === HAP_GAME_CODE).sort((a, b) => b.totalMin - a.totalMin).map(lineOf);
+  mkdirSync(join(OUT, 'pregame'), { recursive: true });
+  const index = [];
+  for (const t of teams) {
+    if (t.code === HAP_GAME_CODE) continue;
+    const G = games.filter((g) => g.home.code === t.code || g.away.code === t.code).sort((a, b) => b.date.localeCompare(a.date));
+    const nx = upcoming.find((u) => (u.h.code === t.code || u.a.code === t.code) && (u.h.code === HAP_GAME_CODE || u.a.code === HAP_GAME_CODE));
+    const roster = players.filter((q) => q.team === t.code).sort((a, b) => b.totalMin - a.totalMin);
+    const pl = roster.map((p) => ({ ...lineOf(p), b: bullets(p, t.code), shots: (() => { const sh = ALLSHOTS.filter((x) => x.pid === p.id && x.xy); return sh.length >= 8 ? { m: sh.filter((x) => x.made).length, a: sh.length, svg: courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.name }) } : null; })() }));
+    let pf5 = null; try { const P = probableFive(t.code); if (P) pf5 = { ids: P.five.map((c) => c.id), conf: P.conf }; } catch { /* optional */ }
+    const D = { code: t.code, name: titleCase(t.name), tv: t.tv || t.code, crest: crests.get(t.code) || null, hapCrest: crests.get(HAP_GAME_CODE) || null, w: t.w, l: t.l, updated: todayISO,
+      next: nx ? { utc: nx.utc, r: nx.r, home: nx.h.code === HAP_GAME_CODE, venue: nx.venue ? titleCase(nx.venue) : '' } : null,
+      tk: TK, players: pl, split: splitOf(t.code), hap: { split: hapSplit, roster: hapRoster },
+      recent: G.slice(0, 8).map((g) => { const me = side(g, t.code), op = other(g, t.code); return { date: g.date, opp: titleCase(op.name), home: g.home.code === t.code, us: me.score, them: op.score, q: [me.quarters, op.quarters] }; }),
+      last3: G.slice(0, 3).map((g) => boxOf(g, t.code)), pf5 };
+    writeFileSync(join(OUT, 'pregame', `${safe(t.code)}.json`), JSON.stringify(D));
+    index.push([t.code, titleCase(t.name), crests.get(t.code) || null, nx?.utc || null]);
+  }
+  writeFileSync(join(OUT, 'pregame', 'index.json'), JSON.stringify({ teams: index.sort((a, b) => String(a[3] || '9').localeCompare(String(b[3] || '9'))) }));
+  console.log(`✓ Pre-game report data: ${index.length} opponents`);
+}
+
 // Teams page
 const TEAM_SPLITS = teamSplits(games, teams);
 // Hapoel Tel Aviv as the reference team in every team report (same league; otherwise its EuroLeague numbers).
@@ -4150,6 +4215,10 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Recruiting', title: 'Israeli market', lede: 'Every Israeli, naturalised and dual-citizen player we know of — NBA, Europe, the Winner League and the NCAA — plus Jewish players who may be eligible for Israel. Media research and the official league data, with this season’s numbers where we have them.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="israelimarket.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/israelimarket.js', join(OUT, 'israelimarket.js'));
+    if (IS_EL) writePage('pregame-report.html', 'Pre-game scouting report', `<div id="pg-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Scouting · every opponent', title: 'Pre-game scouting report', lede: 'The full printed report for any opponent: depth chart, leaders, team stats, players with your descriptions, box scores, shot charts and their last games. The numbers fill in by themselves — you add the scouting.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="pregame.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/pregame.js', join(OUT, 'pregame.js'));
     if (IS_EL) writePage('free-agency.html', 'Free agency', `<div id="fa-app"><p class="muted">Loading…</p></div>`, HOME,
       cover({ kicker: 'Recruiting · summer 2027', title: 'Free agency', lede: 'EuroLeague players whose contracts end in summer 2027, with this season’s numbers, and NBA players with an average salary of $12M or less. Track them, set a status and priority, and write notes for the whole staff.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="freeagency.js?v=${assetVersion()}" defer></script>` });

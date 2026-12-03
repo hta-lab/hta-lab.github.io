@@ -1,0 +1,256 @@
+// HTA LAB — Pre-game scouting report, modelled on the staff's printed report: depth chart, leaders, team stats,
+// players by position with the staff's descriptions, box scores, shot charts and the opponent's last games.
+// Numbers come from pregame/<team>.json (built after every round). What the staff writes — descriptions, depth chart,
+// groups, notes — is saved encrypted in the staff store (record type "scout", one record per opponent).
+(() => {
+  const app = document.getElementById('pg-app'); if (!app) return;
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+  const nowIso = () => new Date().toISOString();
+  const f1 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1));
+  const pc = (m, a) => (a ? (100 * m / a).toFixed(1) + '%' : '-');
+  const K = {}; // index of the stat keys
+  let IDX = null, D = null, S = null, ST = null, code = '', edit = false, msg = '', importing = false, importText = '', drafts = {};
+  const R = () => (ST?.scout?.[code] && !ST.scout[code].deleted ? ST.scout[code] : {});
+
+  // ---------- helpers on stat lines ----------
+  const tv = (line, k) => line.t[K[k]] || 0;
+  const pg = (line, k) => (line.gp ? tv(line, k) / line.gp : 0);
+  const ma = (line, m, a) => `${f1(pg(line, m))}-${f1(pg(line, a))}`;
+  const mat = (line, m, a) => `${tv(line, m)}-${tv(line, a)}`;
+  const posShort = (p) => { const s = String(p || '').toLowerCase(); return s.startsWith('c') ? 'C' : s.startsWith('f') ? 'F' : s.startsWith('g') ? 'G' : ''; };
+  const short = (n) => { const w = String(n || '').split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
+  const byId = (id) => D.players.find((p) => p.id === id);
+  const nameNo = (p) => `${p.no ? p.no + ' ' : ''}${esc(p.n)}`;
+
+  // depth chart: saved one, else a first guess from positions, assists and height
+  function autoDepth() {
+    const L = D.players.filter((p) => p.gp >= 2), out = { PG: [], SG: [], SF: [], PF: [], C: [] };
+    for (const p of L) {
+      const ps = posShort(p.pos);
+      if (ps === 'G') (pg(p, 'ast') >= 2.5 ? out.PG : out.SG).push(p.id);
+      else if (ps === 'F') ((p.ht || 0) >= 203 ? out.PF : out.SF).push(p.id);
+      else if (ps === 'C') out.C.push(p.id);
+      else out.SF.push(p.id);
+    }
+    for (const k of Object.keys(out)) out[k] = out[k].slice(0, 3);
+    if (!out.PG.length && out.SG.length > 1) out.PG.push(out.SG.shift());
+    return out;
+  }
+  const depth = () => R().depth || autoDepth();
+  const slotOf = (id) => { const d = depth(); for (const k of Object.keys(d)) if ((d[k] || []).includes(id)) return k; return ''; };
+  const groupOf = (p) => { const g = R().grp?.[p.id]; if (g) return g; if (p.gp < 3 || (p.min / Math.max(1, p.gp)) < 8) return 'L'; const s = slotOf(p.id); if (s === 'PG' || s === 'SG') return 'G'; if (s === 'SF' || s === 'PF') return 'F'; if (s === 'C') return 'C'; return posShort(p.pos) || 'F'; };
+  const descOf = (p) => (R().desc?.[p.id] != null ? R().desc[p.id] : null);
+  const linesOf = (txt) => String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean);
+  const bulletHtml = (line) => { const m = line.replace(/^[-•·*]\s*/, '').match(/^(.{2,48}?)\s+[-–—]\s+(.+)$/); return m ? `<li><b>${esc(m[1])}</b> - ${esc(m[2])}</li>` : `<li>${esc(line.replace(/^[-•·*]\s*/, ''))}</li>`; };
+
+  // ---------- header shown on every printed page ----------
+  function when() { if (!D.next?.utc) return ''; return new Date(D.next.utc).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).replace(/(\d+),/, (m, d) => d + ({ 1: 'st', 2: 'nd', 3: 'rd', 21: 'st', 22: 'nd', 23: 'rd', 31: 'st' }[d] || 'th')); }
+  function head() {
+    const r = R(), n = D.next;
+    const title = r.title || `Hapoel Tel Aviv vs ${short(D.name).replace(/^Basketball |^Basket /, '')} - EuroLeague${n ? ` Round ${n.r} (${n.home ? 'Home' : 'Away'})` : ''}`;
+    return `<header class="pg-head">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : '<span></span>'}<div><h2>${esc(title)}</h2><p>Hapoel Tel Aviv vs. ${esc(D.name)}${n ? ' | ' + esc(when()) : ''}</p></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : '<span></span>'}</header>`;
+  }
+  const page = (title, body, cls = '') => `<section class="pg-page ${cls}">${head()}${title ? `<h3 class="pg-title">${esc(title)}</h3>` : ''}${body}</section>`;
+
+  // ---------- page 1: depth chart, leaders, comparison, points per period ----------
+  function depthHtml() {
+    const d = depth(), cols = ['PG', 'SG', 'SF', 'PF', 'C'], opts = D.players.filter((p) => p.gp >= 1);
+    if (edit) return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => `<td><select data-depth="${c}" data-i="${i}"><option value="">—</option>${opts.map((p) => `<option value="${esc(p.id)}"${(d[c] || [])[i] === p.id ? ' selected' : ''}>${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table><p class="pg-hint no-print">Choose up to three players per position. <button type="button" class="linkish" data-autodepth="1">Reset to the automatic guess</button></p>`;
+    return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => { const p = byId((d[c] || [])[i]); return `<td>${p ? `${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  function leaders() {
+    const L = D.players.filter((p) => p.gp >= 2 && groupOf(p) !== 'X');
+    const tbl = (title, rows, heads) => `<div class="pg-lead"><h4>${title}</h4><table><thead><tr><th>#</th><th>Player</th>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r[0].no)}</td><td>${esc(r[0].n)}</td>${r.slice(1).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const top = (arr, f) => arr.slice().sort((a, b) => f(b) - f(a)).slice(0, 5);
+    return `<div class="pg-leads">
+${tbl('Top Scorers', top(L, (p) => pg(p, 'pts')).map((p) => [p, f1(pg(p, 'pts')), `${f1(pg(p, 'fgm2') + pg(p, 'fgm3'))}-${f1(pg(p, 'fga2') + pg(p, 'fga3'))}`, `${tv(p, 'fgm2') + tv(p, 'fgm3')}-${tv(p, 'fga2') + tv(p, 'fga3')}`, pc(tv(p, 'fgm2') + tv(p, 'fgm3'), tv(p, 'fga2') + tv(p, 'fga3'))]), ['PTS', 'FGM-A', 'FGM-A', 'FG%'])}
+${tbl('Top 3PT Shooters', top(L.filter((p) => tv(p, 'fga3') >= 8), (p) => pg(p, 'fgm3')).map((p) => [p, ma(p, 'fgm3', 'fga3'), mat(p, 'fgm3', 'fga3'), pc(tv(p, 'fgm3'), tv(p, 'fga3'))]), ['3PM-A', '3PM-A', '3P%'])}
+${tbl('Free Throw Shooters (worst first)', L.filter((p) => tv(p, 'fta') >= 8).sort((a, b) => tv(a, 'ftm') / tv(a, 'fta') - tv(b, 'ftm') / tv(b, 'fta')).slice(0, 5).map((p) => [p, ma(p, 'ftm', 'fta'), mat(p, 'ftm', 'fta'), pc(tv(p, 'ftm'), tv(p, 'fta'))]), ['FTM-A', 'FTM-A', 'FT%'])}
+${tbl('Top Rebounders', top(L, (p) => pg(p, 'reb')).map((p) => [p, f1(pg(p, 'reb')), f1(pg(p, 'oreb'))]), ['REB', 'ORB'])}
+${tbl('Ball Control', top(L, (p) => pg(p, 'ast')).map((p) => [p, f1(pg(p, 'ast')), f1(pg(p, 'tov'))]), ['AST', 'TO'])}
+${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) => [p, f1(pg(p, 'stl')), f1(pg(p, 'blk'))]), ['STL', 'BLK'])}
+</div>`;
+  }
+  const TROWS = [['PTS', (t, n) => f1(t.pts / n)], ['FGM-A', (t, n) => `${f1((t.fgm2 + t.fgm3) / n)}-${f1((t.fga2 + t.fga3) / n)}`], ['FG%', (t) => pc(t.fgm2 + t.fgm3, t.fga2 + t.fga3)], ['3PM-A', (t, n) => `${f1(t.fgm3 / n)}-${f1(t.fga3 / n)}`], ['3P%', (t) => pc(t.fgm3, t.fga3)], ['FTM-A', (t, n) => `${f1(t.ftm / n)}-${f1(t.fta / n)}`], ['FT%', (t) => pc(t.ftm, t.fta)], ['AST', (t, n) => f1(t.ast / n)], ['ORB', (t, n) => f1(t.oreb / n)], ['REB', (t, n) => f1(t.reb / n)], ['STL', (t, n) => f1(t.stl / n)], ['BLK', (t, n) => f1(t.blk / n)], ['TO', (t, n) => f1(t.tov / n)]];
+  const cell = (x, f) => (x && x.n ? f(x.t, x.n) : '–');
+  function compareHtml() {
+    const H = D.hap.split.all, O = D.split.all, me = short(D.name);
+    return `<h4 class="pg-sub">Team Stats Comparison — EuroLeague</h4><table class="pg-tab pg-cmp"><thead><tr><th>Stat</th><th>Hapoel</th><th>${esc(me)}</th><th>Hapoel allows</th><th>${esc(me)} allows</th></tr></thead><tbody>${TROWS.map(([l, f]) => `<tr><th>${l}</th><td>${cell(H.off, f)}</td><td>${cell(O.off, f)}</td><td>${cell(H.def, f)}</td><td>${cell(O.def, f)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function periodsHtml() {
+    const L = D.recent.filter((g) => g.q && g.q[0] && g.q[1]).slice(0, 4);
+    if (!L.length) return '';
+    return `<h4 class="pg-sub">${esc(short(D.name))} — recent games, points per period</h4><div class="pg-periods">${L.map((g) => `<table class="pg-tab"><thead><tr><th>${esc(new Date(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))} ${g.home ? 'vs' : 'at'}</th><th>1ST</th><th>2ND</th><th>3RD</th><th>4TH</th><th>Game</th></tr></thead><tbody><tr><th>${esc(short(D.name))}</th>${g.q[0].map((x) => `<td>${x}</td>`).join('')}<td><b>${g.us}</b></td></tr><tr><th>${esc(g.opp)}</th>${g.q[1].map((x) => `<td>${x}</td>`).join('')}<td><b>${g.them}</b></td></tr></tbody></table>`).join('')}</div>`;
+  }
+  function pfHtml() {
+    if (!D.pf5) return '';
+    return `<p class="pg-pf5"><b>Probable starting five</b> (confidence ${esc(D.pf5.conf.toLowerCase())}): ${D.pf5.ids.map((id) => { const p = byId(id); return p ? `${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}` : ''; }).filter(Boolean).join(' · ')}</p>`;
+  }
+
+  // ---------- page 2: team splits and results ----------
+  function splitsHtml() {
+    const cols = [['all', 'off', 'All (Off)'], ['w', 'off', 'Wins (Off)'], ['l', 'off', 'Losses (Off)'], ['h', 'off', 'Home (Off)'], ['a', 'off', 'Away (Off)'], ['all', 'def', 'All (Def)'], ['w', 'def', 'Wins (Def)'], ['l', 'def', 'Losses (Def)'], ['h', 'def', 'Home (Def)'], ['a', 'def', 'Away (Def)']];
+    return `<div class="pg-scroll"><table class="pg-tab pg-splits"><thead><tr><th>Stat</th>${cols.map((c) => `<th class="${c[1]}">${c[2]}<br><small>${D.split[c[0]][c[1]].n} g</small></th>`).join('')}</tr></thead><tbody>${TROWS.map(([l, f]) => `<tr><th>${l}</th>${cols.map(([k, w]) => `<td class="${w}">${cell(D.split[k][w], f)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+<table class="pg-tab pg-results"><thead><tr><th>Opponent</th><th>Date</th><th>Site</th><th>Result</th><th>Score</th></tr></thead><tbody>${D.recent.map((g) => `<tr><td>${esc(g.opp)}</td><td>${esc(new Date(g.date).toLocaleDateString('en-US'))}</td><td>${g.home ? 'Home' : 'Away'}</td><td class="${g.us > g.them ? 'pos' : 'neg'}">${g.us > g.them ? 'Win' : 'Loss'}</td><td>${g.us}-${g.them}</td></tr>`).join('')}</tbody></table>`;
+  }
+
+  // ---------- player cards ----------
+  const LINEHEAD = ['', 'GP-GS', 'MIN', 'PTS', '2PM-A', '2PM-A', '2P%', '3PM-A', '3PM-A', '3P%', 'FTM-A', 'FTM-A', 'FT%', 'AST', 'TO', 'ORB', 'REB', 'STL', 'BLK', 'PF'];
+  const lineRow = (label, x) => `<tr><th>${esc(label)}</th><td>${x.gp}-${x.gs}</td><td>${f1(x.min / Math.max(1, x.gp))}</td><td><b>${f1(pg(x, 'pts'))}</b></td><td>${ma(x, 'fgm2', 'fga2')}</td><td>${mat(x, 'fgm2', 'fga2')}</td><td>${pc(tv(x, 'fgm2'), tv(x, 'fga2'))}</td><td>${ma(x, 'fgm3', 'fga3')}</td><td>${mat(x, 'fgm3', 'fga3')}</td><td>${pc(tv(x, 'fgm3'), tv(x, 'fga3'))}</td><td>${ma(x, 'ftm', 'fta')}</td><td>${mat(x, 'ftm', 'fta')}</td><td>${pc(tv(x, 'ftm'), tv(x, 'fta'))}</td>${['ast', 'tov', 'oreb', 'reb', 'stl', 'blk', 'pf'].map((k) => `<td>${f1(pg(x, k))}</td>`).join('')}</tr>`;
+  function card(p) {
+    const slot = slotOf(p.id) || posShort(p.pos), d = descOf(p), auto = p.b || [], lines = d != null ? linesOf(d) : auto, g = groupOf(p);
+    const draft = drafts[p.id] ?? (d != null ? d : auto.join('\n'));
+    return `<article class="pg-card" data-pid="${esc(p.id)}"><div class="pg-ph" data-photo="${esc(p.id)}"><span>${esc(p.no || '')}</span></div><div class="pg-cb">
+<h4>${p.no ? '#' + esc(p.no) + ' • ' : ''}${esc(p.n)} • ${esc(slot || '')}${p.ht ? ` • ${p.ht} CM` : ''}${p.age ? ` • ${p.age} YO` : ''}</h4>
+<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${lineRow('26-27 (EuroLeague)', p)}${(p.dom || []).map((x) => lineRow(`26-27 (${x.lg})`, x)).join('')}</tbody></table></div>
+${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)}">${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited role / injuries'], ['X', 'Leave out of the report']].map(([k, l]) => `<option value="${k}"${g === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+<label class="pg-ta">Main description <small>one point per line — “Label - text” makes the label bold${d == null ? ' · this is the automatic draft from the numbers' : ''}</small><textarea data-desc="${esc(p.id)}" rows="${Math.max(4, linesOf(draft).length + 1)}">${esc(draft)}</textarea></label>
+<div class="pg-edb"><button type="button" class="btn small" data-savedesc="${esc(p.id)}">Save</button><button type="button" class="btn ghost small" data-autodesc="${esc(p.id)}">Add the automatic points</button>${d != null ? `<button type="button" class="linkish" data-cleardesc="${esc(p.id)}">Clear (back to automatic)</button>` : ''}</div></div>`
+    : `<p class="pg-md">Main Description:${d == null && auto.length ? ' <small class="pg-auto no-print">automatic draft — press Edit to write yours</small>' : ''}</p><ul class="pg-desc">${lines.map(bulletHtml).join('') || '<li class="muted">—</li>'}</ul>`}
+</div></article>`;
+  }
+  function groupPages() {
+    const order = [['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited Role/Injuries']];
+    const pages = [];
+    for (const [k, l] of order) {
+      const L = D.players.filter((p) => groupOf(p) === k).sort((a, b) => b.min - a.min);
+      for (let i = 0; i < L.length; i += 3) pages.push(page(i ? `${l} (cont.)` : l, L.slice(i, i + 3).map(card).join(''), 'pg-players'));
+    }
+    if (edit) { const X = D.players.filter((p) => groupOf(p) === 'X'); if (X.length) pages.push(`<section class="pg-page no-print"><h3 class="pg-title">Left out of the report</h3>${X.map(card).join('')}</section>`); }
+    return pages.join('');
+  }
+
+  // ---------- box scores ----------
+  function seasonBox(title, list, key = null) {
+    const L = list.filter((x) => x.gp > 0).sort((a, b) => pg(b, 'pts') - pg(a, 'pts'));
+    if (!L.length) return '';
+    const tot = (k) => L.reduce((s2, x) => s2 + tv(x, k), 0);
+    return `<h4 class="pg-sub">${esc(title)}</h4><div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr><th>#</th><th>Player</th>${LINEHEAD.slice(1).map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.map((x) => `<tr><td>${esc(x.no || '')}</td><td class="nm">${esc(x.n)}</td>${lineRow('', x).replace(/^<tr><th><\/th>/, '').replace(/<\/tr>$/, '')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  function gameBox(b) {
+    const H = ['#', 'Player', 'MIN', 'PTS', '2PM-A', '2P%', '3PM-A', '3P%', 'FTM-A', 'FT%', 'AST', 'TO', 'ORB', 'REB', 'STL', 'BLK', 'PF', '+/-'];
+    const row = (r) => `<tr class="${r[18] ? 'st' : ''}"><td>${esc(r[0])}</td><td class="nm">${esc(r[1])}</td><td>${r[2] != null ? `${Math.floor(r[2])}:${String(Math.round((r[2] % 1) * 60)).padStart(2, '0')}` : ''}</td><td><b>${r[3]}</b></td><td>${r[4]}-${r[5]}</td><td>${pc(r[4], r[5])}</td><td>${r[6]}-${r[7]}</td><td>${pc(r[6], r[7])}</td><td>${r[8]}-${r[9]}</td><td>${pc(r[8], r[9])}</td>${[10, 11, 12, 13, 14, 15, 16].map((i) => `<td>${r[i]}</td>`).join('')}<td class="${r[17] > 0 ? 'pos' : r[17] < 0 ? 'neg' : ''}">${r[17] > 0 ? '+' : ''}${r[17]}</td></tr>`;
+    const trow = (l, t) => `<tr class="tt"><td></td><td class="nm">${l}</td><td></td><td><b>${t[0]}</b></td><td>${t[1]}-${t[2]}</td><td>${pc(t[1], t[2])}</td><td>${t[3]}-${t[4]}</td><td>${pc(t[3], t[4])}</td><td>${t[5]}-${t[6]}</td><td>${pc(t[5], t[6])}</td><td>${t[7]}</td><td>${t[8]}</td><td>${t[9]}</td><td>${t[10]}</td><td>${t[11]}</td><td>${t[12]}</td><td>${t[13]}</td><td></td></tr>`;
+    const day = new Date(b.date).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
+    return `<div class="pg-game"><div class="pg-gh"><div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}<b>${esc(D.name)}</b></div><div class="pg-gs"><span class="${b.us > b.them ? 'w' : ''}">${b.us}</span><span class="${b.them > b.us ? 'w' : ''}">${b.them}</span><small>${esc(day)} · ${b.home ? 'Home' : 'Away'}</small></div><div><b>${esc(b.opp)}</b>${b.oppCrest ? `<img src="${esc(b.oppCrest)}" alt="">` : ''}</div></div>
+<div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr>${H.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${b.pl.map(row).join('')}${trow('Team Total', b.tot)}${trow(esc(b.opp), b.otot)}</tbody></table></div></div>`;
+  }
+  function shotsPages() {
+    const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X').sort((a, b) => b.shots.a - a.shots.a);
+    const out = [];
+    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : 'Shot charts — EuroLeague', `<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage'));
+    return out.join('');
+  }
+
+  // ---------- the whole report ----------
+  function render() {
+    if (!D) return;
+    const r = R();
+    const notes = edit
+      ? `<label class="pg-ta no-print">Keys to the game (shown on page 1) <textarea data-keys="1" rows="4" placeholder="One key per line">${esc(drafts.__keys ?? r.keys ?? '')}</textarea></label><div class="pg-edb no-print"><button type="button" class="btn small" data-savekeys="1">Save keys</button></div>`
+      : (r.keys ? `<h4 class="pg-sub">Keys to the game</h4><ol class="pg-keys">${linesOf(r.keys).map((k) => `<li>${esc(k)}</li>`).join('')}</ol>` : '');
+    app.innerHTML = `<div class="pg-bar no-print">
+<label>Opponent <select data-team="1">${IDX.teams.map(([c, n, , u]) => `<option value="${esc(c)}"${c === code ? ' selected' : ''}>${esc(n)}${u ? ' — ' + new Date(u).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</option>`).join('')}</select></label>
+${ST ? `<button type="button" class="btn${edit ? '' : ' ghost'}" data-edit="1" aria-pressed="${edit}">${edit ? '✓ Done editing' : '✎ Edit'}</button>` : '<span class="muted small">Unlock (Scouting page) to write descriptions.</span>'}
+${ST ? '<button type="button" class="btn ghost" data-import="1">Import descriptions</button>' : ''}
+<button type="button" class="btn ghost" data-print="1">Print / Save PDF</button>
+<span class="muted small">Numbers updated ${esc(D.updated)}${r.updatedAt ? ` · your scouting saved ${esc(new Date(r.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : ''}</span>${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}</div>
+${importing ? `<div class="im-edit no-print"><h3>Import descriptions</h3><p class="muted small">Paste text copied from an earlier report (PDF or Word). Every player heading like “#13•Darius Thompson•PG…” followed by its points is matched to his card. Players not found are listed after the import.</p><textarea data-imp="1" rows="10" style="width:100%">${esc(importText)}</textarea><div class="im-eb"><button type="button" class="btn" data-doimport="1">Import</button><button type="button" class="btn ghost" data-import="1">Cancel</button></div></div>` : ''}
+${edit && ST ? `<div class="im-edit no-print"><label>Report title <input data-title="1" value="${esc(drafts.__title ?? r.title ?? '')}" placeholder="Hapoel Tel Aviv vs … - EuroLeague Round … (Home)" style="width:100%"></label><div class="im-eb"><button type="button" class="btn small" data-savetitle="1">Save title</button></div></div>` : ''}
+${page(`Depth Chart - ${D.name} 2026/27`, depthHtml() + pfHtml() + notes + leaders() + compareHtml() + periodsHtml(), 'pg-first')}
+${page(`Team Stats - EuroLeague 2026/27 (${D.w}-${D.l})`, splitsHtml())}
+${groupPages()}
+${page('', seasonBox(`${D.name} Box Score - EuroLeague`, D.players.filter((p) => groupOf(p) !== 'X')) + (D.players.some((p) => p.dom?.length) ? seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length).map((p) => ({ ...p.dom[0], n: p.n, no: p.no }))) : ''))}
+${page('', seasonBox('Hapoel Tel Aviv Box Score - EuroLeague', D.hap.roster) + (D.hap.il?.length ? seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il) : ''))}
+${shotsPages()}
+${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'pg-gamepage')).join('')}`;
+    loadPhotos();
+  }
+
+  // ---------- photos (the staff's encrypted scouting photos) ----------
+  let PK = null, PCFG = null;
+  async function loadPhotos() {
+    try {
+      const raw = sessionStorage.getItem('hta-internal-key') || localStorage.getItem('hta-photo-key'); if (!raw) return;
+      const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+      PK ||= await crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['decrypt']);
+      PCFG ||= await fetch('staff-cfg.json', { cache: 'no-store' }).then((r) => r.json());
+      const slot = Math.floor(Date.now() / 6e5);
+      for (const el of app.querySelectorAll('[data-photo]:not([data-done])')) {
+        el.dataset.done = '1';
+        const id = ('EL_' + el.dataset.photo).replace(/[^A-Za-z0-9_-]/g, '_');
+        (async () => {
+          let src = null; try { const c = sessionStorage.getItem('hta-ph:pg:' + id); if (c) src = c; } catch { /* */ }
+          if (!src) { try { const r = await fetch(`https://raw.githubusercontent.com/${PCFG.repo}/${PCFG.branch || 'main'}/scouting/photos/${id}.enc?t=${slot}`, { cache: 'no-store' }); if (r.ok) { const o = JSON.parse(await r.text()); src = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, PK, unb64(o.ct)))).data || null; try { if (src) sessionStorage.setItem('hta-ph:pg:' + id, src); } catch { /* full */ } } } catch { /* no photo */ } }
+          if (src) { const i = new Image(); i.src = src; i.alt = ''; el.replaceChildren(i); el.classList.add('has'); }
+        })();
+      }
+    } catch { /* photos are optional */ }
+  }
+
+  // ---------- saving ----------
+  async function put(fn, label) {
+    msg = 'Saving…'; render();
+    try { ST = await S.save((pl) => { pl.scout ||= {}; const b = pl.scout[code] && !pl.scout[code].deleted ? pl.scout[code] : { code }; pl.scout[code] = { ...fn({ ...b, desc: { ...(b.desc || {}) }, grp: { ...(b.grp || {}) } }), code, updatedAt: nowIso() }; }, label || `Scouting report: ${D.name}`); msg = '✓ Saved for the whole staff'; }
+    catch (e) { msg = 'Not saved: ' + e.message; }
+    render();
+  }
+  function parseImport(txt) {
+    const out = new Map(), miss = [];
+    const lines = String(txt).replace(/\r/g, '').split('\n').map((x) => x.trim());
+    let cur = null, inDesc = false;
+    const head = /^#?\s*(\d{1,2})\s*[•·|]\s*([^•·|]+?)\s*[•·|]/;
+    for (let ln of lines) {
+      ln = ln.replace(/\s*\d*\s*Hapoel (SP |IBI )?Tel Aviv vs\.? .*$/i, '').replace(/^\d{1,2}$/, '').trim();
+      const m = ln.match(head);
+      if (m) { const nm = norm(m[2]); const p = D.players.find((x) => norm(x.n) === nm) || D.players.find((x) => String(x.no) === m[1] && norm(x.n).split(' ').some((w) => nm.includes(w))) || D.players.find((x) => nm.split(' ').every((w) => norm(x.n).includes(w))); cur = p ? { p, pts: [] } : null; if (!p) miss.push(m[2]); else out.set(p.id, cur); inDesc = false; continue; }
+      if (!cur) continue;
+      if (/^main description:?$/i.test(ln)) { inDesc = true; continue; }
+      if (!inDesc || !ln) continue;
+      if (/^(GUARDS|FORWARDS|CENTERS|LIMITED ROLE|Hapoel Tel Aviv vs|GP-GS|\d{2}-\d{2} \()/i.test(ln)) { if (/^(GUARDS|FORWARDS|CENTERS|LIMITED ROLE)/i.test(ln)) { cur = null; } continue; }
+      if (/^[A-Z][A-Za-z0-9&/'’+ .]{1,40} [-–] /.test(ln) || !cur.pts.length) cur.pts.push(ln); else cur.pts[cur.pts.length - 1] += ' ' + ln;
+    }
+    return { found: [...out.values()].filter((x) => x.pts.length), miss };
+  }
+
+  // ---------- events ----------
+  app.addEventListener('input', (e) => { const d = e.target.dataset; if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
+  app.addEventListener('change', (e) => {
+    const d = e.target.dataset;
+    if (d.team) { load(e.target.value); return; }
+    if (d.grp) { const id = d.grp, v = e.target.value; put((o) => { o.grp[id] = v; return o; }); return; }
+    if (d.depth) { const cur = JSON.parse(JSON.stringify(depth())), c = d.depth, i = +d.i, v = e.target.value; cur[c] ||= []; for (const k of Object.keys(cur)) cur[k] = (cur[k] || []).map((x) => (x === v && !(k === c) ? '' : x)); cur[c][i] = v; for (const k of Object.keys(cur)) cur[k] = cur[k].filter(Boolean); put((o) => ({ ...o, depth: cur }), `Depth chart: ${D.name}`); }
+  });
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.edit) { edit = !edit; drafts = {}; msg = ''; render(); }
+    else if (d.print) window.print();
+    else if (d.import) { importing = !importing; render(); }
+    else if (d.doimport) { const { found, miss } = parseImport(importText); if (!found.length) { msg = 'No player headings found in the text.'; render(); return; } importing = false; importText = ''; put((o) => { for (const x of found) o.desc[x.p.id] = x.pts.join('\n'); return o; }, `Scouting report: imported ${found.length} descriptions (${D.name})`).then(() => { msg = `✓ Imported ${found.length} players${miss.length ? ` · not found: ${miss.join(', ')}` : ''}`; render(); }); }
+    else if (d.savedesc) { const id = d.savedesc, v = (drafts[id] ?? app.querySelector(`[data-desc="${CSS.escape(id)}"]`)?.value ?? '').trim(); delete drafts[id]; put((o) => { o.desc[id] = v; return o; }); }
+    else if (d.autodesc) { const p = byId(d.autodesc); const ta = app.querySelector(`[data-desc="${CSS.escape(d.autodesc)}"]`); if (p && ta) { const have = linesOf(ta.value); const add = (p.b || []).filter((x) => !have.includes(x)); ta.value = [...have, ...add].join('\n'); drafts[p.id] = ta.value; ta.rows = Math.max(4, linesOf(ta.value).length + 1); } }
+    else if (d.cleardesc) { const id = d.cleardesc; delete drafts[id]; put((o) => { delete o.desc[id]; return o; }); }
+    else if (d.savekeys) { const v = (drafts.__keys ?? '').trim(); delete drafts.__keys; put((o) => ({ ...o, keys: v })); }
+    else if (d.savetitle) { const v = (drafts.__title ?? '').trim(); delete drafts.__title; put((o) => ({ ...o, title: v })); }
+    else if (d.autodepth) put((o) => { delete o.depth; return o; });
+  });
+
+  async function load(c) {
+    code = c; drafts = {}; msg = ''; app.querySelector('.pg-page') && (app.style.opacity = '.5');
+    try { D = await (await fetch(`pregame/${encodeURIComponent(c)}.json`, { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load this team.</p>'; return; }
+    D.tk.forEach((k, i) => { K[k] = i; });
+    app.style.opacity = '';
+    try { history.replaceState(null, '', `?team=${encodeURIComponent(c)}`); } catch { /* */ }
+    render();
+  }
+  async function boot() {
+    try { IDX = await (await fetch('pregame/index.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load the list of opponents.'; return; }
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo')) { const mem = {}; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true }; }
+    S = window.HTAStaff; ST = S ? await S.ready() : null;
+    const want = new URLSearchParams(location.search).get('team');
+    const now = Date.now(), next = IDX.teams.find((t) => t[3] && new Date(t[3]).getTime() > now - 3 * 3600e3);
+    await load(IDX.teams.some((t) => t[0] === want) ? want : (next || IDX.teams[0])[0]);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
