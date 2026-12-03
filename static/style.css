@@ -2007,6 +2007,7 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
   .pg-head{margin:0 0 8px;border-radius:8px}
   .pg-page.pg-players{break-after:auto;page-break-after:auto;margin-bottom:10px!important}
   .pg-head,.pg-title,.pg-sub{break-after:avoid;page-break-after:avoid}
+  #pg-box,#pg-hbox,#pg-shots{break-before:page;page-break-before:always}
   .pg-card{break-inside:avoid;page-break-inside:avoid}
   .pg-periods table:nth-child(n+3){display:none}
   .pg-card{display:block!important;break-inside:avoid;page-break-inside:avoid;padding:8px 10px;margin-bottom:8px;overflow:visible}
