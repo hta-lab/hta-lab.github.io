@@ -424,7 +424,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
   const recent = plays.filter((p) => !['BP', 'EP', 'EG', 'IN', 'OUT'].includes(p[4])).slice(-8).reverse();
   const awake = (() => { try { return localStorage.getItem('hta-live-awake') === '1'; } catch { return false; } })();
   // lineups tonight, from the play-by-play (every five that played together, all periods)
-  let stints = null; try { const r = buildStints(g, raw.pbp); if (r.ok) stints = r.periodStints; } catch { /* lineups unavailable */ }
+  let stints = null; try { let r = buildStints(g, raw.pbp); if (!r.ok) r = buildStints(g, raw.pbp, { lenient: true }); if (r.ok) stints = r.periodStints; } catch { /* lineups unavailable */ }
   const nm = Object.fromEntries([...U.players, ...O.players].map((p) => [p.id, p]));
   const short = (id) => { const n = nm[id]?.name || String(id); const w = n.split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
   const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
