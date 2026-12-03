@@ -1906,6 +1906,18 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 .hl-all{margin-top:10px}.hl-all summary{cursor:pointer;font-weight:700;color:#d0021b;padding:6px 0}
 @media (max-width:600px){.hl-hr{grid-template-columns:100px 1fr 34px;font-size:14px}.hl-hr small{grid-column:1/-1;margin-top:-6px}}
 
+/* ---- Probable starting five ---- */
+.pf5 h2{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pf5-conf{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;text-transform:uppercase;letter-spacing:.05em;background:#eef0f4;color:#3b4049}
+.pf5-conf.c-high{background:#e6f4ea;color:#1a7f37}.pf5-conf.c-medium{background:#fff4d6;color:#7a5600}.pf5-conf.c-low{background:#ffe3e6;color:#a1001a}
+.pf5-list{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.pf5-list li{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:center;background:#fff;border:1px solid #e6e8ec;border-left:6px solid #1a7f37;border-radius:12px;padding:8px 12px}
+.pf5-list li.pf5-likely{border-left-color:#e0a100}.pf5-list li.pf5-toss{border-left-color:#d0021b}
+.pf5-list li small{grid-column:2/-1;color:#5b6270;font-size:13px}
+.pf5-pos{width:30px;height:30px;border-radius:50%;background:#15171c;color:#fff;font-weight:800;display:grid;place-items:center;font-size:13px}
+.pf5-tag{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#5b6270}
+@media print{.pf5-list li{break-inside:avoid}}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2352,4 +2364,11 @@ html.dark .hl-hr small{color:#a4a9b3}
 html.dark .hl-bar{background:#202126}
 html.dark .hl-flow{color:#e8e9ec}
 html.dark .hl-conn b{color:#a4a9b3}
+html.dark .pf5-conf{background:#202126;color:#e8e9ec}
+html.dark .pf5-conf.c-high{background:#202126}
+html.dark .pf5-conf.c-medium{background:#2a1a1e}
+html.dark .pf5-conf.c-low{background:#202126}
+html.dark .pf5-list li{background:#17181c;border:1px solid #2c2e34}
+html.dark .pf5-list li small{color:#a4a9b3}
+html.dark .pf5-tag{color:#a4a9b3}
 /* ===== /DARK ===== */
