@@ -52,7 +52,8 @@
     const title = r.title || `Hapoel Tel Aviv vs ${short(D.name).replace(/^Basketball |^Basket /, '')} - EuroLeague${n ? ` Round ${n.r} (${n.home ? 'Home' : 'Away'})` : ''}`;
     return `<header class="pg-head"><span class="pg-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div><h2>${esc(title)}</h2><p>Hapoel Tel Aviv vs. ${esc(D.name)}${n ? ' | ' + esc(when()) : ''}</p></div><span class="pg-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></header>`;
   }
-  const page = (title, body, cls = '', id = '') => `<section class="pg-page ${cls}"${id ? ` id="${id}"` : ''}>${head()}${title ? `<h3 class="pg-title"><span>${esc(title)}</span></h3>` : ''}${body}</section>`;
+  const SECNO = { 'pg-depth': '01', 'pg-team': '02', 'pg-G': '03', 'pg-box': '04', 'pg-hbox': '04', 'pg-shots': '05', 'pg-last': '06' };
+  const page = (title, body, cls = '', id = '') => `<section class="pg-page ${cls}"${id ? ` id="${id}"` : ''}>${head()}${title ? `<h3 class="pg-title">${SECNO[id] ? `<small>${SECNO[id]}</small>` : ''}<span>${esc(title)}</span></h3>` : ''}${body}</section>`;
 
   // ---------- per-section choice of games and players (saved with the report) ----------
   const SECMODES = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', pick: 'Games I choose' };
@@ -87,7 +88,7 @@ ${players ? `<div class="pg-bxr"><b>Players:</b>${players.map((p) => `<label cla
   function leaders() {
     const FL = secLines('lead'), hide = secHide('lead');
     const L = D.players.filter((p) => groupOf(p) !== 'X' && !hide.has(p.id)).map((p) => (FL ? { ...p, ...(FL.get(p.id) || ZL0()) } : p)).filter((p) => p.gp >= (FL ? 1 : 2));
-    const tbl = (title, rows, heads) => `<div class="pg-lead"><h4>${title}</h4><table><thead><tr><th>#</th><th>Player</th>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r[0].no)}</td><td>${esc(r[0].n)}</td>${r.slice(1).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const tbl = (title, rows, heads) => { const mx = Math.max(...rows.map((r) => parseFloat(String(r[1]).split('-')[0]) || 0), 0.01); return `<div class="pg-lead"><h4>${title}</h4><table><thead><tr><th>#</th><th>Player</th>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r[0].no)}</td><td class="pl"><span>${esc(r[0].n)}</span><i class="lb" style="width:${Math.round(100 * (parseFloat(String(r[1]).split('-')[0]) || 0) / mx)}%"></i></td>${r.slice(1).map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; };
     const top = (arr, f) => arr.slice().sort((a, b) => f(b) - f(a)).slice(0, 5);
     const min3 = FL ? 3 : 8;
     return `${secEditor('lead', { players: D.players.filter((p) => groupOf(p) !== 'X') })}${secLabel('lead', D.games) ? `<p class="pg-note">Leader tables${secLabel('lead', D.games)}</p>` : ''}<div class="pg-leads">
@@ -105,6 +106,11 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
     const me = short(D.name), cO = sc('cmp'), cH = sc('cmpH');
     const O = cO.k === 'all' ? D.split.all : teamAgg(secGames('cmp', D.games)), H = cH.k === 'all' ? D.hap.split.all : teamAgg(secGames('cmpH', D.hap.games));
     return `<h4 class="pg-sub">Team Stats Comparison — EuroLeague${secLabel('cmp', D.games) ? ` · ${esc(me)}${secLabel('cmp', D.games)}` : ''}${secLabel('cmpH', D.hap.games) ? ` · Hapoel${secLabel('cmpH', D.hap.games)}` : ''}</h4>${edit ? `<div class="pg-two no-print"><div><b class="small">${esc(me)}</b>${secEditor('cmp')}</div><div><b class="small">Hapoel</b>${secEditor('cmpH', { list: D.hap.games })}</div></div>` : ''}<table class="pg-tab pg-cmp"><thead><tr><th>Stat</th><th>Hapoel</th><th>${esc(me)}</th><th>Hapoel allows</th><th>${esc(me)} allows</th></tr></thead><tbody>${TROWS.map(([l, f]) => `<tr><th>${l}</th><td>${cell(H.off, f)}</td><td>${cell(O.off, f)}</td><td>${cell(H.def, f)}</td><td>${cell(O.def, f)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  function butterfly(H, O, me) {
+    const rows = [['Points', (x) => x.t.pts / x.n, 1], ['FG%', (x) => 100 * (x.t.fgm2 + x.t.fgm3) / Math.max(1, x.t.fga2 + x.t.fga3), 1], ['3P%', (x) => 100 * x.t.fgm3 / Math.max(1, x.t.fga3), 1], ['3PA', (x) => x.t.fga3 / x.n, 0], ['FT made', (x) => x.t.ftm / x.n, 1], ['Assists', (x) => x.t.ast / x.n, 1], ['Off. rebounds', (x) => x.t.oreb / x.n, 1], ['Turnovers', (x) => x.t.tov / x.n, -1], ['Steals', (x) => x.t.stl / x.n, 1]];
+    if (!H?.off?.n || !O?.off?.n) return '';
+    return `<div class="pg-bf"><div class="pg-bfh"><b>Hapoel</b><span>offense, per game</span><b>${esc(me)}</b></div>${rows.map(([l, f, dir]) => { const a = f(H.off), b = f(O.off), m = Math.max(a, b, 0.01), wa = dir === 0 ? '' : (dir > 0 ? a > b : a < b) ? ' w' : '', wb = dir === 0 ? '' : (dir > 0 ? b > a : b < a) ? ' w' : ''; return `<div class="pg-bfr"><span class="v${wa}">${a.toFixed(1)}</span><i class="l${wa}"><s style="width:${Math.round(100 * a / m)}%"></s></i><em>${l}</em><i class="r${wb}"><s style="width:${Math.round(100 * b / m)}%"></s></i><span class="v${wb}">${b.toFixed(1)}</span></div>`; }).join('')}</div>`;
   }
   function periodsHtml() {
     const c = sc('per'), L = (c.k === 'all' ? D.games.slice(0, 4) : secGames('per', D.games)).filter((g) => g.q && g.q[0] && g.q[1]);
@@ -136,7 +142,7 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
     return `<article class="pg-card" data-pid="${esc(p.id)}">
 <div class="pg-left"><div class="pg-ph" data-photo="${esc(p.id)}"><span>${esc(p.no || '')}</span></div>${ST ? `<label class="pg-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(p.id)}" hidden>📷 ${photoState[p.id] || 'Photo'}</label>` : ''}</div>
 <div class="pg-cb">
-<div class="pg-name"><span class="pg-no">${esc(p.no || '')}</span><h4>${esc(p.n)}</h4><span class="pg-chips">${slot ? `<i>${esc(slot)}</i>` : ''}${p.ht ? `<i>${p.ht} cm</i>` : ''}${p.age ? `<i>${p.age} yo</i>` : ''}<i class="r">${role(p)} · ${p.gs}/${p.gp} GS</i></span></div>
+<div class="pg-name"><span class="pg-no">${esc(p.no || '')}</span><h4>${esc(p.n)}</h4><span class="pg-chips">${slot ? `<i>${esc(slot)}</i>` : ''}${p.ht ? `<i>${p.ht} cm</i>` : ''}${p.age ? `<i>${p.age} yo</i>` : ''}<i class="r">${role(p)} · ${p.gs}/${p.gp} GS</i></span><span class="pg-threat t${threat(p)}" title="Threat level"><em>Threat</em><s></s><s></s><s></s></span></div>${tags(lines).length ? `<div class="pg-tags">${tags(lines).map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
 <div class="pg-tiles">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
 <div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${FL ? lineRow(`26-27 EL${secLabel('cards', D.games)}`, x) : ''}${lineRow('26-27 EuroLeague', p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}</tbody></table></div>
 ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)}">${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited role / injuries'], ['X', 'Leave out of the report']].map(([k, l]) => `<option value="${k}"${g === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -231,6 +237,23 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
 <nav class="pg-nav">${nav.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav></div>`;
   }
 
+  // ---------- printed cover page ----------
+  function cover() {
+    const n = D.next, r = R(), A = D.split.all, t = A.off.t, d = A.def.t, g = Math.max(1, A.off.n);
+    const big = [[`${D.w}–${D.l}`, 'Record'], [f1(t.pts / g), 'Points scored'], [f1(d.pts / g), 'Points allowed'], [pc(t.fgm3, t.fga3), '3-point %'], [f1(t.tov / g), 'Turnovers']];
+    const five = (D.pf5?.ids || []).map(byId).filter(Boolean);
+    const keys = linesOf(r.keys || '');
+    const toc = [['01', 'Depth chart & leaders'], ['02', 'Team stats'], ['03', 'Players & scouting'], ['04', 'Box scores'], ['05', 'Shot charts'], ['06', 'Games in full']];
+    return `<section class="pg-cover"><div class="pgc-top"><span class="pgc-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div class="pgc-k">HTA LAB · Scouting report</div><span class="pgc-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></div>
+<div class="pgc-mid"><p class="pgc-r">EuroLeague${n ? ` · Round ${n.r} · ${n.home ? 'Home' : 'Away'}` : ''}</p><h1><span>Hapoel Tel Aviv</span><em>vs</em><span>${esc(D.name)}</span></h1><p class="pgc-d">${n ? esc(when()) + (n.venue ? ' · ' + esc(n.venue) : '') : ''}</p></div>
+<div class="pgc-big">${big.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+<div class="pgc-cols"><div>${five.length ? `<h4>Probable starting five</h4><ol class="pgc-five">${five.map((p) => `<li><b>${esc(p.no || '')}</b>${esc(p.n)}<i>${esc(slotOf(p.id) || posShort(p.pos))}</i></li>`).join('')}</ol>` : ''}</div>
+<div>${keys.length ? `<h4>Keys to the game</h4><ol class="pgc-keys">${keys.map((k) => `<li>${esc(k)}</li>`).join('')}</ol>` : `<h4>In this report</h4><ul class="pgc-toc">${toc.map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ul>`}</div></div>
+<div class="pgc-foot"><span>Prepared by Danny Danieli — Head of Scouting</span><span>Hapoel Tel Aviv · Confidential — staff only</span></div></section>`;
+  }
+  const threat = (p) => { const L = D.players.filter((q) => q.gp >= 2).sort((a, b) => (pg(b, 'pts') + 0.5 * pg(b, 'ast')) - (pg(a, 'pts') + 0.5 * pg(a, 'ast'))); const i = L.findIndex((q) => q.id === p.id); return i < 0 ? 0 : i < 3 ? 3 : i < 6 ? 2 : 1; };
+  const tags = (lines) => lines.map((l) => (l.replace(/^[-•·*]\s*/, '').match(/^(.{2,30}?)\s+[-–—]\s+/) || [])[1]).filter(Boolean).slice(0, 5);
+
   // ---------- the whole report ----------
   function render() {
     if (!D) return;
@@ -247,8 +270,9 @@ ${ST ? '<button type="button" class="btn ghost" data-import="1">Import descripti
 ${importing ? `<div class="im-edit no-print"><h3>Import descriptions</h3><p class="muted small">Paste text copied from an earlier report (PDF or Word). Every player heading like “#13•Darius Thompson•PG…” followed by its points is matched to his card. Players not found are listed after the import.</p><textarea data-imp="1" rows="10" style="width:100%">${esc(importText)}</textarea><div class="im-eb"><button type="button" class="btn" data-doimport="1">Import</button><button type="button" class="btn ghost" data-import="1">Cancel</button></div></div>` : ''}
 ${edit && ST ? `<div class="im-edit no-print"><label>Report title <input data-title="1" value="${esc(drafts.__title ?? r.title ?? '')}" placeholder="Hapoel Tel Aviv vs … - EuroLeague Round … (Home)" style="width:100%"></label><div class="im-eb"><button type="button" class="btn small" data-savetitle="1">Save title</button></div></div>` : ''}
 ${hero()}
+${cover()}
 ${page(`Depth Chart - ${D.name} 2026/27`, depthHtml() + pfHtml() + notes + leaders() + compareHtml() + periodsHtml(), 'pg-first', 'pg-depth')}
-${page(`Team Stats - EuroLeague 2026/27 (${D.w}-${D.l})`, splitsHtml(), '', 'pg-team')}
+${page(`Team Stats - EuroLeague 2026/27 (${D.w}-${D.l})`, (() => { const cO = sc('cmp'), cH = sc('cmpH'); const O = cO.k === 'all' ? D.split.all : teamAgg(secGames('cmp', D.games)), H = cH.k === 'all' ? D.hap.split.all : teamAgg(secGames('cmpH', D.hap.games)); return butterfly(H, O, short(D.name)); })() + splitsHtml(), '', 'pg-team')}
 ${groupPages()}
 ${page('', boxPage('o'), '', 'pg-box')}
 ${page('', boxPage('h'), '', 'pg-hbox')}
