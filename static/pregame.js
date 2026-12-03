@@ -10,7 +10,8 @@
   const f1 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1));
   const pc = (m, a) => (a ? (100 * m / a).toFixed(1) + '%' : '-');
   const K = {}; // index of the stat keys
-  let IDX = null, D = null, S = null, ST = null, code = '', edit = false, msg = '', importing = false, importText = '', drafts = {};
+  let IDX = null, D = null, S = null, ST = null, code = '', edit = false, msg = '', importing = false, importText = '', drafts = {}, photoState = {};
+  const PHOTOS = {};
   const R = () => (ST?.scout?.[code] && !ST.scout[code].deleted ? ST.scout[code] : {});
 
   // ---------- helpers on stat lines ----------
@@ -49,9 +50,9 @@
   function head() {
     const r = R(), n = D.next;
     const title = r.title || `Hapoel Tel Aviv vs ${short(D.name).replace(/^Basketball |^Basket /, '')} - EuroLeague${n ? ` Round ${n.r} (${n.home ? 'Home' : 'Away'})` : ''}`;
-    return `<header class="pg-head">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : '<span></span>'}<div><h2>${esc(title)}</h2><p>Hapoel Tel Aviv vs. ${esc(D.name)}${n ? ' | ' + esc(when()) : ''}</p></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : '<span></span>'}</header>`;
+    return `<header class="pg-head"><span class="pg-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div><h2>${esc(title)}</h2><p>Hapoel Tel Aviv vs. ${esc(D.name)}${n ? ' | ' + esc(when()) : ''}</p></div><span class="pg-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></header>`;
   }
-  const page = (title, body, cls = '') => `<section class="pg-page ${cls}">${head()}${title ? `<h3 class="pg-title">${esc(title)}</h3>` : ''}${body}</section>`;
+  const page = (title, body, cls = '', id = '') => `<section class="pg-page ${cls}"${id ? ` id="${id}"` : ''}>${head()}${title ? `<h3 class="pg-title"><span>${esc(title)}</span></h3>` : ''}${body}</section>`;
 
   // ---------- page 1: depth chart, leaders, comparison, points per period ----------
   function depthHtml() {
@@ -98,16 +99,21 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
   // ---------- player cards ----------
   const LINEHEAD = ['', 'GP-GS', 'MIN', 'PTS', '2PM-A', '2PM-A', '2P%', '3PM-A', '3PM-A', '3P%', 'FTM-A', 'FTM-A', 'FT%', 'AST', 'TO', 'ORB', 'REB', 'STL', 'BLK', 'PF'];
   const lineRow = (label, x) => `<tr><th>${esc(label)}</th><td>${x.gp}-${x.gs}</td><td>${f1(x.min / Math.max(1, x.gp))}</td><td><b>${f1(pg(x, 'pts'))}</b></td><td>${ma(x, 'fgm2', 'fga2')}</td><td>${mat(x, 'fgm2', 'fga2')}</td><td>${pc(tv(x, 'fgm2'), tv(x, 'fga2'))}</td><td>${ma(x, 'fgm3', 'fga3')}</td><td>${mat(x, 'fgm3', 'fga3')}</td><td>${pc(tv(x, 'fgm3'), tv(x, 'fga3'))}</td><td>${ma(x, 'ftm', 'fta')}</td><td>${mat(x, 'ftm', 'fta')}</td><td>${pc(tv(x, 'ftm'), tv(x, 'fta'))}</td>${['ast', 'tov', 'oreb', 'reb', 'stl', 'blk', 'pf'].map((k) => `<td>${f1(pg(x, k))}</td>`).join('')}</tr>`;
+  function role(p) { return p.gs >= Math.max(3, 0.7 * p.gp) ? 'Starter' : p.gs > 0 ? 'Rotation' : (p.min / Math.max(1, p.gp)) >= 15 ? 'Bench scorer' : 'Bench'; }
   function card(p) {
     const slot = slotOf(p.id) || posShort(p.pos), d = descOf(p), auto = p.b || [], lines = d != null ? linesOf(d) : auto, g = groupOf(p);
     const draft = drafts[p.id] ?? (d != null ? d : auto.join('\n'));
-    return `<article class="pg-card" data-pid="${esc(p.id)}"><div class="pg-ph" data-photo="${esc(p.id)}"><span>${esc(p.no || '')}</span></div><div class="pg-cb">
-<h4>${p.no ? '#' + esc(p.no) + ' • ' : ''}${esc(p.n)} • ${esc(slot || '')}${p.ht ? ` • ${p.ht} CM` : ''}${p.age ? ` • ${p.age} YO` : ''}</h4>
-<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${lineRow('26-27 (EuroLeague)', p)}${(p.dom || []).map((x) => lineRow(`26-27 (${x.lg})`, x)).join('')}</tbody></table></div>
+    const tiles = [['PTS', f1(pg(p, 'pts'))], ['REB', f1(pg(p, 'reb'))], ['AST', f1(pg(p, 'ast'))], ['3P%', tv(p, 'fga3') ? (100 * tv(p, 'fgm3') / tv(p, 'fga3')).toFixed(1) : '–'], ['MIN', f1(p.min / Math.max(1, p.gp))]];
+    return `<article class="pg-card" data-pid="${esc(p.id)}">
+<div class="pg-left"><div class="pg-ph" data-photo="${esc(p.id)}"><span>${esc(p.no || '')}</span></div>${ST ? `<label class="pg-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(p.id)}" hidden>📷 ${photoState[p.id] || 'Photo'}</label>` : ''}</div>
+<div class="pg-cb">
+<div class="pg-name"><span class="pg-no">${esc(p.no || '')}</span><h4>${esc(p.n)}</h4><span class="pg-chips">${slot ? `<i>${esc(slot)}</i>` : ''}${p.ht ? `<i>${p.ht} cm</i>` : ''}${p.age ? `<i>${p.age} yo</i>` : ''}<i class="r">${role(p)} · ${p.gs}/${p.gp} GS</i></span></div>
+<div class="pg-tiles">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${lineRow('26-27 EuroLeague', p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}</tbody></table></div>
 ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)}">${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited role / injuries'], ['X', 'Leave out of the report']].map(([k, l]) => `<option value="${k}"${g === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-<label class="pg-ta">Main description <small>one point per line — “Label - text” makes the label bold${d == null ? ' · this is the automatic draft from the numbers' : ''}</small><textarea data-desc="${esc(p.id)}" rows="${Math.max(4, linesOf(draft).length + 1)}">${esc(draft)}</textarea></label>
-<div class="pg-edb"><button type="button" class="btn small" data-savedesc="${esc(p.id)}">Save</button><button type="button" class="btn ghost small" data-autodesc="${esc(p.id)}">Add the automatic points</button>${d != null ? `<button type="button" class="linkish" data-cleardesc="${esc(p.id)}">Clear (back to automatic)</button>` : ''}</div></div>`
-    : `<p class="pg-md">Main Description:${d == null && auto.length ? ' <small class="pg-auto no-print">automatic draft — press Edit to write yours</small>' : ''}</p><ul class="pg-desc">${lines.map(bulletHtml).join('') || '<li class="muted">—</li>'}</ul>`}
+<label class="pg-ta">Main description <small>one point per line — “Label - text” makes the label bold${d == null ? ' · this is the automatic draft from the numbers' : ''}</small><textarea data-desc="${esc(p.id)}" rows="${Math.max(5, linesOf(draft).length + 1)}">${esc(draft)}</textarea></label>
+<div class="pg-edb"><button type="button" class="btn small" data-savedesc="${esc(p.id)}">Save</button><button type="button" class="btn ghost small" data-autodesc="${esc(p.id)}">＋ Add the automatic points</button>${d != null ? `<button type="button" class="linkish" data-cleardesc="${esc(p.id)}">Clear (back to automatic)</button>` : ''}</div></div>`
+    : `<div class="pg-mdh"><span>Main Description</span>${d == null && auto.length ? '<small class="pg-auto no-print">automatic — press Edit to write yours</small>' : ''}</div><ul class="pg-desc">${lines.map(bulletHtml).join('') || '<li class="muted">—</li>'}</ul>`}
 </div></article>`;
   }
   function groupPages() {
@@ -115,7 +121,7 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
     const pages = [];
     for (const [k, l] of order) {
       const L = D.players.filter((p) => groupOf(p) === k).sort((a, b) => b.min - a.min);
-      for (let i = 0; i < L.length; i += 3) pages.push(page(i ? `${l} (cont.)` : l, L.slice(i, i + 3).map(card).join(''), 'pg-players'));
+      for (let i = 0; i < L.length; i += 3) pages.push(page(i ? `${l} (cont.)` : l, L.slice(i, i + 3).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k));
     }
     if (edit) { const X = D.players.filter((p) => groupOf(p) === 'X'); if (X.length) pages.push(`<section class="pg-page no-print"><h3 class="pg-title">Left out of the report</h3>${X.map(card).join('')}</section>`); }
     return pages.join('');
@@ -139,8 +145,16 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
   function shotsPages() {
     const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X').sort((a, b) => b.shots.a - a.shots.a);
     const out = [];
-    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : 'Shot charts — EuroLeague', `<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage'));
+    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : 'Shot charts — EuroLeague', `<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots'));
     return out.join('');
+  }
+
+  function hero() {
+    const n = D.next, r = R(), wrote = D.players.filter((p) => r.desc?.[p.id] != null).length, total = D.players.filter((p) => groupOf(p) !== 'X').length;
+    const nav = [['pg-depth', 'Depth chart'], ['pg-team', 'Team stats'], ['pg-G', 'Guards'], ['pg-F', 'Forwards'], ['pg-C', 'Centers'], ['pg-L', 'Limited role'], ['pg-box', 'Box scores'], ['pg-shots', 'Shot charts'], ['pg-last', 'Last games']];
+    return `<div class="pg-hero no-print"><div class="pg-hm"><span class="pg-hc">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="Hapoel">` : ''}</span><div><p class="pg-k">Pre-game scouting report${n ? ` · EuroLeague Round ${n.r} · ${n.home ? 'Home' : 'Away'}` : ''}</p><h2>Hapoel <span>vs</span> ${esc(D.name)}</h2><p class="pg-hs">${n ? esc(when()) + (n.venue ? ' · ' + esc(n.venue) : '') + ' · ' : ''}${D.w}–${D.l} this season</p></div><span class="pg-hc">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></div>
+<div class="pg-prog"><div><b>${wrote}/${total}</b><span>players with your description</span></div><div><b>${r.depth ? '✓ yours' : 'auto'}</b><span>depth chart</span></div><div><b>${r.keys ? linesOf(r.keys).length : 0}</b><span>keys to the game</span></div><div><b>${D.last3.length}</b><span>last games in full</span></div></div>
+<nav class="pg-nav">${nav.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('')}</nav></div>`;
   }
 
   // ---------- the whole report ----------
@@ -158,19 +172,21 @@ ${ST ? '<button type="button" class="btn ghost" data-import="1">Import descripti
 <span class="muted small">Numbers updated ${esc(D.updated)}${r.updatedAt ? ` · your scouting saved ${esc(new Date(r.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : ''}</span>${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}</div>
 ${importing ? `<div class="im-edit no-print"><h3>Import descriptions</h3><p class="muted small">Paste text copied from an earlier report (PDF or Word). Every player heading like “#13•Darius Thompson•PG…” followed by its points is matched to his card. Players not found are listed after the import.</p><textarea data-imp="1" rows="10" style="width:100%">${esc(importText)}</textarea><div class="im-eb"><button type="button" class="btn" data-doimport="1">Import</button><button type="button" class="btn ghost" data-import="1">Cancel</button></div></div>` : ''}
 ${edit && ST ? `<div class="im-edit no-print"><label>Report title <input data-title="1" value="${esc(drafts.__title ?? r.title ?? '')}" placeholder="Hapoel Tel Aviv vs … - EuroLeague Round … (Home)" style="width:100%"></label><div class="im-eb"><button type="button" class="btn small" data-savetitle="1">Save title</button></div></div>` : ''}
-${page(`Depth Chart - ${D.name} 2026/27`, depthHtml() + pfHtml() + notes + leaders() + compareHtml() + periodsHtml(), 'pg-first')}
-${page(`Team Stats - EuroLeague 2026/27 (${D.w}-${D.l})`, splitsHtml())}
+${hero()}
+${page(`Depth Chart - ${D.name} 2026/27`, depthHtml() + pfHtml() + notes + leaders() + compareHtml() + periodsHtml(), 'pg-first', 'pg-depth')}
+${page(`Team Stats - EuroLeague 2026/27 (${D.w}-${D.l})`, splitsHtml(), '', 'pg-team')}
 ${groupPages()}
-${page('', seasonBox(`${D.name} Box Score - EuroLeague`, D.players.filter((p) => groupOf(p) !== 'X')) + (D.players.some((p) => p.dom?.length) ? seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length).map((p) => ({ ...p.dom[0], n: p.n, no: p.no }))) : ''))}
+${page('', seasonBox(`${D.name} Box Score - EuroLeague`, D.players.filter((p) => groupOf(p) !== 'X')) + (D.players.some((p) => p.dom?.length) ? seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length).map((p) => ({ ...p.dom[0], n: p.n, no: p.no }))) : ''), '', 'pg-box')}
 ${page('', seasonBox('Hapoel Tel Aviv Box Score - EuroLeague', D.hap.roster) + (D.hap.il?.length ? seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il) : ''))}
 ${shotsPages()}
-${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'pg-gamepage')).join('')}`;
+${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'pg-gamepage', i ? '' : 'pg-last')).join('')}`;
     loadPhotos();
   }
 
   // ---------- photos (the staff's encrypted scouting photos) ----------
   let PK = null, PCFG = null;
   async function loadPhotos() {
+    for (const el of app.querySelectorAll('[data-photo]')) { const v = PHOTOS[el.dataset.photo]; if (v) { const i = new Image(); i.src = v; el.replaceChildren(i); el.classList.add('has'); el.dataset.done = '1'; } }
     try {
       const raw = sessionStorage.getItem('hta-internal-key') || localStorage.getItem('hta-photo-key'); if (!raw) return;
       const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -187,6 +203,26 @@ ${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'p
         })();
       }
     } catch { /* photos are optional */ }
+  }
+
+  function resizeImage(file, max = 900) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(/png|webp|gif/.test(file.type) ? c.toDataURL('image/webp', 0.9) : c.toDataURL('image/jpeg', 0.85)); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('this file is not an image')); };
+      img.src = url;
+    });
+  }
+  async function uploadPhoto(id, file) {
+    try {
+      photoState[id] = 'Saving…';
+      const data = await resizeImage(file); PHOTOS[id] = data;
+      try { sessionStorage.setItem('hta-ph:pg:' + ('EL_' + id).replace(/[^A-Za-z0-9_-]/g, '_'), data); } catch { /* full */ }
+      render();
+      await S.putPhoto('EL_' + id, data);
+      photoState[id] = '✓ Saved'; render();
+      setTimeout(() => { delete photoState[id]; }, 4000);
+    } catch (e) { photoState[id] = 'Not saved'; msg = 'Photo not saved: ' + e.message; render(); }
   }
 
   // ---------- saving ----------
@@ -219,6 +255,7 @@ ${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'p
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { load(e.target.value); return; }
+    if (d.photofile) { const id = d.photofile, file = e.target.files?.[0]; if (file) uploadPhoto(id, file); return; }
     if (d.grp) { const id = d.grp, v = e.target.value; put((o) => { o.grp[id] = v; return o; }); return; }
     if (d.depth) { const cur = JSON.parse(JSON.stringify(depth())), c = d.depth, i = +d.i, v = e.target.value; cur[c] ||= []; for (const k of Object.keys(cur)) cur[k] = (cur[k] || []).map((x) => (x === v && !(k === c) ? '' : x)); cur[c][i] = v; for (const k of Object.keys(cur)) cur[k] = cur[k].filter(Boolean); put((o) => ({ ...o, depth: cur }), `Depth chart: ${D.name}`); }
   });
@@ -246,7 +283,7 @@ ${D.last3.map((b, i) => page(i ? '' : `${D.name} — last games`, gameBox(b), 'p
   }
   async function boot() {
     try { IDX = await (await fetch('pregame/index.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load the list of opponents.'; return; }
-    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo')) { const mem = {}; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true }; }
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo')) { const mem = {}; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true, putPhoto: async () => 'demo' }; }
     S = window.HTAStaff; ST = S ? await S.ready() : null;
     const want = new URLSearchParams(location.search).get('team');
     const now = Date.now(), next = IDX.teams.find((t) => t[3] && new Date(t[3]).getTime() > now - 3 * 3600e3);

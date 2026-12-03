@@ -80,6 +80,15 @@
       await writeRemote(await encryptJson(KEY, next), message || 'Staff plan update');
       PLAN = next; listeners.forEach((f) => f(PLAN)); return PLAN;
     },
+    /** Saves an encrypted player photo (same files as the Scouting page: scouting/photos/<id>.enc). */
+    async putPhoto(id, data) {
+      if (!KEY) throw new Error('unlock first');
+      if (!getToken()) throw new Error('this device is not connected to save. Connect it once on the Scouting page (Connect this device)');
+      const path = 'scouting/photos/' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '.enc', branch = CFG.branch || 'main';
+      const meta = await gh('/contents/' + path + '?ref=' + branch, { allow404: true });
+      await gh('/contents/' + path, { method: 'PUT', body: JSON.stringify({ message: 'Scouting photo', content: b64(enc.encode(await encryptJson(KEY, { data }))), branch, ...(meta?.sha ? { sha: meta.sha } : {}) }) });
+      return path;
+    },
     /** A small "unlock" form; calls done(plan) after the right password. */
     unlockForm(done, text) {
       const pw = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Team password' }), msg = el('span', { class: 'muted small' });

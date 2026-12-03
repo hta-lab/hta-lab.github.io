@@ -1193,30 +1193,59 @@ if (IS_EL && HAP_GAME_CODE) {
     return out;
   };
   const lineOf = (p) => { const person = findPerson(peopleIndex, p); return { id: p.id, n: p.name, no: p.number || person?.dorsal || '', pos: person?.position || '', ht: person?.height || null, age: person ? ageOn(person.birthDate, todayISO) : null, gp: p.gp, gs: p.gs, min: r1(p.totalMin), t: TK.map((k) => p.totals[k] || 0) }; };
+  // Automatic scouting points, written like the staff's report ("Label - text"), from every number we have:
+  // role and starts, availability, form, shooting by zone against the league, playmaking, rebounding, defense, on/off.
+  const LOGS = playerGameLogs(games);
+  const ZG = ['rim', 'paint', 'mid', 'c3', 'ab3'], ZL = { rim: 'at the rim', paint: 'in the paint (floaters, short shots)', mid: 'from mid-range', c3: 'from the corners', ab3: 'from above-the-break threes' };
+  const lgZ = Object.fromEntries(ZG.map((z) => { const L = ALLSHOTS.filter((x) => x.xy && x.z && groupOf(x.z) === z); return [z, L.length ? L.filter((x) => x.made).length / L.length : null]; }));
   const bullets = (p, team) => {
     const s = p.totals, g = p.gp || 1, out = [], f = (v) => (v).toFixed(1), pc = (m, a) => (a ? (100 * m / a).toFixed(1) : '0.0');
     const mates = players.filter((q) => q.team === team && q.gp >= 3);
     const lead = (k, per) => mates.length && mates.every((q) => q.id === p.id || (q.totals[k] / q.gp) <= s[k] / g) && s[k] / g >= per;
     const tpa = s.fga3 / g, tpm = s.fgm3 / g, tp = s.fga3 ? 100 * s.fgm3 / s.fga3 : 0, twa = s.fga2 / g, tw = s.fga2 ? 100 * s.fgm2 / s.fga2 : 0, fta = s.fta / g;
-    if (tpa >= 4) out.push(`Volume Shooter - ${f(tpa)} 3PA a game at ${pc(s.fgm3, s.fga3)}% (${f(tpm)} 3PM/G)`);
-    else if (tpa >= 1.5 && s.fga3 >= 12 && tp >= 37) out.push(`Good Shooter - ${pc(s.fgm3, s.fga3)} 3PT% on ${f(tpm)} 3PM/G`);
-    else if (tpa >= 1.5 && s.fga3 >= 12 && tp < 30) out.push(`Streaky Shooter - ${pc(s.fgm3, s.fga3)} 3PT% on ${f(tpa)} 3PA/G — can go under screens`);
-    else if (p.mpg >= 12 && tpa < 0.7) out.push(`Not A Shooter - ${s.fga3} 3PA all season — help off him`);
-    if (twa >= 3 && tw >= 58) out.push(`Efficient Finisher - ${pc(s.fgm2, s.fga2)} 2PT% on ${f(s.fgm2 / g)} 2PM/G`);
-    else if (twa >= 3 && tw < 45) out.push(`Struggles Inside - ${pc(s.fgm2, s.fga2)} 2PT% on ${f(twa)} 2PA/G`);
-    if (fta >= 3) out.push(`Gets To The Line - ${f(fta)} FTA/G (${pc(s.ftm, s.fta)}% FT)`);
-    if (s.fta >= 12 && 100 * s.ftm / s.fta < 65) out.push(`Weak FT Shooter - ${pc(s.ftm, s.fta)}% — foul candidate late`);
-    if (s.ast / g >= 3) out.push(`Playmaker - ${f(s.ast / g)} AST / ${f(s.tov / g)} TO a game`);
-    else if (s.tov / g >= 2) out.push(`TO Alert - ${f(s.tov / g)} turnovers a game — pressure him`);
-    if (s.oreb / g >= 1.5) out.push(`OREB Threat - ${f(s.oreb / g)} OR/G in ${f(p.mpg)} MIN — box him out`);
-    if (lead('stl', 0.7)) out.push(`STL Alert - Team leader in steals (${f(s.stl / g)} in ${f(p.mpg)} MIN)`);
-    else if (s.stl / g >= 1.2) out.push(`Active Hands - ${f(s.stl / g)} steals a game`);
-    if (s.blk / g >= 0.7) out.push(`Rim Protector - ${f(s.blk / g)} blocks a game`);
+    // role, starts and availability
+    const TG = games.filter((x) => x.home.code === team || x.away.code === team).sort((a, b) => b.date.localeCompare(a.date));
+    const lineIn = (x) => (x.home.code === team ? x.home : x.away).players.find((q) => q.id === p.id);
+    let miss = 0; for (const x of TG) { const l = lineIn(x); if (l && l.min > 0) break; miss++; }
+    const last = TG.length ? lineIn(TG[0]) : null;
+    if (p.gs >= Math.max(3, 0.7 * p.gp)) out.push(`Starter - ${p.gs} starts in ${p.gp} games, ${f(p.mpg)} MIN a game${last && last.min > 0 && !last.starter ? ' — came off the bench last game' : ''}`);
+    else if (p.gs === 0 && p.mpg >= 15 && p.ppg >= 8) out.push(`Sixth Man - instant offense off the bench: ${f(p.ppg)} PTS in ${f(p.mpg)} MIN`);
+    else if (p.gs > 0 && last?.starter) out.push(`Rotation Starter - started last game (${p.gs} starts in ${p.gp} games)`);
+    if (miss >= 1 && p.gp >= 2) out.push(`Availability - did not play in the last ${miss === 1 ? 'game' : miss + ' games'} — check the injury report`);
+    // form: last 3 games against the season
+    const lg = (LOGS.get(p.id) || []).filter((x) => x.line.min > 0).slice(0, 3);
+    if (lg.length >= 3 && p.gp >= 6) { const l3 = lg.reduce((a, x) => a + x.line.pts, 0) / 3; if (l3 - p.ppg >= 4) out.push(`In Form - ${f(l3)} PTS in his last 3 games (season ${f(p.ppg)})`); else if (p.ppg - l3 >= 4) out.push(`Cold Lately - ${f(l3)} PTS in his last 3 games (season ${f(p.ppg)})`); }
     if (lead('pts', 8)) out.push(`Main Scorer - Team leader in points (${f(s.pts / g)} PPG)`);
-    if (s.pf / g >= 3) out.push(`Foul Trouble - ${f(s.pf / g)} fouls a game — attack him`);
-    const sh = ALLSHOTS.filter((x) => x.pid === p.id && x.xy);
-    if (sh.length >= 25) { const rim = sh.filter((x) => x.z && groupOf(x.z) === 'rim').length, th = sh.filter((x) => x.is3).length; out.push(`Shot Diet - ${Math.round(100 * rim / sh.length)}% at the rim, ${Math.round(100 * th / sh.length)}% threes (${sh.length} shots)`); }
-    return out.slice(0, 6);
+    // shooting
+    if (tpa >= 4 && tp < 32) out.push(`Shoots A Lot, Misses A Lot - ${f(tpa)} 3PA a game at only ${pc(s.fgm3, s.fga3)}% — go under screens, live with his three`);
+    else if (tpa >= 4) out.push(`Volume Shooter - ${f(tpa)} 3PA a game at ${pc(s.fgm3, s.fga3)}% (${f(tpm)} 3PM/G) — run him off the line`);
+    else if (tpa >= 1.5 && s.fga3 >= 12 && tp >= 37) out.push(`Good Shooter - ${pc(s.fgm3, s.fga3)} 3PT% on ${f(tpm)} 3PM/G — respect his shot`);
+    else if (tpa >= 1.5 && s.fga3 >= 12 && tp < 30) out.push(`Streaky Shooter - ${pc(s.fgm3, s.fga3)} 3PT% on ${f(tpa)} 3PA/G — can go under screens`);
+    else if (p.mpg >= 12 && tpa < 0.7) out.push(`Not A Shooter - ${s.fga3} 3PA all season — help off him, stay between him and the basket`);
+    if (twa >= 3 && tw >= 58) out.push(`Efficient Finisher - ${pc(s.fgm2, s.fga2)} 2PT% on ${f(s.fgm2 / g)} 2PM/G`);
+    else if (twa >= 3 && tw < 45) out.push(`Struggles Inside - ${pc(s.fgm2, s.fga2)} 2PT% on ${f(twa)} 2PA/G — make him finish in traffic`);
+    const sh = ALLSHOTS.filter((x) => x.pid === p.id && x.xy && x.z);
+    if (sh.length >= 25) {
+      const zs = ZG.map((z) => { const L = sh.filter((x) => groupOf(x.z) === z), m = L.filter((x) => x.made).length; return { z, a: L.length, m, d: L.length && lgZ[z] != null ? 100 * (m / L.length - lgZ[z]) : 0 }; });
+      const best = zs.filter((x) => x.a >= 8 && x.d >= 8).sort((a, b) => b.d - a.d)[0], worst = zs.filter((x) => x.a >= 8 && x.d <= -10).sort((a, b) => a.d - b.d)[0];
+      const fav = zs.slice().sort((a, b) => b.a - a.a)[0];
+      out.push(`Shot Diet - ${Math.round(100 * fav.a / sh.length)}% of his shots ${ZL[fav.z]}; ${Math.round(100 * sh.filter((x) => x.is3).length / sh.length)}% threes (${sh.length} shots)`);
+      if (best) out.push(`Hot Zone - ${best.m}/${best.a} ${ZL[best.z]} (${Math.round(100 * best.m / best.a)}%, league ${Math.round(100 * lgZ[best.z])}%) — take it away`);
+      if (worst) out.push(`Cold Zone - ${worst.m}/${worst.a} ${ZL[worst.z]} (${Math.round(100 * worst.m / worst.a)}%) — give him this shot`);
+    }
+    if (fta >= 3) out.push(`Gets To The Line - ${f(fta)} FTA/G (${pc(s.ftm, s.fta)}% FT) — no cheap fouls`);
+    if (s.fta >= 12 && 100 * s.ftm / s.fta < 65) out.push(`Weak FT Shooter - ${pc(s.ftm, s.fta)}% — foul candidate late`);
+    // playmaking, rebounding, defense
+    if (s.ast / g >= 3) out.push(`Playmaker - ${f(s.ast / g)} AST / ${f(s.tov / g)} TO a game — make him a scorer`);
+    else if (s.tov / g >= 2) out.push(`TO Alert - ${f(s.tov / g)} turnovers a game — pressure his dribble`);
+    if (s.oreb / g >= 1.5) out.push(`OREB Threat - ${f(s.oreb / g)} OR/G in ${f(p.mpg)} MIN — box him out every shot`);
+    if (lead('stl', 0.7)) out.push(`STL Alert - Team leader in steals (${f(s.stl / g)} in ${f(p.mpg)} MIN) — strong with the ball`);
+    else if (s.stl / g >= 1.2) out.push(`Active Hands - ${f(s.stl / g)} steals a game`);
+    if (s.blk / g >= 0.7) out.push(`Rim Protector - ${f(s.blk / g)} blocks a game — pull him away from the basket`);
+    if (s.pf / g >= 3) out.push(`Foul Trouble - ${f(s.pf / g)} fouls a game — attack him early`);
+    const o = PBP?.onoff?.get(p.id);
+    if (o && o.on.poss >= 150 && o.teamTot.poss - o.on.poss >= 100) { const net = (x) => 100 * (x.pf - x.pa) / x.poss; const sw = net(o.on) - net({ poss: o.teamTot.poss - o.on.poss, pf: o.teamTot.pf - o.on.pf, pa: o.teamTot.pa - o.on.pa }); if (Math.abs(sw) >= 12) out.push(`${sw > 0 ? 'Key Player' : 'Weak Link'} - team is ${sw > 0 ? 'much better' : 'much worse'} with him on the court (${sw > 0 ? '+' : ''}${f(sw)} per 100)`); }
+    return out.slice(0, 8);
   };
   const boxOf = (g, c) => { const me = side(g, c), op = other(g, c); return { date: g.date, home: g.home.code === c, opp: titleCase(op.name), oppCode: op.code, oppCrest: crests.get(op.code) || null, us: me.score, them: op.score, q: [me.quarters, op.quarters],
     pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0]),
