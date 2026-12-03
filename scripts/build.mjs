@@ -2070,7 +2070,7 @@ const LIVE_CFG = IS_EL ? {
 } : null;
 if (IS_EL) writePage('hapoel-live.html', 'Live — our game', `<div id="live-app"><p class="muted">Connecting to the EuroLeague live feed…</p></div>
 <script type="application/json" id="live-config">${JSON.stringify({ ...LIVE_CFG, us: 'HTA', schedule: upcoming.filter((x) => x.h.code === 'HTA' || x.a.code === 'HTA').slice(0, 6).map((x) => ({ c: Number(x.c), r: x.r, utc: x.utc, ok: x.ok, venue: x.venue ? titleCase(x.venue) : '', h: x.h, a: x.a })) }).replace(/</g, '\\u003c')}</script>`, 'index.html',
-  '', { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script type="module" src="live.js?v=${assetVersion()}"></script>` });
+  '', { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script>window.HTA_STAFF_CFG = ${JSON.stringify({ salt: cfg.internal?.salt, iterations: cfg.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || cfg.internal?.repo || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: '', comp: LEAGUE }).replace(/</g, '\\u003c')};</script><script src="staff.js?v=${assetVersion()}" defer></script><script type="module" src="live.js?v=${assetVersion()}"></script>` });
 if (IS_EL) writePage('live.html', 'Live', `<div id="live-app"><p class="muted">Connecting to the EuroLeague live feed…</p></div>
 <script type="application/json" id="live-config">${JSON.stringify({
   season: cfg.seasonCode,
@@ -4259,7 +4259,7 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
     if (IS_EL) copyFileSync('static/stafftools.js', join(OUT, 'stafftools.js'));
     if (IS_EL) writePage('bench.html', 'Bench mode', `<div id="bn-app"><p class="muted">Loading…</p></div><div id="pts-tags" style="margin-top:16px"></div>`, HOME,
       cover({ kicker: 'Game day · phone', title: 'Bench mode', lede: 'Timeouts, team fouls, fouls to give, player fouls and quick notes — big buttons for the bench. Kept on this phone only.' }),
-      { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script src="bench.js?v=${assetVersion()}" defer></script><script src="ptstags.js?v=${assetVersion()}" defer></script>` });
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="bench.js?v=${assetVersion()}" defer></script><script src="ptstags.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/bench.js', join(OUT, 'bench.js'));
     if (IS_EL) copyFileSync('static/ptstags.js', join(OUT, 'ptstags.js'));
     if (IS_EL) writePage('strategy.html', 'Strategy', `<div id="sg-app"><p class="muted">Loading…</p></div>`, HOME,

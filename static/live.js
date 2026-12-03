@@ -332,7 +332,19 @@ const tagLoad = () => { try { return JSON.parse(localStorage.getItem(tagKey()) |
 const tagSave = (L) => { try { localStorage.setItem(tagKey(), JSON.stringify(L)); } catch { /* full */ } };
 const catLoad = () => { try { const c = JSON.parse(localStorage.getItem('hta-pts-cats') || 'null'); return Array.isArray(c) && c.length ? c : TAG_BASE.slice(); } catch { return TAG_BASE.slice(); } };
 const catSave = (c) => { try { localStorage.setItem('hta-pts-cats', JSON.stringify(c)); } catch { /* full */ } };
-let tagCtx = { q: 0, clock: '' }, tagEdit = false, tagListOpen = false;
+let tagCtx = { q: 0, clock: '' }, tagEdit = false, tagListOpen = false, tagMsg = '';
+async function tagSync(mode) {
+  const S = window.HTAStaff; const k = String(selected);
+  try {
+    const ST = S ? await S.ready() : null;
+    if (!ST) { tagMsg = 'To save for the staff, unlock first (Scouting page) — the tags are still kept on this device.'; return; }
+    if (mode === 'restore') { const r = ST.ptags?.[k]; if (r?.tags?.length) { const mine = tagLoad(), seen = new Set(mine.map((x) => x.at)); tagSave([...mine, ...r.tags.filter((x) => !seen.has(x.at))].sort((a, b) => a.at - b.at)); tagMsg = `✓ Restored ${r.tags.length} tags from the staff copy`; } else tagMsg = 'No staff copy for this game yet.'; return; }
+    tagMsg = 'Saving…';
+    await S.save((pl) => { pl.ptags ||= {}; const old = pl.ptags[k]?.tags || [], seen = new Set(old.map((x) => x.at)); const mine = tagLoad(); const all = [...old.filter((x) => mine.some((y) => y.at === x.at) || !mine.length), ...mine.filter((x) => !seen.has(x.at))]; pl.ptags[k] = { game: selected, tags: mine.length ? mine : all, cats: catLoad(), updatedAt: new Date().toISOString() }; }, `Points-against tags (game ${k})`);
+    tagMsg = `✓ Saved for the staff at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  } catch (e) { tagMsg = 'Not saved: ' + e.message + ' — the tags are still kept on this device.'; }
+}
+function tagBackup() { const blob = new Blob([JSON.stringify({ game: selected, season: CFG.season, tags: tagLoad(), cats: catLoad(), saved: new Date().toISOString() }, null, 1)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `tags-game-${selected}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 function tagPanel() {
   const L = tagLoad(), cats = catLoad(), total = L.reduce((a, x) => a + x.p, 0);
   const qs = [...new Set(L.map((x) => x.q))].sort((a, b) => a - b);
@@ -347,7 +359,11 @@ function tagPanel() {
     el('div', { class: 'hl-tgh' }, el('h3', {}, `How they scored on us — your tags (${total} pts)`), el('span', { class: 'hl-btns' },
       el('button', { type: 'button', class: 'btn ghost small', onclick: () => { const L2 = tagLoad(); L2.pop(); tagSave(L2); redraw(); } }, '↶ Undo'),
       el('button', { type: 'button', class: `btn ghost small${tagEdit ? ' on' : ''}`, onclick: () => { tagEdit = !tagEdit; redraw(); } }, tagEdit ? '✓ Done' : '✎ Categories'),
-      el('button', { type: 'button', class: 'btn ghost small', onclick: () => { const t = tagText(); try { navigator.clipboard.writeText(t); } catch { /* */ } alertBox(t); } }, 'Copy summary'))),
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => { const t = tagText(); try { navigator.clipboard.writeText(t); } catch { /* */ } alertBox(t); } }, 'Copy summary'),
+      el('button', { type: 'button', class: 'btn small', onclick: async () => { tagMsg = 'Saving…'; redraw(); await tagSync('save'); redraw(); } }, '💾 Save for the staff'),
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => tagBackup() }, '⬇ Backup file'),
+      el('button', { type: 'button', class: 'btn ghost small', onclick: async () => { await tagSync('restore'); redraw(); } }, '↺ Restore'))),
+    tagMsg ? el('p', { class: 'im-msg' }, tagMsg) : null,
     el('p', { class: 'muted small' }, 'Tap +2, +3 or +1 (free throws) on the reason for each basket they score. Saved on this device for this game; quarter and clock are recorded from the live feed.'),
     el('div', { class: 'hl-tgl' }, rows),
     tagEdit ? el('form', { class: 'hl-tgadd', onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim().toUpperCase(); if (v && !catLoad().includes(v)) { catSave([...catLoad(), v]); } inp.value = ''; redraw(); } }, inp, el('button', { type: 'submit', class: 'btn small' }, '＋ Add category'), el('button', { type: 'button', class: 'linkish', onclick: () => { catSave(TAG_BASE.slice()); redraw(); } }, 'reset to the 7 defaults')) : null,
@@ -472,7 +488,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
       el('span', { class: 'hl-chip' }, el('small', {}, 'Last 5 min'), el('b', {}, `${last5[0]}–${last5[1]}`)), sinceTo ? el('span', { class: 'hl-chip' }, el('small', {}, 'Since last timeout'), el('b', {}, `${sinceTo[0]}–${sinceTo[1]}`)) : null,
       el('span', { class: `hl-chip ${fO >= 4 ? 'good' : ''}` }, el('small', {}, `${tvO} team fouls`), el('b', {}, String(fO))), el('span', { class: 'hl-chip' }, el('small', {}, `${tvO} timeouts left`), el('b', {}, String(toO)))),
     alerts.length ? el('ul', { class: 'hl-alerts' }, alerts.map(([k, x]) => el('li', { class: k }, x))) : null,
-    (() => { tagCtx = { q, clock: t(h.RemainingPartialTime) || '' }; try { return tagPanel(); } catch { return null; } })(),
+    (() => { const pq = tagCtx.q; tagCtx = { q, clock: t(h.RemainingPartialTime) || '' }; if (pq && q && pq !== q && tagLoad().length) tagSync('save').then(() => { const o = document.getElementById('hl-tags'); if (o) o.replaceWith(tagPanel()); }); try { return tagPanel(); } catch { return null; } })(),
     el('div', { class: 'hl-grid' },
       el('div', { class: 'hl-card' }, el('h3', {}, `${tvU} — on the court`), el('table', { class: 'hl-tab us' }, el('thead', {}, el('tr', {}, head.map((x) => el('th', {}, x)))), el('tbody', {}, on.map(ourRow))),
         el('h4', {}, 'Bench'), el('table', { class: 'hl-tab us small' }, el('tbody', {}, bench.map(ourRow)))),
