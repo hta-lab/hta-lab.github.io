@@ -323,6 +323,22 @@ function usView(h, g, raw, onCourt, log, st, updated) {
   const names = Object.fromEntries([...U.players, ...O.players].map((p) => [p.id, p.name]));
   const recent = plays.filter((p) => !['BP', 'EP', 'EG', 'IN', 'OUT'].includes(p[4])).slice(-8).reverse();
   const awake = (() => { try { return localStorage.getItem('hta-live-awake') === '1'; } catch { return false; } })();
+  // lineups tonight, from the play-by-play (every five that played together, all periods)
+  let stints = null; try { const r = buildStints(g, raw.pbp); if (r.ok) stints = r.periodStints; } catch { /* lineups unavailable */ }
+  const nm = Object.fromEntries([...U.players, ...O.players].map((p) => [p.id, p]));
+  const short = (id) => { const n = nm[id]?.name || String(id); const w = n.split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
+  const mmss = (x) => `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')}`;
+  const unitsOf = (mine) => { const m = new Map(); for (const x of stints || []) { const ids = mine === 'H' ? x.home : x.away, me = mine === 'H' ? g.home.code : g.away.code, op = mine === 'H' ? g.away.code : g.home.code; const k = ids.join(','); const u = m.get(k) || { ids, secs: 0, pf: 0, pa: 0, n: 0 }; u.secs += x.secs; u.pf += x.pts[me]; u.pa += x.pts[op]; u.n++; m.set(k, u); } return [...m.values()].sort((a, b) => b.secs - a.secs); };
+  const ourU = stints ? unitsOf(us) : [], theirU = stints ? unitsOf(us === 'H' ? 'A' : 'H') : [];
+  const cur = stints && stints.length ? stints[stints.length - 1] : null;
+  const curK = cur ? (us === 'H' ? cur.home : cur.away).join(',') : '', curO = cur ? (us === 'H' ? cur.away : cur.home).join(',') : '';
+  const curS = cur ? [cur.pts[U.code], cur.pts[O.code], cur.secs] : null;
+  const luRow = (u, now) => { const d = u.pf - u.pa; return el('tr', { class: now ? 'hl-now' : '' }, el('td', { class: 'hl-lu' }, now ? el('span', { class: 'hl-tag' }, 'ON NOW') : null, u.ids.map(short).join(' · ')), el('td', {}, mmss(u.secs)), el('td', {}, `${u.pf}–${u.pa}`), el('td', { class: d > 0 ? 'pos' : d < 0 ? 'neg' : '' }, el('strong', {}, `${d > 0 ? '+' : ''}${d}`))); };
+  const luTab = (list, ck, n) => el('table', { class: 'hl-tab hl-lus' }, el('thead', {}, el('tr', {}, ['Lineup', 'MIN', 'Score', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, list.slice(0, n).map((u) => luRow(u, st === 'live' && u.ids.join(',') === ck))));
+  const lineups = stints ? el('div', { class: 'hl-card' }, el('h3', {}, 'Lineups tonight'),
+    st === 'live' && curS ? (() => { const tot = ourU.find((u) => u.ids.join(',') === curK); const sg = (x) => `${x > 0 ? '+' : ''}${x}`; return el('p', { class: 'hl-curlu' }, el('b', {}, 'Our five right now: '), `${ourU.length && tot ? tot.ids.map(short).join(' · ') : ''} — since the last change ${mmss(curS[2])}, ${curS[0]}–${curS[1]} (${sg(curS[0] - curS[1])})${tot ? ` · tonight together ${mmss(tot.secs)}, ${tot.pf}–${tot.pa} (${sg(tot.pf - tot.pa)})` : ''}`); })() : null,
+    el('div', { class: 'hl-grid2' }, el('div', {}, el('h4', {}, `${tvU} — every five used`), luTab(ourU, curK, 12)), el('div', {}, el('h4', {}, `${tvO} — their most used fives`), luTab(theirU, curO, 6))),
+    el('p', { class: 'muted small' }, 'Built from the official play-by-play: minutes and score while each five was on the court together.')) : el('div', { class: 'hl-card' }, el('h3', {}, 'Lineups tonight'), el('p', { class: 'muted' }, st === 'live' ? 'Lineups appear after the first substitutions are in the feed.' : 'Lineups appear once the game starts.'));
   return [el('section', { class: `hl ${st === 'live' ? 'is-live' : ''}` },
     el('div', { class: 'hl-top' }, el('a', { href: 'index.html', class: 'lb-back' }, '← Hapoel'), st === 'live' ? el('span', { class: 'live-dot big' }, 'LIVE') : el('span', { class: 'lb-st' }, st === 'final' ? 'FINAL' : 'NOT STARTED'),
       el('span', { class: 'lb-upd' }, `Updated ${updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${st === 'live' ? ' · every 15 s' : ''}`),
@@ -343,6 +359,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
         el('div', { class: 'hl-card' }, el('h3', {}, `${tvO} — on the court`), el('table', { class: 'hl-tab' }, el('thead', {}, el('tr', {}, ['#', 'Player', 'PTS', '3P', 'REB', 'PF'].map((x) => el('th', {}, x)))), el('tbody', {}, oOn.map(theirRow))),
           oTop.length ? [el('h4', {}, 'Watch on their bench'), el('table', { class: 'hl-tab small' }, el('tbody', {}, oTop.map(theirRow)))] : null),
         el('div', { class: 'hl-card' }, el('h3', {}, 'Team numbers'), el('table', { class: 'hl-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', {}, tvU), el('th', {}, tvO))), el('tbody', {}, cmpRows.map(([l, a, b]) => el('tr', {}, el('th', {}, l), el('td', {}, String(a)), el('td', {}, String(b))))))))),
+    lineups,
     recent.length ? el('div', { class: 'hl-card' }, el('h3', {}, 'Last plays'), el('ol', { class: 'hl-plays' }, recent.map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`))))) : null,
     el('p', { class: 'hl-links' }, el('a', { href: `live.html?game=${selected}` }, 'Full game view'), ' · ', el('a', { href: `live.html?game=${selected}&view=half` }, 'Halftime report'), ' · ', el('a', { href: 'bench.html' }, 'Bench mode (manual)')))];
 }
