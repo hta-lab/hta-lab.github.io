@@ -4257,10 +4257,11 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Staff only', title: 'Staff tools', lede: 'Target board, contracts, agents, assignments, tasks, travel, return to play, minutes, development, video requests, draft watch, alumni, sponsors and staff votes — encrypted with the team password and shared with the staff.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="stafftools.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/stafftools.js', join(OUT, 'stafftools.js'));
-    if (IS_EL) writePage('bench.html', 'Bench mode', `<div id="bn-app"><p class="muted">Loading…</p></div>`, HOME,
+    if (IS_EL) writePage('bench.html', 'Bench mode', `<div id="bn-app"><p class="muted">Loading…</p></div><div id="pts-tags" style="margin-top:16px"></div>`, HOME,
       cover({ kicker: 'Game day · phone', title: 'Bench mode', lede: 'Timeouts, team fouls, fouls to give, player fouls and quick notes — big buttons for the bench. Kept on this phone only.' }),
-      { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script src="bench.js?v=${assetVersion()}" defer></script>` });
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script src="bench.js?v=${assetVersion()}" defer></script><script src="ptstags.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/bench.js', join(OUT, 'bench.js'));
+    if (IS_EL) copyFileSync('static/ptstags.js', join(OUT, 'ptstags.js'));
     if (IS_EL) writePage('strategy.html', 'Strategy', `<div id="sg-app"><p class="muted">Loading…</p></div>`, HOME,
       cover({ kicker: 'Staff only', title: 'Strategy', lede: 'Defensive and offensive strategy and special situations for every opponent — fill it in, save it for the staff and download a designed PDF.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="strategy.js?v=${assetVersion()}" defer></script>` });

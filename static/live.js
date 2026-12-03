@@ -332,7 +332,7 @@ const tagLoad = () => { try { return JSON.parse(localStorage.getItem(tagKey()) |
 const tagSave = (L) => { try { localStorage.setItem(tagKey(), JSON.stringify(L)); } catch { /* full */ } };
 const catLoad = () => { try { const c = JSON.parse(localStorage.getItem('hta-pts-cats') || 'null'); return Array.isArray(c) && c.length ? c : TAG_BASE.slice(); } catch { return TAG_BASE.slice(); } };
 const catSave = (c) => { try { localStorage.setItem('hta-pts-cats', JSON.stringify(c)); } catch { /* full */ } };
-let tagCtx = { q: 0, clock: '' }, tagEdit = false;
+let tagCtx = { q: 0, clock: '' }, tagEdit = false, tagListOpen = false;
 function tagPanel() {
   const L = tagLoad(), cats = catLoad(), total = L.reduce((a, x) => a + x.p, 0);
   const qs = [...new Set(L.map((x) => x.q))].sort((a, b) => a - b);
@@ -340,7 +340,7 @@ function tagPanel() {
   const add = (c, p) => { const L2 = tagLoad(); L2.push({ c, p, q: tagCtx.q, k: tagCtx.clock, at: Date.now() }); tagSave(L2); redraw(); };
   const rows = cats.map((c) => { const mine = L.filter((x) => x.c === c), pts = mine.reduce((a, x) => a + x.p, 0); return el('div', { class: 'hl-tg' },
     el('b', {}, c), el('span', { class: 'hl-tgbar' }, el('i', { style: `width:${total ? Math.round(100 * pts / total) : 0}%` })), el('span', { class: 'hl-tgn' }, `${pts} pts · ${mine.length}×`),
-    el('span', { class: 'hl-tgb' }, [2, 3, 1].map((p) => el('button', { type: 'button', class: 'btn small', onclick: () => add(c, p) }, `+${p}`))),
+    el('span', { class: 'hl-tgb' }, [2, 3, 1].map((p) => el('button', { type: 'button', class: 'btn small', onclick: () => add(c, p) }, `+${p}`)), el('button', { type: 'button', class: 'btn ghost small hl-minus', title: 'Remove the last basket in this category', disabled: mine.length ? null : true, onclick: () => { const L2 = tagLoad(); for (let i = L2.length - 1; i >= 0; i--) if (L2[i].c === c) { L2.splice(i, 1); break; } tagSave(L2); redraw(); } }, '−')),
     tagEdit ? el('button', { type: 'button', class: 'linkish', onclick: () => { if (confirmFree(c)) { catSave(catLoad().filter((x) => x !== c)); redraw(); } } }, 'remove') : null); });
   const inp = el('input', { type: 'text', placeholder: 'New category, e.g. POST UP', maxlength: '30' });
   return el('div', { class: 'hl-card hl-tags', id: 'hl-tags' },
@@ -352,7 +352,8 @@ function tagPanel() {
     el('div', { class: 'hl-tgl' }, rows),
     tagEdit ? el('form', { class: 'hl-tgadd', onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim().toUpperCase(); if (v && !catLoad().includes(v)) { catSave([...catLoad(), v]); } inp.value = ''; redraw(); } }, inp, el('button', { type: 'submit', class: 'btn small' }, '＋ Add category'), el('button', { type: 'button', class: 'linkish', onclick: () => { catSave(TAG_BASE.slice()); redraw(); } }, 'reset to the 7 defaults')) : null,
     qs.length > 1 ? el('table', { class: 'hl-cmp hl-tgq' }, el('thead', {}, el('tr', {}, el('th'), qs.map((q) => el('th', {}, q ? (q <= 4 ? 'Q' + q : 'OT' + (q - 4)) : '–')))), el('tbody', {}, cats.filter((c) => L.some((x) => x.c === c)).map((c) => el('tr', {}, el('th', {}, c), qs.map((q) => el('td', {}, String(L.filter((x) => x.c === c && x.q === q).reduce((a, x) => a + x.p, 0)))))))) : null,
-    L.length ? el('p', { class: 'small hl-tglast' }, 'Last: ', L.slice(-5).reverse().map((x) => `${x.c} +${x.p}${x.q ? ` (Q${x.q} ${x.k || ''})` : ''}`).join(' · ')) : null);
+    L.length ? el('details', { class: 'hl-tgall', open: tagListOpen || null, ontoggle: (e) => { tagListOpen = e.target.open; } }, el('summary', {}, `Every tag (${L.length}) — tap ✕ to delete one`), el('ol', {}, L.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => el('li', {}, el('span', {}, `${x.c} +${x.p}${x.q ? ` · Q${x.q} ${x.k || ''}` : ''}`), el('button', { type: 'button', class: 'linkish', 'aria-label': 'Delete', onclick: () => { const L2 = tagLoad(); L2.splice(i, 1); tagSave(L2); redraw(); } }, '✕')))),
+      el('button', { type: 'button', class: 'linkish', onclick: () => { if (window.confirm('Delete all tags of this game?')) { tagSave([]); redraw(); } } }, 'Delete all tags of this game')) : null);
 }
 const confirmFree = () => true;
 function tagText() { const L = tagLoad(), total = L.reduce((a, x) => a + x.p, 0); return `How they scored on us (${total} pts tagged)\n` + catLoad().map((c) => { const m = L.filter((x) => x.c === c); return m.length ? `${c}: ${m.reduce((a, x) => a + x.p, 0)} pts (${m.length})` : null; }).filter(Boolean).join('\n'); }
