@@ -7,6 +7,7 @@ name: Update site
 
 on:
   schedule:
+    - cron: "*/10 12-23 * * *"   # every 10 minutes, 14:00–01:59 Sofia time (winter): every game appears soon after the final buzzer
     - cron: "47 0 * * *"   # 02:47 Sofia time (winter), after the evening games
     - cron: "47 6 * * *"   # 08:47 Sofia time, picks up morning corrections
   push:
