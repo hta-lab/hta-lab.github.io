@@ -275,8 +275,24 @@ function benchView(h, g, raw, onCourt, log, st) {
     recent.length ? el('ol', { class: 'bs-plays' }, recent.map((p) => el('li', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]} · ${p[2] === 'H' ? t(h.TVCodeA) : p[2] === 'A' ? t(h.TVCodeB) : ''} ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]} · ${p[5]}–${p[6]}`))) : null)];
 }
 
+// team and player numbers counted from a list of plays (used by the halftime report and our live page)
+function tally(plays) {
+  const Z = () => ({ pts: 0, fgm2: 0, fga2: 0, fgm3: 0, fga3: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, tov: 0, stl: 0, blk: 0, pf: 0, offTO: 0, second: 0 });
+  const T = { H: Z(), A: Z() }, Q = {}, tag = { H: {}, A: {} };
+  for (const p of plays) {
+    const w = p[2], type = p[4]; if (w !== 'H' && w !== 'A') continue;
+    const o = w === 'H' ? 'A' : 'H', X = T[w];
+    const pts = type === '2FGM' ? 2 : type === '3FGM' ? 3 : type === 'FTM' ? 1 : 0;
+    if (type === '2FGM') { X.fgm2++; X.fga2++; } else if (type === '2FGA') X.fga2++; else if (type === '3FGM') { X.fgm3++; X.fga3++; } else if (type === '3FGA') X.fga3++;
+    else if (type === 'FTM') { X.ftm++; X.fta++; } else if (type === 'FTA') X.fta++; else if (type === 'O') { X.oreb++; tag[w] = { ...tag[w], sc: true }; } else if (type === 'D') { X.dreb++; tag[w] = {}; }
+    else if (type === 'AS') X.ast++; else if (type === 'TO') { X.tov++; tag[o] = { to: true }; } else if (type === 'ST') X.stl++; else if (type === 'FV') X.blk++; else if (type === 'CM' || type === 'OF' || type === 'CMU' || type === 'CMT') X.pf++;
+    if (pts) { X.pts += pts; if (tag[w].to) X.offTO += pts; if (tag[w].sc) X.second += pts; tag[o] = {}; (Q[p[0]] ||= { H: 0, A: 0 })[w] += pts; }
+  }
+  return { T, Q };
+}
+
 // ---------- Our game: one page for the bench, always from Hapoel's side ----------
-let wake = null;
+let wake = null, pbpOpen = false;
 async function keepAwake(on) {
   try { if (on) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener?.('release', () => { wake = null; }); } else { await wake?.release(); wake = null; } } catch { wake = null; }
   try { localStorage.setItem('hta-live-awake', on ? '1' : ''); } catch { /* */ }
@@ -335,7 +351,36 @@ function usView(h, g, raw, onCourt, log, st, updated) {
   const curS = cur ? [cur.pts[U.code], cur.pts[O.code], cur.secs] : null;
   const luRow = (u, now) => { const d = u.pf - u.pa; return el('tr', { class: now ? 'hl-now' : '' }, el('td', { class: 'hl-lu' }, now ? el('span', { class: 'hl-tag' }, 'ON NOW') : null, u.ids.map(short).join(' · ')), el('td', {}, mmss(u.secs)), el('td', {}, `${u.pf}–${u.pa}`), el('td', { class: d > 0 ? 'pos' : d < 0 ? 'neg' : '' }, el('strong', {}, `${d > 0 ? '+' : ''}${d}`))); };
   const luTab = (list, ck, n) => el('table', { class: 'hl-tab hl-lus' }, el('thead', {}, el('tr', {}, ['Lineup', 'MIN', 'Score', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, list.slice(0, n).map((u) => luRow(u, st === 'live' && u.ids.join(',') === ck))));
-  const lineups = stints ? el('div', { class: 'hl-card' }, el('h3', {}, 'Lineups tonight'),
+  // ---- the full report, live: how we score, how they score, ratings, quarters, pairs, shooting, box scores ----
+  const ot = us === 'H' ? 'A' : 'H', TY = tally(plays), A1 = TY.T[us], A2 = TY.T[ot];
+  const fga = (x) => x.fga2 + x.fga3, poss = (x) => fga(x) + 0.44 * x.fta - x.oreb + x.tov;
+  const pct1 = (a, b) => (b ? Math.round(1000 * a / b) / 10 : 0);
+  const shotsAll = (raw.points?.Rows || []).filter((r) => /^[23]FG[AM]$/.test(t(r.ID_ACTION)) && !(Number(r.COORD_X) === -1 && Number(r.COORD_Y) === -1));
+  const zoneStats = (code) => ZONES.map(([k, l]) => { const z = shotsAll.filter((r) => t(r.TEAM) === code && groupOf(zoneOf(Number(r.COORD_X), Number(r.COORD_Y), t(r.ID_ACTION).startsWith('3'))) === k); const m = z.filter((r) => t(r.ID_ACTION).endsWith('M')); return { k, l, m: m.length, a: z.length, pts: m.reduce((s2, r) => s2 + (t(r.ID_ACTION).startsWith('3') ? 3 : 2), 0) }; });
+  const zU = zoneStats(t(h['CodeTeam' + uw]) || U.code), zO = zoneStats(t(h['CodeTeam' + ow]) || O.code);
+  const paint = (zs) => zs.filter((z) => z.k === 'rim' || z.k === 'paint').reduce((a, z) => a + z.pts, 0);
+  const how = (X, zs) => { const tot = X.pts || 1; const rows = [['2-pointers', X.fgm2 * 2, `${X.fgm2}/${X.fga2}`], ['3-pointers', X.fgm3 * 3, `${X.fgm3}/${X.fga3}`], ['Free throws', X.ftm, `${X.ftm}/${X.fta}`], ...(shotsAll.length ? [['In the paint', paint(zs), '']] : []), ['Off turnovers', X.offTO, ''], ['Second chance', X.second, '']]; return el('div', { class: 'hl-how' }, rows.map(([l, v, d], i) => el('div', { class: `hl-hr${i === 3 ? ' sep' : ''}` }, el('span', {}, l), el('span', { class: 'hl-bar' }, el('i', { style: `width:${Math.min(100, Math.round(100 * v / tot))}%` })), el('b', {}, String(v)), el('small', {}, `${Math.round(100 * v / tot)}%${d ? ' · ' + d : ''}`)))); };
+  const fRows = [['Possessions', (x) => Math.round(poss(x)), 0], ['Points per 100 poss.', (x, y) => Math.round(100 * x.pts / Math.max(1, poss(x))), 1], ['Effective FG%', (x) => pct1(x.fgm2 + 1.5 * x.fgm3, fga(x)) + '%', 1], ['Turnover %', (x) => pct1(x.tov, poss(x)) + '%', -1], ['Off. rebound %', (x, y) => pct1(x.oreb, x.oreb + y.dreb) + '%', 1], ['Free-throw rate', (x) => pct1(x.ftm, fga(x)) + '%', 1], ['Assists / made FG', (x) => pct1(x.ast, x.fgm2 + x.fgm3) + '%', 1]];
+  const better = (a, b, dir) => (!dir || parseFloat(a) === parseFloat(b) ? ['', ''] : (parseFloat(a) > parseFloat(b)) === dir > 0 ? ['hl-win', ''] : ['', 'hl-win']);
+  const factors = el('table', { class: 'hl-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', {}, tvU), el('th', {}, tvO))), el('tbody', {}, fRows.map(([l, f, dir]) => { const a = f(A1, A2), b = f(A2, A1), [ca, cb] = better(a, b, dir); return el('tr', {}, el('th', {}, l), el('td', { class: ca }, String(a)), el('td', { class: cb }, String(b))); })));
+  const pers = Object.keys(TY.Q).map(Number).sort((a, b) => a - b);
+  const quarters = el('table', { class: 'hl-cmp hl-q' }, el('thead', {}, el('tr', {}, el('th'), pers.map((n) => el('th', {}, n <= 4 ? 'Q' + n : 'OT' + (n - 4))), el('th', {}, 'Total'))),
+    el('tbody', {}, [[tvU, us], [tvO, ot]].map(([l, w]) => el('tr', {}, el('th', {}, l), pers.map((n) => { const a = TY.Q[n][w], b = TY.Q[n][w === 'H' ? 'A' : 'H']; return el('td', { class: a > b ? 'hl-win' : '' }, String(a)); }), el('td', {}, el('strong', {}, String(w === us ? sU : sO)))))));
+  const fl = plays.length ? flowStats(plays) : null;
+  const flowP = fl ? el('p', { class: 'hl-flow' }, `Lead changes ${fl.leadChanges} · ties ${fl.ties} · our biggest lead +${fl.maxLead[us]} · theirs +${fl.maxLead[ot]} · our best run ${fl.bestRun[us]}–0 · theirs ${fl.bestRun[ot]}–0`) : null;
+  // pairs on the court together (our team)
+  const pairs = new Map();
+  for (const x of stints || []) { const ids = us === 'H' ? x.home : x.away; for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) { const k = ids[i] + ',' + ids[j]; const e = pairs.get(k) || { a: ids[i], b: ids[j], secs: 0, pf: 0, pa: 0 }; e.secs += x.secs; e.pf += x.pts[U.code]; e.pa += x.pts[O.code]; pairs.set(k, e); } }
+  const pl = [...pairs.values()].filter((e) => e.secs >= 180).sort((a, b) => (b.pf - b.pa) - (a.pf - a.pa));
+  const pairT = (list) => el('table', { class: 'hl-tab hl-lus' }, el('thead', {}, el('tr', {}, ['Pair', 'MIN', 'Score', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, list.map((e) => { const d = e.pf - e.pa; return el('tr', {}, el('td', { class: 'hl-lu' }, `${short(e.a)} + ${short(e.b)}`), el('td', {}, mmss(e.secs)), el('td', {}, `${e.pf}–${e.pa}`), el('td', { class: d > 0 ? 'pos' : d < 0 ? 'neg' : '' }, el('strong', {}, `${d > 0 ? '+' : ''}${d}`))); })));
+  const conn = plays.length ? connections(plays) : [];
+  const connL = (w) => el('ol', { class: 'hl-conn' }, conn.filter((c) => c.side === w).slice(0, 5).map((c) => el('li', {}, `${short(c.from)} → ${short(c.to)}`, el('b', {}, ` ${c.n}× · ${c.pts} pts`))));
+  const zoneT2 = el('table', { class: 'hl-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', {}, tvU), el('th', {}, tvO))), el('tbody', {}, ZONES.map(([k, l], i) => { const a = zU[i], b = zO[i]; return el('tr', {}, el('th', {}, l), el('td', {}, a.a ? `${a.m}/${a.a} · ${Math.round(100 * a.m / a.a)}%` : '–'), el('td', {}, b.a ? `${b.m}/${b.a} · ${Math.round(100 * b.m / b.a)}%` : '–')); })));
+  const report = el('div', { class: 'hl-report' },
+    el('nav', { class: 'hl-jump' }, [['hl-how', 'How we score'], ['hl-fac', 'Ratings'], ['hl-qq', 'Quarters'], ['hl-lu', 'Lineups'], ['hl-pairs', 'Pairs'], ['hl-zones', 'Shooting'], ['hl-box', 'Box scores'], ['hl-pbp', 'Play-by-play']].map(([id, l]) => el('a', { href: '#' + id }, l))),
+    el('div', { class: 'hl-grid2', id: 'hl-how' }, el('div', { class: 'hl-card' }, el('h3', {}, `How we score — ${sU}`), how(A1, zU)), el('div', { class: 'hl-card' }, el('h3', {}, `How they score on us — ${sO}`), how(A2, zO))),
+    el('div', { class: 'hl-grid2' }, el('div', { class: 'hl-card', id: 'hl-fac' }, el('h3', {}, 'Ratings & four factors'), factors), el('div', { class: 'hl-card', id: 'hl-qq' }, el('h3', {}, 'Quarter by quarter'), quarters, flowP)));
+  const lineups = stints ? el('div', { class: 'hl-card', id: 'hl-lu' }, el('h3', {}, 'Lineups tonight'),
     st === 'live' && curS ? (() => { const tot = ourU.find((u) => u.ids.join(',') === curK); const sg = (x) => `${x > 0 ? '+' : ''}${x}`; return el('p', { class: 'hl-curlu' }, el('b', {}, 'Our five right now: '), `${ourU.length && tot ? tot.ids.map(short).join(' · ') : ''} — since the last change ${mmss(curS[2])}, ${curS[0]}–${curS[1]} (${sg(curS[0] - curS[1])})${tot ? ` · tonight together ${mmss(tot.secs)}, ${tot.pf}–${tot.pa} (${sg(tot.pf - tot.pa)})` : ''}`); })() : null,
     el('div', { class: 'hl-grid2' }, el('div', {}, el('h4', {}, `${tvU} — every five used`), luTab(ourU, curK, 12)), el('div', {}, el('h4', {}, `${tvO} — their most used fives`), luTab(theirU, curO, 6))),
     el('p', { class: 'muted small' }, 'Built from the official play-by-play: minutes and score while each five was on the court together.')) : el('div', { class: 'hl-card' }, el('h3', {}, 'Lineups tonight'), el('p', { class: 'muted' }, st === 'live' ? 'Lineups appear after the first substitutions are in the feed.' : 'Lineups appear once the game starts.'));
@@ -359,8 +404,14 @@ function usView(h, g, raw, onCourt, log, st, updated) {
         el('div', { class: 'hl-card' }, el('h3', {}, `${tvO} — on the court`), el('table', { class: 'hl-tab' }, el('thead', {}, el('tr', {}, ['#', 'Player', 'PTS', '3P', 'REB', 'PF'].map((x) => el('th', {}, x)))), el('tbody', {}, oOn.map(theirRow))),
           oTop.length ? [el('h4', {}, 'Watch on their bench'), el('table', { class: 'hl-tab small' }, el('tbody', {}, oTop.map(theirRow)))] : null),
         el('div', { class: 'hl-card' }, el('h3', {}, 'Team numbers'), el('table', { class: 'hl-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', {}, tvU), el('th', {}, tvO))), el('tbody', {}, cmpRows.map(([l, a, b]) => el('tr', {}, el('th', {}, l), el('td', {}, String(a)), el('td', {}, String(b))))))))),
+    report,
     lineups,
-    recent.length ? el('div', { class: 'hl-card' }, el('h3', {}, 'Last plays'), el('ol', { class: 'hl-plays' }, recent.map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`))))) : null,
+    el('div', { class: 'hl-grid2', id: 'hl-pairs' }, el('div', { class: 'hl-card' }, el('h3', {}, 'Our pairs on the court'), pl.length ? [el('h4', {}, 'Best together'), pairT(pl.slice(0, 6)), pl.length > 6 ? [el('h4', {}, 'Struggling together'), pairT(pl.slice(-3).reverse())] : null] : el('p', { class: 'muted' }, 'Pairs appear after 3 minutes together on the court.')),
+      el('div', { class: 'hl-card' }, el('h3', {}, 'Best connections (assist → basket)'), el('h4', {}, tvU), connL(us), el('h4', {}, tvO), connL(ot))),
+    el('div', { class: 'hl-card', id: 'hl-zones' }, el('h3', {}, 'Shooting by zone'), shotsAll.length ? zoneT2 : el('p', { class: 'muted' }, 'Shot locations not in the feed yet.')),
+    el('div', { class: 'hl-card', id: 'hl-box' }, el('h3', {}, `Box score — ${titleCase(U.name || tvU)}`), boxTable(U, onCourt), el('h3', { style: 'margin-top:16px' }, `Box score — ${titleCase(O.name || tvO)}`), boxTable(O, onCourt)),
+    recent.length ? el('div', { class: 'hl-card', id: 'hl-pbp' }, el('h3', {}, 'Last plays'), el('ol', { class: 'hl-plays' }, recent.map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`)))),
+      el('details', { class: 'hl-all', open: pbpOpen || null, ontoggle: (e) => { pbpOpen = e.target.open; } }, el('summary', {}, `Whole play-by-play (${plays.length} plays)`), el('ol', { class: 'hl-plays' }, plays.filter((p) => !['BP', 'EP', 'EG', 'IN', 'OUT'].includes(p[4])).slice().reverse().map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`)))))) : null,
     el('p', { class: 'hl-links' }, el('a', { href: `live.html?game=${selected}` }, 'Full game view'), ' · ', el('a', { href: `live.html?game=${selected}&view=half` }, 'Halftime report'), ' · ', el('a', { href: 'bench.html' }, 'Bench mode (manual)')))];
 }
 function usPick() {
