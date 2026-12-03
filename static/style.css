@@ -2086,6 +2086,18 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 
 .hl-cmp tr.hl-subrow th{padding-left:18px!important;font-weight:600;text-transform:none;font-size:12px}
 
+.hl-tags .hl-tgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.hl-tags .hl-tgh h3{margin:0}
+.hl-tgl{display:grid;gap:6px;margin-top:6px}
+.hl-tg{display:grid;grid-template-columns:130px 1fr 92px auto auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #f0f1f4}
+.hl-tg b{font:800 17px/1 var(--display,'Barlow Condensed',sans-serif);letter-spacing:.02em}
+.hl-tgbar{height:12px;background:#eef0f4;border-radius:999px;overflow:hidden}.hl-tgbar i{display:block;height:100%;background:linear-gradient(90deg,#ff5468,#d0021b);border-radius:999px}
+.hl-tgn{font-weight:800;font-variant-numeric:tabular-nums;font-size:14px}
+.hl-tgb{display:flex;gap:6px}.hl-tgb .btn{min-width:48px;min-height:40px;font-size:16px;font-weight:800}
+.hl-tgadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.hl-tgadd input{flex:1;min-width:180px;padding:8px 10px;border:1px solid #d5d8de;border-radius:10px;font:inherit}
+.hl-tgq{margin-top:10px}.hl-tglast{margin:8px 0 0;color:#5b6270}
+.hl-copied{position:fixed;inset:auto 16px 16px auto;z-index:50;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:14px;max-width:360px}.hl-copied pre{margin:0 0 8px;white-space:pre-wrap;font:13px/1.4 Inter,sans-serif}
+@media (max-width:600px){.hl-tg{grid-template-columns:1fr auto;}.hl-tgbar{grid-column:1/-1;order:3}.hl-tgb{grid-column:1/-1}.hl-tgb .btn{flex:1}}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2579,4 +2591,9 @@ html.dark .pg-bfr .v:last-child.w{color:#e8e9ec}
 html.dark .pg-threat em{color:#a4a9b3}
 html.dark .pg-threat s{background:#26272c}
 html.dark .pg-tags span{background:#202126}
+html.dark .hl-tg{border-bottom:1px solid #2c2e34}
+html.dark .hl-tgbar{background:#202126}
+html.dark .hl-tgadd input{border:1px solid #2c2e34}
+html.dark .hl-tglast{color:#a4a9b3}
+html.dark .hl-copied{background:#17181c}
 /* ===== /DARK ===== */

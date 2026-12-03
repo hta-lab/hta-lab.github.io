@@ -325,6 +325,39 @@ function liveExtras(plays, g) {
   return X;
 }
 
+// ---------- How they scored on us: the staff tags each basket by hand (saved on this device, per game) ----------
+const TAG_BASE = ['AVOID', '1 DEFENSE', '1 ON 1', 'OVERHELP', 'CLOSE OUT', 'OREB', 'TRANSITION'];
+const tagKey = () => 'hta-pts-tags:' + CFG.season + ':' + selected;
+const tagLoad = () => { try { return JSON.parse(localStorage.getItem(tagKey()) || '[]'); } catch { return []; } };
+const tagSave = (L) => { try { localStorage.setItem(tagKey(), JSON.stringify(L)); } catch { /* full */ } };
+const catLoad = () => { try { const c = JSON.parse(localStorage.getItem('hta-pts-cats') || 'null'); return Array.isArray(c) && c.length ? c : TAG_BASE.slice(); } catch { return TAG_BASE.slice(); } };
+const catSave = (c) => { try { localStorage.setItem('hta-pts-cats', JSON.stringify(c)); } catch { /* full */ } };
+let tagCtx = { q: 0, clock: '' }, tagEdit = false;
+function tagPanel() {
+  const L = tagLoad(), cats = catLoad(), total = L.reduce((a, x) => a + x.p, 0);
+  const qs = [...new Set(L.map((x) => x.q))].sort((a, b) => a - b);
+  const redraw = () => { const old = document.getElementById('hl-tags'); if (old) old.replaceWith(tagPanel()); };
+  const add = (c, p) => { const L2 = tagLoad(); L2.push({ c, p, q: tagCtx.q, k: tagCtx.clock, at: Date.now() }); tagSave(L2); redraw(); };
+  const rows = cats.map((c) => { const mine = L.filter((x) => x.c === c), pts = mine.reduce((a, x) => a + x.p, 0); return el('div', { class: 'hl-tg' },
+    el('b', {}, c), el('span', { class: 'hl-tgbar' }, el('i', { style: `width:${total ? Math.round(100 * pts / total) : 0}%` })), el('span', { class: 'hl-tgn' }, `${pts} pts · ${mine.length}×`),
+    el('span', { class: 'hl-tgb' }, [2, 3, 1].map((p) => el('button', { type: 'button', class: 'btn small', onclick: () => add(c, p) }, `+${p}`))),
+    tagEdit ? el('button', { type: 'button', class: 'linkish', onclick: () => { if (confirmFree(c)) { catSave(catLoad().filter((x) => x !== c)); redraw(); } } }, 'remove') : null); });
+  const inp = el('input', { type: 'text', placeholder: 'New category, e.g. POST UP', maxlength: '30' });
+  return el('div', { class: 'hl-card hl-tags', id: 'hl-tags' },
+    el('div', { class: 'hl-tgh' }, el('h3', {}, `How they scored on us — your tags (${total} pts)`), el('span', { class: 'hl-btns' },
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => { const L2 = tagLoad(); L2.pop(); tagSave(L2); redraw(); } }, '↶ Undo'),
+      el('button', { type: 'button', class: `btn ghost small${tagEdit ? ' on' : ''}`, onclick: () => { tagEdit = !tagEdit; redraw(); } }, tagEdit ? '✓ Done' : '✎ Categories'),
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => { const t = tagText(); try { navigator.clipboard.writeText(t); } catch { /* */ } alertBox(t); } }, 'Copy summary'))),
+    el('p', { class: 'muted small' }, 'Tap +2, +3 or +1 (free throws) on the reason for each basket they score. Saved on this device for this game; quarter and clock are recorded from the live feed.'),
+    el('div', { class: 'hl-tgl' }, rows),
+    tagEdit ? el('form', { class: 'hl-tgadd', onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim().toUpperCase(); if (v && !catLoad().includes(v)) { catSave([...catLoad(), v]); } inp.value = ''; redraw(); } }, inp, el('button', { type: 'submit', class: 'btn small' }, '＋ Add category'), el('button', { type: 'button', class: 'linkish', onclick: () => { catSave(TAG_BASE.slice()); redraw(); } }, 'reset to the 7 defaults')) : null,
+    qs.length > 1 ? el('table', { class: 'hl-cmp hl-tgq' }, el('thead', {}, el('tr', {}, el('th'), qs.map((q) => el('th', {}, q ? (q <= 4 ? 'Q' + q : 'OT' + (q - 4)) : '–')))), el('tbody', {}, cats.filter((c) => L.some((x) => x.c === c)).map((c) => el('tr', {}, el('th', {}, c), qs.map((q) => el('td', {}, String(L.filter((x) => x.c === c && x.q === q).reduce((a, x) => a + x.p, 0)))))))) : null,
+    L.length ? el('p', { class: 'small hl-tglast' }, 'Last: ', L.slice(-5).reverse().map((x) => `${x.c} +${x.p}${x.q ? ` (Q${x.q} ${x.k || ''})` : ''}`).join(' · ')) : null);
+}
+const confirmFree = () => true;
+function tagText() { const L = tagLoad(), total = L.reduce((a, x) => a + x.p, 0); return `How they scored on us (${total} pts tagged)\n` + catLoad().map((c) => { const m = L.filter((x) => x.c === c); return m.length ? `${c}: ${m.reduce((a, x) => a + x.p, 0)} pts (${m.length})` : null; }).filter(Boolean).join('\n'); }
+function alertBox(t) { const d = el('div', { class: 'hl-copied' }, el('pre', {}, t), el('button', { type: 'button', class: 'btn small', onclick: () => d.remove() }, 'Close')); document.body.append(d); }
+
 // ---------- Our game: one page for the bench, always from Hapoel's side ----------
 let wake = null, pbpOpen = false;
 async function keepAwake(on) {
@@ -438,6 +471,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
       el('span', { class: 'hl-chip' }, el('small', {}, 'Last 5 min'), el('b', {}, `${last5[0]}–${last5[1]}`)), sinceTo ? el('span', { class: 'hl-chip' }, el('small', {}, 'Since last timeout'), el('b', {}, `${sinceTo[0]}–${sinceTo[1]}`)) : null,
       el('span', { class: `hl-chip ${fO >= 4 ? 'good' : ''}` }, el('small', {}, `${tvO} team fouls`), el('b', {}, String(fO))), el('span', { class: 'hl-chip' }, el('small', {}, `${tvO} timeouts left`), el('b', {}, String(toO)))),
     alerts.length ? el('ul', { class: 'hl-alerts' }, alerts.map(([k, x]) => el('li', { class: k }, x))) : null,
+    (() => { tagCtx = { q, clock: t(h.RemainingPartialTime) || '' }; try { return tagPanel(); } catch { return null; } })(),
     el('div', { class: 'hl-grid' },
       el('div', { class: 'hl-card' }, el('h3', {}, `${tvU} — on the court`), el('table', { class: 'hl-tab us' }, el('thead', {}, el('tr', {}, head.map((x) => el('th', {}, x)))), el('tbody', {}, on.map(ourRow))),
         el('h4', {}, 'Bench'), el('table', { class: 'hl-tab us small' }, el('tbody', {}, bench.map(ourRow)))),
