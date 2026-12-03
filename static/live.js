@@ -503,7 +503,8 @@ function usWaiting(x) {
     x ? el('div', { class: 'hl-score' }, el('div', { class: 'hl-t us' }, crest(US, 54), el('b', {}, 'Hapoel')), el('div', { class: 'hl-mid' }, el('span', { class: 'hl-mar' }, homeG ? 'vs' : 'at'), el('span', { class: 'hl-clock' }, cd)), el('div', { class: 'hl-t' }, el('b', {}, titleCase(opp.name || opp.code)), crest(opp.code, 54))) : el('p', { class: 'muted' }, 'No Hapoel EuroLeague game in the schedule right now.'),
     x?.venue ? el('p', { class: 'muted', style: 'text-align:center' }, x.venue) : null,
     el('div', { class: 'hl-prep' }, [['gameday-next.html', 'Game-day pack'], ['strategy.html', 'Strategy'], ['matchup-planner.html', 'Matchup planner'], ['bench.html', 'Bench mode (manual)']].map(([u, l]) => el('a', { class: 'btn ghost', href: u }, l))),
-    el('p', { class: 'muted small', style: 'text-align:center' }, 'EuroLeague games come from the official live feed. For Winner League games there is no live feed — use Bench mode.'));
+    el('p', { class: 'muted small', style: 'text-align:center' }, 'EuroLeague games come from the official live feed. For Winner League games there is no live feed — use Bench mode.'),
+    x ? (() => { tagCtx = { q: 0, clock: '' }; try { return tagPanel(); } catch { return null; } })() : null);
 }
 
 // ---------- Run ----------
