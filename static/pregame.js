@@ -23,7 +23,7 @@
   const mat = (line, m, a) => `${tv(line, m)}-${tv(line, a)}`;
   const posShort = (p) => { const s = String(p || '').toLowerCase(); return s.startsWith('c') ? 'C' : s.startsWith('f') ? 'F' : s.startsWith('g') ? 'G' : ''; };
   const short = (n) => { const w = String(n || '').split(' '); return w.length > 1 ? w.slice(1).join(' ') : n; };
-  const byId = (id) => D.players.find((p) => p.id === id);
+  const byId = (id) => D.players.find((p) => p.id === id) || extras().find((p) => p.id === id);
   const nameNo = (p) => `${p.no ? p.no + ' ' : ''}${esc(p.n)}`;
 
   // depth chart: saved one, else a first guess from positions, assists and height
@@ -83,7 +83,7 @@ ${players ? `<div class="pg-bxr"><b>Players:</b>${players.map((p) => `<label cla
 
   // ---------- page 1: depth chart, leaders, comparison, points per period ----------
   function depthHtml() {
-    const d = depth(), cols = ['PG', 'SG', 'SF', 'PF', 'C'], opts = D.players.filter((p) => p.gp >= 1);
+    const d = depth(), cols = ['PG', 'SG', 'SF', 'PF', 'C'], opts = PL().filter((p) => p.gp >= 1 || p.extra);
     if (edit) return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => `<td><select data-depth="${c}" data-i="${i}"><option value="">—</option>${opts.map((p) => `<option value="${esc(p.id)}"${(d[c] || [])[i] === p.id ? ' selected' : ''}>${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table><p class="pg-hint no-print">Choose up to three players per position. <button type="button" class="linkish" data-autodepth="1">Reset to the automatic guess</button></p>`;
     return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => { const p = byId((d[c] || [])[i]); return `<td>${p ? `${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
   }
@@ -141,12 +141,13 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
     const draft = drafts[p.id] ?? (d != null ? d : auto.join('\n'));
     const FL = CARDL, x = FL ? { ...(FL.get(p.id) || ZL0()) } : p;
     const tiles = [['PTS', f1(pg(x, 'pts'))], ['REB', f1(pg(x, 'reb'))], ['AST', f1(pg(x, 'ast'))], ['3P%', tv(x, 'fga3') ? (100 * tv(x, 'fgm3') / tv(x, 'fga3')).toFixed(1) : '–'], ['MIN', f1(x.min / Math.max(1, x.gp))]];
-    return `<article class="pg-card" data-pid="${esc(p.id)}">
+    const gk = groupOf(p);
+    return `<article class="pg-card${edit ? ' pg-drag' : ''}" data-pid="${esc(p.id)}" data-grpk="${gk}">${edit ? `<div class="pg-ctl no-print"><span class="pg-grip" draggable="true" title="Drag to move">⋮⋮ drag</span><button type="button" data-mv="${esc(p.id)}|-1" title="Move up">↑</button><button type="button" data-mv="${esc(p.id)}|1" title="Move down">↓</button>${gk !== 'X' ? `<button type="button" data-hide="${esc(p.id)}" title="Hide from the report">✕</button>` : ''}${p.extra ? `<button type="button" data-delx="${esc(p.id)}" title="Delete this added player">🗑</button>` : ''}</div>` : ''}
 <div class="pg-left"><div class="pg-ph" data-photo="${esc(p.id)}"><span>${esc(p.no || '')}</span></div>${ST ? `<label class="pg-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(p.id)}" hidden>📷 ${photoState[p.id] || 'Photo'}</label>` : ''}</div>
 <div class="pg-cb">
 <div class="pg-name"><span class="pg-no">${esc(p.no || '')}</span><h4>${esc(p.n)}</h4><span class="pg-chips">${slot ? `<i>${esc(slot)}</i>` : ''}${p.ht ? `<i>${p.ht} cm</i>` : ''}${p.age ? `<i>${p.age} yo</i>` : ''}<i class="r">${role(p)} · ${p.gs}/${p.gp} GS</i></span><span class="pg-threat t${threat(p)}" title="Threat level"><em>Threat</em><s></s><s></s><s></s></span></div>${tags(lines).length ? `<div class="pg-tags">${tags(lines).map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
 <div class="pg-tiles">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${FL ? lineRow(`26-27 ${LG === 'il' ? 'WL' : 'EL'}${secLabel('cards', D.games)}`, x) : ''}${lineRow(`26-27 ${D.comp || 'EuroLeague'}`, p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}</tbody></table></div>
+<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${FL ? lineRow(`26-27 ${LG === 'il' ? 'WL' : 'EL'}${secLabel('cards', D.games)}`, x) : ''}${lineRow(p.lineLabel || (p.extra ? 'Added by the staff' : `26-27 ${D.comp || 'EuroLeague'}`), p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}</tbody></table></div>
 ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)}">${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited role / injuries'], ['X', 'Leave out of the report']].map(([k, l]) => `<option value="${k}"${g === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="pg-ta">Main description <small>one point per line — “Label - text” makes the label bold${d == null ? ' · this is the automatic draft from the numbers' : ''}</small><textarea data-desc="${esc(p.id)}" rows="${Math.max(5, linesOf(draft).length + 1)}">${esc(draft)}</textarea></label>
 <div class="pg-edb"><button type="button" class="btn small" data-savedesc="${esc(p.id)}">Save</button><button type="button" class="btn ghost small" data-autodesc="${esc(p.id)}">＋ Add the automatic points</button>${d != null ? `<button type="button" class="linkish" data-cleardesc="${esc(p.id)}">Clear (back to automatic)</button>` : ''}</div></div>`
@@ -154,15 +155,48 @@ ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)
 </div></article>`;
   }
   let CARDL = null;
+  // ---------- players the staff added by hand (new signings, injured, from another league) ----------
+  const LGNAME = { EL: 'EuroLeague', EC: 'EuroCup', IL: 'Winner League', LBA: 'Serie A', ACB: 'ACB', BBL: 'BBL', GR: 'Greek League', NBL: 'NBL', ABA: 'ABA League', VTB: 'VTB' };
+  let POOLP = null, adding2 = null;
+  const extras = () => (R().extra || []).map((x) => ({ gp: 0, gs: 0, min: 0, t: new Array(D.tk.length).fill(0), b: [], ...x, extra: true }));
+  const PL = () => { const ids = new Set(D.players.map((p) => p.id)); return [...D.players, ...extras().filter((x) => !ids.has(x.id))]; };
+  async function loadPool() { if (POOLP) return POOLP; try { POOLP = (await (await fetch('scouting-pool.json', { cache: 'no-store' })).json()).players; } catch { POOLP = []; } return POOLP; }
+  function fromPoolRow(r) {
+    const K2 = ['src', 'pid', 'name', 'team', 'teamName', 'pos', 'height', 'age', 'nat', 'gp', 'mpg', 'ppg', 'rpg', 'apg', 'spg', 'bpg', 'tpg', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'ts', 'usg', 'pir', 'orpg', 'drpg', 'crest'];
+    const o = Object.fromEntries(K2.map((k, i) => [k, r[i]])), g = o.gp || 0, t = new Array(D.tk.length).fill(0);
+    const put2 = (k, v) => { if (K[k] != null) t[K[k]] = Math.round((v || 0) * 10) / 10; };
+    put2('pts', o.ppg * g); put2('fgm2', o.fgm2); put2('fga2', o.fga2); put2('fgm3', o.fgm3); put2('fga3', o.fga3); put2('ftm', o.ftm); put2('fta', o.fta); put2('oreb', (o.orpg || 0) * g); put2('dreb', (o.drpg || 0) * g); put2('reb', o.rpg * g); put2('ast', o.apg * g); put2('stl', o.spg * g); put2('tov', o.tpg * g); put2('blk', o.bpg * g);
+    return { id: o.src + '_' + o.pid, n: o.name, no: '', pos: o.pos || '', ht: o.height || null, age: o.age || null, gp: g, gs: 0, min: (o.mpg || 0) * g, t, lineLabel: `26-27 ${LGNAME[o.src] || o.src} (${o.teamName})` };
+  }
+  function addPanel() {
+    if (!adding2) return '';
+    const q = norm(adding2.q || ''), L = q.length >= 2 && POOLP ? POOLP.filter((r) => norm(r[2] + ' ' + r[4]).includes(q)).slice(0, 12) : [];
+    return `<div class="pg-boxed pg-addp no-print"><div class="pg-bxr"><b>Add a player</b> <button type="button" class="linkish" data-addclose="1">close</button></div>
+<div class="pg-bxr"><input type="search" data-addq="1" placeholder="Search any player on the site (all leagues)…" value="${esc(adding2.q || '')}" style="flex:1;min-width:240px"></div>
+${L.length ? `<div class="pg-glist">${L.map((r) => `<button type="button" class="pg-pchk on" data-addpool="${esc(r[0])}|${esc(r[1])}">＋ ${esc(r[2])} <span class="muted">· ${esc(r[4])} · ${esc(LGNAME[r[0]] || r[0])}</span></button>`).join('')}</div>` : (q.length >= 2 ? '<p class="muted small" style="margin:0">Not on the site — add him by hand below.</p>' : '')}
+<div class="pg-bxr"><b>Or by hand:</b><input data-addf="n" placeholder="Name" value="${esc(adding2.n || '')}"><input data-addf="no" placeholder="#" size="3" value="${esc(adding2.no || '')}"><select data-addf="g">${[['G', 'Guard'], ['F', 'Forward'], ['C', 'Center'], ['L', 'Limited role / injury']].map(([k, l]) => `<option value="${k}"${(adding2.g || 'G') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><input data-addf="ht" placeholder="Height cm" size="7" value="${esc(adding2.ht || '')}"><input data-addf="age" placeholder="Age" size="4" value="${esc(adding2.age || '')}"><button type="button" class="btn small" data-addman="1">Add</button></div></div>`;
+  }
+  // order inside each group: saved order first, then by minutes
+  const ordIdx = (k, id) => { const o = R().order?.[k] || []; const i = o.indexOf(id); return i < 0 ? 1e6 : i; };
+  function moveTo(id, k, beforeId) {
+    return put((o) => {
+      const order = { ...(o.order || {}) }, grp = { ...(o.grp || {}) };
+      for (const g of Object.keys(order)) order[g] = order[g].filter((x) => x !== id);
+      const cur = PL().filter((p) => p.id !== id && groupOf(p) === k).sort((a, b) => ordIdx(k, a.id) - ordIdx(k, b.id) || b.min - a.min).map((p) => p.id);
+      const at = beforeId ? cur.indexOf(beforeId) : -1; cur.splice(at < 0 ? cur.length : at, 0, id);
+      order[k] = cur; grp[id] = k;
+      return { ...o, order, grp };
+    }, `Player order: ${D.name}`);
+  }
   function groupPages() {
     CARDL = secLines('cards');
     const order = [['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited Role/Injuries']];
     const pages = [];
     for (const [k, l] of order) {
-      const L = D.players.filter((p) => groupOf(p) === k).sort((a, b) => b.min - a.min);
-      for (let i = 0; i < L.length; i += 4) pages.push(page(i ? `${l} (cont.)` : l, (k === 'G' && !i ? secEditor('cards', { note: 'Games for the numbers on every player card (the season line stays under it).' }) : '') + L.slice(i, i + 4).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k));
+      const L = PL().filter((p) => groupOf(p) === k).sort((a, b) => ordIdx(k, a.id) - ordIdx(k, b.id) || b.min - a.min);
+      for (let i = 0; i < L.length; i += 4) pages.push(page(i ? `${l} (cont.)` : l, (k === 'G' && !i ? secEditor('cards', { note: 'Games for the numbers on every player card (the season line stays under it).' }) + (edit ? `<div class="pg-bxr no-print" style="margin:4px 0 10px"><button type="button" class="btn small" data-addopen="1">＋ Add a player</button><span class="muted small">Drag a card by ⋮⋮ (or use ↑ ↓) to change the order or move it to another group · ✕ hides a player from the report</span></div>${addPanel()}` : '') : '') + L.slice(i, i + 4).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k));
     }
-    if (edit) { const X = D.players.filter((p) => groupOf(p) === 'X'); if (X.length) pages.push(`<section class="pg-page no-print"><h3 class="pg-title">Left out of the report</h3>${X.map(card).join('')}</section>`); }
+    if (edit) { const X = PL().filter((p) => groupOf(p) === 'X'); if (X.length) pages.push(`<section class="pg-page no-print"><h3 class="pg-title">Hidden from the report</h3><p class="muted small">Choose a group on a card to bring the player back.</p>${X.map(card).join('')}</section>`); }
     return pages.join('');
   }
 
@@ -354,7 +388,7 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
   }
 
   // ---------- events ----------
-  app.addEventListener('input', (e) => { const d = e.target.dataset; if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
+  app.addEventListener('input', (e) => { const d = e.target.dataset; if (d.addq != null && adding2) { adding2.q = e.target.value; render(); const n = app.querySelector('[data-addq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; } if (d.addf && adding2) { adding2[d.addf] = e.target.value; return; } if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { load(e.target.value); return; }
@@ -371,6 +405,13 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
   });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.addopen) { adding2 = { q: '', g: 'G' }; loadPool().then(() => { render(); app.querySelector('[data-addq]')?.focus(); }); return; }
+    if (d.addclose) { adding2 = null; render(); return; }
+    if (d.addpool) { const [src, pid] = d.addpool.split('|'), r = (POOLP || []).find((x) => x[0] === src && String(x[1]) === pid); if (!r) return; const x = fromPoolRow(r); const ps = posShort(x.pos) || 'G'; adding2 = null; put((o) => ({ ...o, extra: [...(o.extra || []).filter((y) => y.id !== x.id), x], grp: { ...(o.grp || {}), [x.id]: ps } }), `Added ${x.n}: ${D.name}`); return; }
+    if (d.addman) { const a = adding2 || {}; if (!String(a.n || '').trim()) return; const id = 'M_' + Date.now().toString(36); const x = { id, n: a.n.trim(), no: (a.no || '').trim(), pos: { G: 'Guard', F: 'Forward', C: 'Center', L: '' }[a.g || 'G'], ht: a.ht ? +a.ht : null, age: a.age ? +a.age : null }; adding2 = null; put((o) => ({ ...o, extra: [...(o.extra || []), x], grp: { ...(o.grp || {}), [id]: a.g || 'G' } }), `Added ${x.n}: ${D.name}`); return; }
+    if (d.hide) { const id = d.hide; put((o) => ({ ...o, grp: { ...(o.grp || {}), [id]: 'X' } }), `Hid a player: ${D.name}`); return; }
+    if (d.delx) { const id = d.delx; if (!window.confirm('Delete this added player from the report?')) return; put((o) => { const g = { ...(o.grp || {}) }; delete g[id]; const desc = { ...(o.desc || {}) }; delete desc[id]; return { ...o, extra: (o.extra || []).filter((y) => y.id !== id), grp: g, desc }; }); return; }
+    if (d.mv) { const [id, dir] = d.mv.split('|'), p = byId(id); if (!p) return; const k = groupOf(p); const L = PL().filter((q) => groupOf(q) === k).sort((a, b) => ordIdx(k, a.id) - ordIdx(k, b.id) || b.min - a.min).map((q) => q.id); const i = L.indexOf(id), j = i + +dir; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; put((o) => ({ ...o, order: { ...(o.order || {}), [k]: L } }), `Player order: ${D.name}`); return; }
     if (d.lg) { if (d.lg !== LG) { LG = d.lg; edit = false; boot(true); } return; }
     if (d.edit) { edit = !edit; drafts = {}; msg = ''; render(); }
     else if (d.print) window.print();
@@ -389,6 +430,12 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     else if (d.editbox) { edit = true; drafts = {}; render(); app.querySelector(d.editbox === 'o' ? '#pg-box' : '#pg-hbox')?.scrollIntoView(); }
     else if (d.vgall || d.vgnone || d.vgh) { const [w, i, hk] = (d.vgall || d.vgnone || d.vgh).split('|'), key = w === 'o' ? 'boxViews' : 'hapViews', list = w === 'o' ? D.games : D.hap.games; put((o) => { const vs = [...(o[key] || ['all'])].map(nv); vs[+i] = { ...vs[+i], g: d.vgnone ? [] : list.filter((g) => !hk || (hk === 'h' ? g.home : !g.home)).map((g) => g.c) }; return { ...o, [key]: vs }; }); }
   });
+
+  let dragId = null;
+  app.addEventListener('dragstart', (e) => { const g0 = e.target.closest?.('.pg-grip'); const a = g0?.closest('.pg-card'); if (!a) return; dragId = a.dataset.pid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch { /* */ } a.classList.add('dragging'); });
+  app.addEventListener('dragend', (e) => { app.querySelectorAll('.dragging').forEach((x) => x.classList.remove('dragging')); app.querySelectorAll('.drop-before').forEach((x) => x.classList.remove('drop-before')); });
+  app.addEventListener('dragover', (e) => { if (!dragId) return; const a = e.target.closest('.pg-card.pg-drag'); if (!a || a.dataset.pid === dragId) return; e.preventDefault(); app.querySelectorAll('.drop-before').forEach((x) => x.classList.remove('drop-before')); a.classList.add('drop-before'); });
+  app.addEventListener('drop', (e) => { if (!dragId) return; const a = e.target.closest('.pg-card.pg-drag'); const id = dragId; dragId = null; if (!a || a.dataset.pid === id) return; e.preventDefault(); moveTo(id, a.dataset.grpk === 'X' ? 'X' : a.dataset.grpk, a.dataset.pid); });
 
   async function load(c) {
     code = c; drafts = {}; msg = ''; app.querySelector('.pg-page') && (app.style.opacity = '.5');
