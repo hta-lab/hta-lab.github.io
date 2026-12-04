@@ -2152,6 +2152,8 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
   #pg-doc.pg-free .pg-page{outline:0}
 }
 
+.pg-line tr.pg-combo th,.pg-line tr.pg-combo td{background:#fff1f2;font-weight:800;color:#8f0013;border-top:2px solid #d0021b}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2663,4 +2665,5 @@ html.dark .pg-sectools textarea{border:1px solid #2c2e34}
 html.dark .pg-snote{background:#202126;color:#e8e9ec}
 html.dark .pg-freebar{background:#17181c}
 html.dark .pg-freebar.on{background:#202126}
+html.dark .pg-line tr.pg-combo th,html.dark .pg-line tr.pg-combo td{background:#202126}
 /* ===== /DARK ===== */
