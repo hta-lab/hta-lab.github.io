@@ -10,7 +10,7 @@
   const f1 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1));
   const pc = (m, a) => (a ? (100 * m / a).toFixed(1) + '%' : '-');
   const K = {}; // index of the stat keys
-  let IDX = null, D = null, S = null, ST = null, code = '', edit = false, msg = '', importing = false, importText = '', drafts = {}, photoState = {};
+  let free = false, freeT = 0, showSnap = true, IDX = null, D = null, S = null, ST = null, code = '', edit = false, msg = '', importing = false, importText = '', drafts = {}, photoState = {};
   const PHOTOS = {};
   let LG = new URLSearchParams(location.search).get('lg') === 'il' ? 'il' : 'el';
   const BASE = () => (LG === 'il' ? 'il/pregame/' : 'pregame/'), RK = () => (LG === 'il' ? 'il:' + code : code), PH = () => (LG === 'il' ? 'IL_' : 'EL_');
@@ -55,7 +55,21 @@
     return `<header class="pg-head"><span class="pg-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div><h2>${esc(title)}</h2><p>Hapoel Tel Aviv vs. ${esc(D.name)}${n ? ' | ' + esc(when()) : ''}</p></div><span class="pg-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></header>`;
   }
   const SECNO = { 'pg-depth': '01', 'pg-team': '02', 'pg-G': '03', 'pg-box': '04', 'pg-hbox': '04', 'pg-shots': '05', 'pg-last': '06' };
-  const page = (title, body, cls = '', id = '') => `<section class="pg-page ${cls}"${id ? ` id="${id}"` : ''}>${head()}${title ? `<h3 class="pg-title">${SECNO[id] ? `<small>${SECNO[id]}</small>` : ''}<span>${esc(title)}</span></h3>` : ''}${body}</section>`;
+  let SEEN = new Set();
+  const SECNAMES = { 'pg-depth': 'Depth chart page', 'pg-team': 'Team stats page', 'pg-G': 'Guards', 'pg-F': 'Forwards', 'pg-C': 'Centers', 'pg-L': 'Limited role', 'pg-box': 'Opponent box scores', 'pg-hbox': 'Hapoel box scores', 'pg-shots': 'Shot charts', 'pg-games': 'Games in full' };
+  function secTools(key, title, hidden) {
+    const r = R(), t = drafts['t:' + key] ?? r.titles?.[key] ?? '', n = drafts['n:' + key] ?? r.secNote?.[key] ?? '';
+    return `<div class="pg-sectools no-print"><div class="pg-str"><b>✎ ${esc(SECNAMES[key] || 'Section')}</b><input data-sectitle="${key}" value="${esc(t)}" placeholder="${esc(title || 'Title')}" aria-label="Section title"><button type="button" class="btn small" data-savesec="${key}">Save</button>${t || n ? `<button type="button" class="btn ghost small" data-resetsec="${key}">Reset</button>` : ''}<button type="button" class="btn ghost small" data-togsec="${key}">${hidden ? '👁 Show in report' : '✕ Hide section'}</button></div><textarea data-secnote="${key}" rows="${Math.max(2, linesOf(n).length + 1)}" placeholder="Your note for this section — printed in a box under the title (optional)">${esc(n)}</textarea></div>`;
+  }
+  const page = (title, body, cls = '', id = '', key = id) => {
+    const r = R(), hidden = !!key && (r.hideSec || []).includes(key), first = !!key && !SEEN.has(key);
+    if (key) SEEN.add(key);
+    if (hidden && !edit) return '';
+    const t0 = key ? r.titles?.[key] : '', t = t0 ? (/\(cont\.\)$/.test(title) ? t0 + ' (cont.)' : t0) : title;
+    const note = first && key ? r.secNote?.[key] : '';
+    const no = SECNO[key] && first ? `<small>${SECNO[key]}</small>` : '';
+    return `<section class="pg-page ${cls}${hidden ? ' pg-secoff no-print' : ''}"${id ? ` id="${id}"` : ''}>${head()}${edit && ST && first && key ? secTools(key, title, hidden) : ''}${t ? `<h3 class="pg-title">${no}<span>${esc(t)}</span></h3>` : ''}${note ? `<div class="pg-snote">${linesOf(note).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}${hidden ? '<p class="pg-offmsg">Hidden — not in the PDF. Click “Show in report” to bring it back.</p>' : body}</section>`;
+  };
 
   // ---------- per-section choice of games and players (saved with the report) ----------
   const SECMODES = { all: 'All games', h: 'Home games', a: 'Away games', w: 'Wins', l: 'Losses', l5: 'Last 5 games', l3: 'Last 3 games', pick: 'Games I choose' };
@@ -85,7 +99,8 @@ ${players ? `<div class="pg-bxr"><b>Players:</b>${players.map((p) => `<label cla
   function depthHtml() {
     const d = depth(), cols = ['PG', 'SG', 'SF', 'PF', 'C'], opts = PL().filter((p) => p.gp >= 1 || p.extra);
     if (edit) return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => `<td><select data-depth="${c}" data-i="${i}"><option value="">—</option>${opts.map((p) => `<option value="${esc(p.id)}"${(d[c] || [])[i] === p.id ? ' selected' : ''}>${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table><p class="pg-hint no-print">Choose up to three players per position. <button type="button" class="linkish" data-autodepth="1">Reset to the automatic guess</button></p>`;
-    return `<table class="pg-depth"><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr>${cols.map((c) => { const p = byId((d[c] || [])[i]); return `<td>${p ? `${p.no ? '#' + esc(p.no) + ' ' : ''}${esc(p.n)}` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    const cell = (p) => { if (!p) return '<td class="e"></td>'; const pp = p.gp ? pg(p, 'pts') : null, mm = p.gp ? p.min / p.gp : null; return `<td><div class="pg-dp">${p.no ? `<b>${esc(p.no)}</b>` : '<b>–</b>'}<span><em>${esc(p.n)}</em>${pp != null ? `<small>${f1(pp)} PTS · ${Math.round(mm)} MIN</small>` : ''}</span></div></td>`; };
+    return `<table class="pg-depth pg-depthv"><thead><tr><th class="rk"></th>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${[0, 1, 2].map((i) => `<tr><th class="rk">${['1st', '2nd', '3rd'][i]}</th>${cols.map((c) => cell(byId((d[c] || [])[i]))).join('')}</tr>`).join('')}</tbody></table>`;
   }
   function leaders() {
     const FL = secLines('lead'), hide = secHide('lead');
@@ -194,7 +209,7 @@ ${L.length ? `<div class="pg-glist">${L.map((r) => `<button type="button" class=
     const pages = [];
     for (const [k, l] of order) {
       const L = PL().filter((p) => groupOf(p) === k).sort((a, b) => ordIdx(k, a.id) - ordIdx(k, b.id) || b.min - a.min);
-      for (let i = 0; i < L.length; i += 4) pages.push(page(i ? `${l} (cont.)` : l, (k === 'G' && !i ? secEditor('cards', { note: 'Games for the numbers on every player card (the season line stays under it).' }) + (edit ? `<div class="pg-bxr no-print" style="margin:4px 0 10px"><button type="button" class="btn small" data-addopen="1">＋ Add a player</button><span class="muted small">Drag a card by ⋮⋮ (or use ↑ ↓) to change the order or move it to another group · ✕ hides a player from the report</span></div>${addPanel()}` : '') : '') + L.slice(i, i + 4).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k));
+      for (let i = 0; i < L.length; i += 4) pages.push(page(i ? `${l} (cont.)` : l, (k === 'G' && !i ? secEditor('cards', { note: 'Games for the numbers on every player card (the season line stays under it).' }) + (edit ? `<div class="pg-bxr no-print" style="margin:4px 0 10px"><button type="button" class="btn small" data-addopen="1">＋ Add a player</button><span class="muted small">Drag a card by ⋮⋮ (or use ↑ ↓) to change the order or move it to another group · ✕ hides a player from the report</span></div>${addPanel()}` : '') : '') + L.slice(i, i + 4).map(card).join(''), 'pg-players', i ? '' : 'pg-' + k, 'pg-' + k));
     }
     if (edit) { const X = PL().filter((p) => groupOf(p) === 'X'); if (X.length) pages.push(`<section class="pg-page no-print"><h3 class="pg-title">Hidden from the report</h3><p class="muted small">Choose a group on a card to bring the player back.</p>${X.map(card).join('')}</section>`); }
     return pages.join('');
@@ -262,7 +277,7 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
     const hide = secHide('shots'), ed = secEditor('shots', { games: false, players: D.players.filter((p) => p.shots), note: 'Shot charts are the whole season (the shot locations are not split by game here).' });
     const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X' && !hide.has(p.id)).sort((a, b) => b.shots.a - a.shots.a);
     const out = [];
-    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : `Shot charts — ${D.comp || 'EuroLeague'}`, `${i ? '' : ed}<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots'));
+    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : `Shot charts — ${D.comp || 'EuroLeague'}`, `${i ? '' : ed}<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots', 'pg-shots'));
     return out.join('');
   }
 
@@ -292,8 +307,36 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
   const tags = (lines) => lines.map((l) => (l.replace(/^[-•·*]\s*/, '').match(/^(.{2,30}?)\s+[-–—]\s+/) || [])[1]).filter(Boolean).slice(0, 5);
 
   // ---------- the whole report ----------
+  // ---------- "type anywhere": the printed report itself is editable; kept on this device ----------
+  const FK = () => `hta-pg-free:${LG}:${RK()}`;
+  function getSnap() { try { return JSON.parse(localStorage.getItem(FK()) || 'null'); } catch { return null; } }
+  function saveFree() {
+    const doc = app.querySelector('#pg-doc'); if (!doc) return;
+    const c = doc.cloneNode(true);
+    c.removeAttribute('contenteditable');
+    c.querySelectorAll('[data-photo].has').forEach((e) => { e.classList.remove('has'); delete e.dataset.done; e.replaceChildren(); });
+    try { localStorage.setItem(FK(), JSON.stringify({ html: c.innerHTML, at: Date.now(), up: D.updated })); const n = app.querySelector('.pg-freest'); if (n) n.textContent = '✓ Kept on this device ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+    catch { const n = app.querySelector('.pg-freest'); if (n) n.textContent = 'Could not keep the changes (browser storage is full)'; }
+  }
+  function freeTop() {
+    const sn = getSnap(); if (!sn && !free) return '';
+    const t = sn ? new Date(sn.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const stale = sn && R().updatedAt && new Date(R().updatedAt).getTime() > sn.at;
+    if (edit) return sn ? `<div class="pg-freebar no-print"><b>Your typed changes (${esc(t)}) are hidden while you edit.</b> They come back when you click “Done editing”.</div>` : '';
+    return `<div class="pg-freebar no-print${free ? ' on' : ''}">${free ? '<b>✏️ Typing mode — click any text, number or title in the report and type. Changes are kept on this device automatically.</b>' : sn && showSnap ? `<b>This report shows your typed changes (${esc(t)}).</b>` : sn ? '<b>Showing the clean report (your typed changes are kept).</b>' : ''}
+<span class="pg-freest muted small"></span>${stale ? '<span class="pg-warn small">You changed the report settings after typing — discard the typed changes to see them.</span>' : ''}
+${sn && !free ? `<button type="button" class="btn ghost small" data-snaptog="1">${showSnap ? 'Show clean report' : 'Show my typed changes'}</button>` : ''}${sn ? '<button type="button" class="btn ghost small" data-freediscard="1">Discard typed changes</button>' : ''}</div>`;
+  }
+  function afterRender() {
+    const doc = app.querySelector('#pg-doc'); if (!doc || edit) return;
+    const sn = getSnap();
+    if (sn && (showSnap || free)) doc.innerHTML = sn.html;
+    if (free) { doc.setAttribute('contenteditable', 'true'); doc.setAttribute('spellcheck', 'false'); doc.classList.add('pg-free'); doc.querySelectorAll('button,input,select,textarea,.pg-grip').forEach((x) => x.setAttribute('contenteditable', 'false')); }
+  }
+
   function render() {
     if (!D) return;
+    SEEN = new Set();
     const r = R();
     const notes = edit
       ? `<label class="pg-ta no-print">Keys to the game (shown on page 1) <textarea data-keys="1" rows="4" placeholder="One key per line">${esc(drafts.__keys ?? r.keys ?? '')}</textarea></label><div class="pg-edb no-print"><button type="button" class="btn small" data-savekeys="1">Save keys</button></div>`
@@ -303,10 +346,12 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
 <label>Opponent <select data-team="1">${IDX.teams.map(([c, n, , u]) => `<option value="${esc(c)}"${c === code ? ' selected' : ''}>${esc(n)}${u ? ' — ' + new Date(u).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</option>`).join('')}</select></label>
 ${ST ? `<button type="button" class="btn${edit ? '' : ' ghost'}" data-edit="1" aria-pressed="${edit}">${edit ? '✓ Done editing' : '✎ Edit'}</button>` : '<span class="muted small">Unlock (Scouting page) to write descriptions.</span>'}
 ${ST ? '<button type="button" class="btn ghost" data-import="1">Import descriptions</button>' : ''}
+${!edit ? `<button type="button" class="btn${free ? '' : ' ghost'}" data-free="1" aria-pressed="${free}" title="Click any text in the report and type over it">${free ? '✓ Done typing' : '✏️ Type anywhere'}</button>` : ''}
 <button type="button" class="btn ghost" data-print="1">Print / Save PDF</button>
 <span class="muted small">Numbers updated ${esc(D.updated)}${r.updatedAt ? ` · your scouting saved ${esc(new Date(r.updatedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : ''}</span>${msg ? `<span class="im-msg">${esc(msg)}</span>` : ''}</div>
 ${importing ? `<div class="im-edit no-print"><h3>Import descriptions</h3><p class="muted small">Paste text copied from an earlier report (PDF or Word). Every player heading like “#13•Darius Thompson•PG…” followed by its points is matched to his card. Players not found are listed after the import.</p><textarea data-imp="1" rows="10" style="width:100%">${esc(importText)}</textarea><div class="im-eb"><button type="button" class="btn" data-doimport="1">Import</button><button type="button" class="btn ghost" data-import="1">Cancel</button></div></div>` : ''}
 ${edit && ST ? `<div class="im-edit no-print"><label>Report title <input data-title="1" value="${esc(drafts.__title ?? r.title ?? '')}" placeholder="Hapoel Tel Aviv vs … - EuroLeague Round … (Home)" style="width:100%"></label><div class="im-eb"><button type="button" class="btn small" data-savetitle="1">Save title</button></div></div>` : ''}
+${freeTop()}<div id="pg-doc">
 ${hero()}
 ${cover()}
 ${page(`Depth Chart - ${D.name} 2026/27`, depthHtml() + pfHtml() + notes + leaders() + compareHtml() + periodsHtml(), 'pg-first', 'pg-depth')}
@@ -316,7 +361,8 @@ ${page('', boxPage('o'), '', 'pg-box')}
 ${page('', boxPage('h'), '', 'pg-hbox')}
 ${shotsPages()}
 ${edit ? `<section class="pg-page no-print" id="pg-last"><h3 class="pg-title"><span>${esc(D.name)} — games in the report</span></h3>${gamesPicker()}</section>` : ''}
-${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `${D.name} — games`, gameBox(b), 'pg-gamepage', i || edit ? '' : 'pg-last')).join('')}`;
+${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `${D.name} — games`, gameBox(b), 'pg-gamepage', i || edit ? '' : 'pg-last', 'pg-games')).join('')}</div>`;
+    afterRender();
     loadPhotos();
   }
 
@@ -388,7 +434,7 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
   }
 
   // ---------- events ----------
-  app.addEventListener('input', (e) => { const d = e.target.dataset; if (d.addq != null && adding2) { adding2.q = e.target.value; render(); const n = app.querySelector('[data-addq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; } if (d.addf && adding2) { adding2[d.addf] = e.target.value; return; } if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
+  app.addEventListener('input', (e) => { if (free && e.target.closest?.('#pg-doc')) { clearTimeout(freeT); freeT = setTimeout(saveFree, 500); return; } const d = e.target.dataset; if (d.sectitle) { drafts['t:' + d.sectitle] = e.target.value; return; } if (d.secnote) { drafts['n:' + d.secnote] = e.target.value; return; } if (d.addq != null && adding2) { adding2.q = e.target.value; render(); const n = app.querySelector('[data-addq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; } if (d.addf && adding2) { adding2[d.addf] = e.target.value; return; } if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { load(e.target.value); return; }
@@ -412,8 +458,15 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     if (d.hide) { const id = d.hide; put((o) => ({ ...o, grp: { ...(o.grp || {}), [id]: 'X' } }), `Hid a player: ${D.name}`); return; }
     if (d.delx) { const id = d.delx; if (!window.confirm('Delete this added player from the report?')) return; put((o) => { const g = { ...(o.grp || {}) }; delete g[id]; const desc = { ...(o.desc || {}) }; delete desc[id]; return { ...o, extra: (o.extra || []).filter((y) => y.id !== id), grp: g, desc }; }); return; }
     if (d.mv) { const [id, dir] = d.mv.split('|'), p = byId(id); if (!p) return; const k = groupOf(p); const L = PL().filter((q) => groupOf(q) === k).sort((a, b) => ordIdx(k, a.id) - ordIdx(k, b.id) || b.min - a.min).map((q) => q.id); const i = L.indexOf(id), j = i + +dir; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; put((o) => ({ ...o, order: { ...(o.order || {}), [k]: L } }), `Player order: ${D.name}`); return; }
+    if (d.free) { if (free) { clearTimeout(freeT); saveFree(); } free = !free; showSnap = true; render(); if (free) app.querySelector('#pg-doc .pg-title')?.scrollIntoView({ block: 'center' }); return; }
+    if (d.snaptog) { showSnap = !showSnap; render(); return; }
+    if (d.freediscard) { if (!window.confirm('Discard everything you typed in the report on this device?')) return; try { localStorage.removeItem(FK()); } catch { /* */ } free = false; render(); return; }
+    if (free && b.closest('#pg-doc')) return;
+    if (d.savesec) { const k = d.savesec, t = (drafts['t:' + k] ?? app.querySelector(`[data-sectitle="${k}"]`)?.value ?? '').trim(), n = (drafts['n:' + k] ?? app.querySelector(`[data-secnote="${k}"]`)?.value ?? '').trim(); delete drafts['t:' + k]; delete drafts['n:' + k]; put((o) => { const ti = { ...(o.titles || {}) }, no = { ...(o.secNote || {}) }; if (t) ti[k] = t; else delete ti[k]; if (n) no[k] = n; else delete no[k]; return { ...o, titles: ti, secNote: no }; }, `Section ${SECNAMES[k] || k}: ${D.name}`); return; }
+    if (d.resetsec) { const k = d.resetsec; delete drafts['t:' + k]; delete drafts['n:' + k]; put((o) => { const ti = { ...(o.titles || {}) }, no = { ...(o.secNote || {}) }; delete ti[k]; delete no[k]; return { ...o, titles: ti, secNote: no }; }); return; }
+    if (d.togsec) { const k = d.togsec; put((o) => { const h = new Set(o.hideSec || []); if (h.has(k)) h.delete(k); else h.add(k); return { ...o, hideSec: [...h] }; }, `Section ${SECNAMES[k] || k}: ${D.name}`); return; }
     if (d.lg) { if (d.lg !== LG) { LG = d.lg; edit = false; boot(true); } return; }
-    if (d.edit) { edit = !edit; drafts = {}; msg = ''; render(); }
+    if (d.edit) { edit = !edit; free = false; drafts = {}; msg = ''; render(); }
     else if (d.print) window.print();
     else if (d.import) { importing = !importing; render(); }
     else if (d.doimport) { const { found, miss } = parseImport(importText); if (!found.length) { msg = 'No player headings found in the text.'; render(); return; } importing = false; importText = ''; put((o) => { for (const x of found) o.desc[x.p.id] = x.pts.join('\n'); return o; }, `Scouting report: imported ${found.length} descriptions (${D.name})`).then(() => { msg = `✓ Imported ${found.length} players${miss.length ? ` · not found: ${miss.join(', ')}` : ''}`; render(); }); }
@@ -438,7 +491,7 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
   app.addEventListener('drop', (e) => { if (!dragId) return; const a = e.target.closest('.pg-card.pg-drag'); const id = dragId; dragId = null; if (!a || a.dataset.pid === id) return; e.preventDefault(); moveTo(id, a.dataset.grpk === 'X' ? 'X' : a.dataset.grpk, a.dataset.pid); });
 
   async function load(c) {
-    code = c; drafts = {}; msg = ''; app.querySelector('.pg-page') && (app.style.opacity = '.5');
+    code = c; drafts = {}; msg = ''; free = false; showSnap = true; app.querySelector('.pg-page') && (app.style.opacity = '.5');
     try { D = await (await fetch(`${BASE()}${encodeURIComponent(c)}.json`, { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load this team.</p>'; return; }
     D.tk.forEach((k, i) => { K[k] = i; });
     app.style.opacity = '';
