@@ -7,6 +7,10 @@ import { convertGame } from './lib/livestats.mjs';
 const CFG0 = JSON.parse(document.getElementById('live-config').textContent);
 const US = CFG0.us || '';
 const VIEW = new URLSearchParams(location.search).get('view') || (US ? 'us' : '');
+// quarter range for the period report: ?view=half&q=1-2 (halftime), 3-4 (second half), all (post-game), 3 (one quarter)
+const QR = (() => { const q = new URLSearchParams(location.search).get('q') || '1-2'; if (q === 'all') return { from: 1, to: 99, k: 'all' }; const m = q.match(/^(\d)(?:-(\d))?$/); const from = m ? +m[1] : 1, to = m ? +(m[2] || m[1]) : 2; return { from, to: to >= 5 ? 99 : to, k: q }; })();
+const QLABEL = (r) => (r.k === 'all' ? 'whole game' : r.from === 1 && r.to === 2 ? 'first half' : r.from === 3 && r.to === 4 ? 'second half' : r.from === r.to ? (r.from <= 4 ? 'Q' + r.from : 'overtime') : `Q${r.from}–Q${r.to}`);
+const LIVEPAGE = () => (CFG0.lg === 'il' ? 'hapoel-live.html' : 'live.html');
 
 const CFG = CFG0;
 const API = 'https://live.euroleague.net/api/';
@@ -183,7 +187,7 @@ function gameView(code, raw, updated) {
   const qA = qs('A'), qB = qs('B');
   const sideH = (s) => el('h3', { class: 'side-h' }, crest(s.code, 24), ' ', titleCase(s.name));
   const head = el('section', { class: 'live-board' },
-    el('div', { class: 'lb-top' }, el('a', { href: 'live.html', class: 'lb-back' }, '← All games'), st === 'live' ? el('span', { class: 'live-dot big' }, 'LIVE') : el('span', { class: 'lb-st' }, st === 'final' ? 'FINAL' : `${t(h.Date)} · ${t(h.Hour)}`), el('span', { class: 'lb-upd' }, `Updated ${updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${st === 'live' ? ' · refreshes every 15 s' : ''}`)),
+    el('div', { class: 'lb-top' }, el('a', { href: IL ? 'hapoel-live.html' : 'live.html', class: 'lb-back' }, IL ? '← Our live page' : '← All games'), st === 'live' ? el('span', { class: 'live-dot big' }, 'LIVE') : el('span', { class: 'lb-st' }, st === 'final' ? 'FINAL' : `${t(h.Date)} · ${t(h.Hour)}`), el('span', { class: 'lb-upd' }, `Updated ${updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${st === 'live' ? ' · refreshes every 15 s' : ''}`)),
     el('div', { class: 'scoreboard' },
       el('div', { class: 'sb-team' }, CFG.crests[A] ? el('span', { class: 'sb-crest' }, el('img', { src: CFG.crests[A], alt: '' })) : null, el('span', { class: 'sb-name' }, titleCase(h.TeamA)), el('span', { class: 'muted-w' }, `Fouls ${t(h.FoultsA) || 0} · Timeouts ${t(h.TimeoutsA) || 0}`)),
       el('div', { class: 'sb-score' }, el('span', { class: sA >= sB ? 'win' : '' }, String(sA)), el('span', { class: 'dash' }, '–'), el('span', { class: sB >= sA ? 'win' : '' }, String(sB)), el('small', {}, st === 'live' ? `${quarterName(h)} · ${t(h.RemainingPartialTime)}` : st === 'final' ? 'Final' : 'Not started')),
@@ -191,7 +195,7 @@ function gameView(code, raw, updated) {
     qA.some((v) => v != null) ? el('table', { class: 'qtable' }, el('thead', {}, el('tr', {}, el('th'), ['Q1', 'Q2', 'Q3', 'Q4'].map((q) => el('th', { scope: 'col' }, q)))),
       el('tbody', {}, [[t(h.TVCodeA), qA, qB], [t(h.TVCodeB), qB, qA]].map(([tv, me, op]) => el('tr', {}, el('th', { scope: 'row' }, tv), me.map((v, i) => el('td', { class: v != null && v > (op[i] ?? -1) ? 'w' : '' }, v == null ? '' : String(v))))))) : null);
   if (!g) return [head, el('section', { class: 'card' }, el('p', { class: 'muted' }, 'Stats appear here when the game starts.'))];
-  const tabs = el('div', { class: 'seg lv-views', role: 'group', 'aria-label': 'View' }, [['', 'Full game'], ['half', 'Halftime report'], ['bench', 'Bench screen']].map(([k, l]) => el('a', { class: 'btn ghost small', href: `?game=${code}${k ? '&view=' + k : ''}`, 'aria-pressed': String(VIEW === k) }, l)));
+  const tabs = el('div', { class: 'seg lv-views', role: 'group', 'aria-label': 'View' }, [['', 'Full game', ''], ['half', 'Halftime report', '1-2'], ['half', '2nd half (Q3–Q4)', '3-4'], ['half', 'Post-game report', 'all'], ['bench', 'Bench screen', '']].map((x) => (IL && x[0] === '' ? ['us', 'Our live page', ''] : x)).map(([k, l, q]) => el('a', { class: 'btn ghost small', href: `?game=${code}${k ? '&view=' + k : ''}${q ? '&q=' + q : ''}`, 'aria-pressed': String(VIEW === k && (k !== 'half' || QR.k === q)) }, l)));
   if (VIEW === 'us' && g && (g.home.code === US || g.away.code === US)) return usView(h, g, raw, onCourt, log, st, updated);
   if (VIEW === 'bench') return benchView(h, g, raw, onCourt, log, st);
   if (VIEW === 'half') return [head, tabs, ...halftimeView(h, g, raw, log, st)];
@@ -229,8 +233,10 @@ function gameView(code, raw, updated) {
 
 // ---------- Halftime report: everything from the first half ----------
 function halftimeView(h, g, raw, log, st) {
-  const plays = log ? log.plays.filter((p) => p[0] <= 2) : [];
-  const q = Number(t(h.Quarter)) || 0, done = st === 'final' || q >= 3 || (q === 2 && /^0?0:00$/.test(t(h.RemainingPartialTime) || ''));
+  const { from: QF, to: QT } = QR, inQ = (n) => n >= QF && n <= QT, LBL = QLABEL(QR);
+  const plays = log ? log.plays.filter((p) => inQ(p[0])) : [];
+  const q = Number(t(h.Quarter)) || 0, done = st === 'final' || q > QT || (q === QT && /^0?0:00$/.test(t(h.RemainingPartialTime) || ''));
+  const started = q >= QF || st === 'final';
   const side = (w) => (w === 'H' ? g.home : g.away), tv = (w) => (w === 'H' ? t(h.TVCodeA) : t(h.TVCodeB));
   // team and player numbers from the first-half plays
   const Z = () => ({ pts: 0, fgm2: 0, fga2: 0, fgm3: 0, fga3: 0, ftm: 0, fta: 0, oreb: 0, dreb: 0, ast: 0, tov: 0, stl: 0, blk: 0, pf: 0, offTO: 0, second: 0 });
@@ -249,7 +255,7 @@ function halftimeView(h, g, raw, log, st) {
     if (pts) { both('pts', pts); if (tag[w].to) add(T[w], 'offTO', pts); if (tag[w].sc) add(T[w], 'second', pts); tag[o] = {}; }
   }
   // minutes, +/- and lineups from the first-half lineups
-  let stints = null; try { const r = buildStints(g, raw.pbp); if (r.ok) stints = r.periodStints.filter((x) => x.period <= 2); } catch { /* lineups unavailable */ }
+  let stints = null; try { const r = buildStints(g, raw.pbp); if (r.ok) stints = r.periodStints.filter((x) => inQ(x.period)); } catch { /* lineups unavailable */ }
   const mins = new Map(), pm = new Map(), units = { H: new Map(), A: new Map() };
   if (stints) for (const x of stints) for (const [w, ids, me, op] of [['H', x.home, g.home.code, g.away.code], ['A', x.away, g.away.code, g.home.code]]) {
     for (const id of ids) { mins.set(id, (mins.get(id) || 0) + x.secs); pm.set(id, (pm.get(id) || 0) + x.pts[me] - x.pts[op]); }
@@ -261,7 +267,7 @@ function halftimeView(h, g, raw, log, st) {
   const rowsT = [['Points', (x) => x.pts], ['2-pointers', (x) => pc(x.fgm2, x.fga2)], ['3-pointers', (x) => pc(x.fgm3, x.fga3)], ['Free throws', (x) => pc(x.ftm, x.fta)], ['Off. rebounds', (x) => x.oreb], ['Def. rebounds', (x) => x.dreb], ['Assists', (x) => x.ast], ['Turnovers', (x) => x.tov], ['Steals', (x) => x.stl], ['Fouls', (x) => x.pf], ['Points off turnovers', (x) => x.offTO], ['Second-chance points', (x) => x.second]];
   const fl = plays.length ? flowStats(plays) : null;
   // shooting zones (official shot locations)
-  const shots = (raw.points?.Rows || []).filter((r) => /^[23]FG[AM]$/.test(t(r.ID_ACTION)) && Number(r.MINUTE) <= 20 && !(Number(r.COORD_X) === -1 && Number(r.COORD_Y) === -1));
+  const shots = (raw.points?.Rows || []).filter((r) => /^[23]FG[AM]$/.test(t(r.ID_ACTION)) && Number(r.MINUTE) > (QF - 1) * 10 && (QT >= 5 || Number(r.MINUTE) <= QT * 10) && !(Number(r.COORD_X) === -1 && Number(r.COORD_Y) === -1));
   const zoneT = (code) => ZONES.map(([k, l]) => { const s2 = shots.filter((r) => t(r.TEAM) === code && groupOf(zoneOf(Number(r.COORD_X), Number(r.COORD_Y), t(r.ID_ACTION).startsWith('3'))) === k); const m = s2.filter((r) => t(r.ID_ACTION).endsWith('M')).length; return el('tr', {}, el('td', {}, l), el('td', { class: 'num' }, `${m}/${s2.length}`), el('td', { class: 'num' }, s2.length ? Math.round(100 * m / s2.length) + '%' : '–')); });
   const playersT = (w) => { const s2 = side(w); const list = s2.players.filter((p) => mins.get(p.id) || P.get(p.id)).sort((a, b) => (mins.get(b.id) || 0) - (mins.get(a.id) || 0)); return el('div', { class: 'scroll' }, el('table', { class: 'gbox' }, el('thead', {}, el('tr', {}, ['Player', 'MIN', 'PTS', '2P', '3P', 'FT', 'REB', 'AST', 'TOV', 'PF', '+/-'].map((x, i) => el('th', { class: i ? 'num' : '' }, x)))),
     el('tbody', {}, list.map((p) => { const x = P.get(p.id) || Z(), v = pm.get(p.id) || 0; return el('tr', {}, el('td', {}, p.name), el('td', { class: 'num' }, mins.has(p.id) ? mmss(mins.get(p.id)) : '–'), el('td', { class: 'num' }, el('strong', {}, String(x.pts))), el('td', { class: 'num' }, `${x.fgm2}/${x.fga2}`), el('td', { class: 'num' }, `${x.fgm3}/${x.fga3}`), el('td', { class: 'num' }, `${x.ftm}/${x.fta}`), el('td', { class: 'num' }, String(x.oreb + x.dreb)), el('td', { class: 'num' }, String(x.ast)), el('td', { class: 'num' }, String(x.tov)), el('td', { class: `num ${x.pf >= 3 ? 'neg' : x.pf >= 2 ? 'warn' : ''}` }, String(x.pf)), el('td', { class: `num ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}` }, `${v > 0 ? '+' : ''}${v}`)); })))); };
@@ -274,14 +280,14 @@ function halftimeView(h, g, raw, log, st) {
   };
   const trouble = [...P.entries()].filter(([, x]) => x.pf >= 2).sort((a, b) => b[1].pf - a[1].pf).map(([id, x]) => el('li', { class: x.pf >= 3 ? 'neg' : '' }, `${tv(x.w)} · ${nm[id]?.name || id}: ${x.pf} fouls`));
   return [
-    el('section', { class: 'card ht-head' }, el('h2', {}, done ? 'Halftime report' : 'First half so far'), el('p', { class: 'muted' }, done ? `Score at half: ${t(h.TVCodeA)} ${T.H.pts} – ${T.A.pts} ${t(h.TVCodeB)}. Everything below is from the first half only.` : 'The game is still in the first half: numbers update every 15 seconds and are complete at halftime.'), el('button', { type: 'button', class: 'btn ghost small no-print', onclick: () => window.print() }, 'Print')),
+    el('section', { class: 'card ht-head' }, el('h2', {}, QR.k === 'all' ? (done ? 'Post-game report' : 'Game report so far') : QR.k === '1-2' ? (done ? 'Halftime report' : 'First half so far') : `Report — ${LBL}${done ? '' : ' (so far)'}`), el('div', { class: 'seg lv-views', role: 'group', 'aria-label': 'Quarters' }, [['1-2', '1st half'], ['3-4', '2nd half'], ['all', 'Whole game'], ['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4'], ['5', 'OT']].map(([k, l]) => el('a', { class: 'btn ghost small', href: `?game=${selected}&view=half&q=${k}`, 'aria-pressed': String(QR.k === k) }, l))), el('p', { class: 'muted' }, !started ? `The ${LBL} has not started yet — this page fills in by itself when it does.` : done ? `${t(h.TVCodeA)} ${T.H.pts} – ${T.A.pts} ${t(h.TVCodeB)} in the ${LBL}. Everything below is from the ${LBL} only.` : `Still being played: numbers update every 15 seconds. Everything below is from the ${LBL} only.`)),
     el('div', { class: 'row' },
-      el('section', { class: 'card' }, el('h2', {}, 'Teams — first half'), el('table', { class: 'gbox ht-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', { class: 'num' }, t(h.TVCodeA)), el('th', { class: 'num' }, t(h.TVCodeB)))), el('tbody', {}, rowsT.map(([l, f]) => el('tr', {}, el('td', {}, l), el('td', { class: 'num' }, String(f(T.H))), el('td', { class: 'num' }, String(f(T.A))))))),
+      el('section', { class: 'card' }, el('h2', {}, `Teams — ${LBL}`), el('table', { class: 'gbox ht-cmp' }, el('thead', {}, el('tr', {}, el('th'), el('th', { class: 'num' }, t(h.TVCodeA)), el('th', { class: 'num' }, t(h.TVCodeB)))), el('tbody', {}, rowsT.map(([l, f]) => el('tr', {}, el('td', {}, l), el('td', { class: 'num' }, String(f(T.H))), el('td', { class: 'num' }, String(f(T.A))))))),
         fl ? el('p', { class: 'small' }, `Lead changes ${fl.leadChanges} · ties ${fl.ties} · biggest lead ${t(h.TVCodeA)} +${fl.maxLead.H} / ${t(h.TVCodeB)} +${fl.maxLead.A} · biggest run ${t(h.TVCodeA)} ${fl.bestRun.H}–0 / ${t(h.TVCodeB)} ${fl.bestRun.A}–0`) : null),
       el('section', { class: 'card' }, el('h2', {}, 'Foul trouble'), trouble.length ? el('ul', { class: 'ht-fouls' }, trouble) : el('p', { class: 'muted' }, 'Nobody has 2 or more fouls.'),
         shots.length ? [el('h2', {}, 'Shooting by zone'), el('div', { class: 'row two' }, [['A', t(h.CodeTeamA)], ['B', t(h.CodeTeamB)]].map(([w, code]) => el('div', {}, el('h3', {}, w === 'A' ? t(h.TVCodeA) : t(h.TVCodeB)), el('table', { class: 'gbox' }, el('tbody', {}, zoneT(code))))))] : null)),
-    el('section', { class: 'card' }, el('h2', {}, 'Players — first half'), el('h3', {}, titleCase(g.home.name)), playersT('H'), el('h3', {}, titleCase(g.away.name)), playersT('A'), el('p', { class: 'muted small' }, 'Fouls: orange = 2, red = 3+.')),
-    el('section', { class: 'card' }, el('h2', {}, 'Lineups used — first half'), el('h3', {}, titleCase(g.home.name)), el('div', { class: 'scroll' }, unitsT('H')), el('h3', {}, titleCase(g.away.name)), el('div', { class: 'scroll' }, unitsT('A')))
+    el('section', { class: 'card' }, el('h2', {}, `Players — ${LBL}`), el('h3', {}, titleCase(g.home.name)), playersT('H'), el('h3', {}, titleCase(g.away.name)), playersT('A'), el('p', { class: 'muted small' }, 'Fouls: orange = 2, red = 3+.')),
+    el('section', { class: 'card' }, el('h2', {}, `Lineups used — ${LBL}`), el('h3', {}, titleCase(g.home.name)), el('div', { class: 'scroll' }, unitsT('H')), el('h3', {}, titleCase(g.away.name)), el('div', { class: 'scroll' }, unitsT('A')))
   ];
 }
 
@@ -534,7 +540,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
     el('div', { class: 'hl-card', id: 'hl-box' }, el('h3', {}, `Box score — ${titleCase(U.name || tvU)}`), boxTable(U, onCourt), el('h3', { style: 'margin-top:16px' }, `Box score — ${titleCase(O.name || tvO)}`), boxTable(O, onCourt)),
     recent.length ? el('div', { class: 'hl-card', id: 'hl-pbp' }, el('h3', {}, 'Last plays'), el('ol', { class: 'hl-plays' }, recent.map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`)))),
       el('details', { class: 'hl-all', open: pbpOpen || null, ontoggle: (e) => { pbpOpen = e.target.open; } }, el('summary', {}, `Whole play-by-play (${plays.length} plays)`), el('ol', { class: 'hl-plays' }, plays.filter((p) => !['BP', 'EP', 'EG', 'IN', 'OUT'].includes(p[4])).slice().reverse().map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`)))))) : null,
-    IL ? null : el('p', { class: 'hl-links' }, el('a', { href: `live.html?game=${selected}` }, 'Full game view'), ' · ', el('a', { href: `live.html?game=${selected}&view=half` }, 'Halftime report'), ' · ', el('a', { href: 'bench.html' }, 'Bench mode (manual)')))];
+    el('p', { class: 'hl-links' }, IL ? null : [el('a', { href: `live.html?game=${selected}` }, 'Full game view'), ' · '], el('a', { href: `${LIVEPAGE()}?game=${selected}&view=half&q=1-2` }, 'Halftime report'), ' · ', el('a', { href: `${LIVEPAGE()}?game=${selected}&view=half&q=3-4` }, '2nd half report'), ' · ', el('a', { href: `${LIVEPAGE()}?game=${selected}&view=half&q=all` }, 'Post-game report'), IL ? null : [' · ', el('a', { href: 'bench.html' }, 'Bench mode (manual)')]))];
 }
 function usPick() {
   // Hapoel's game: the one in progress or the next one (anything that tipped off less than 4 hours ago counts as now).
@@ -567,7 +573,7 @@ async function tick() {
       else if (!raw.header || !t(raw.header.TeamA)) {
         const x = CFG.schedule.find((y) => y.c === selected);
         host.replaceChildren(el('section', { class: 'live-board' },
-          el('div', { class: 'lb-top' }, el('a', { href: 'live.html', class: 'lb-back' }, '← All games'), el('span', { class: 'lb-st' }, x ? when(x.utc) : 'NOT STARTED'), el('span', { class: 'lb-upd' }, 'This page checks for tip-off every minute')),
+          el('div', { class: 'lb-top' }, el('a', { href: IL ? 'hapoel-live.html' : 'live.html', class: 'lb-back' }, IL ? '← Our live page' : '← All games'), el('span', { class: 'lb-st' }, x ? when(x.utc) : 'NOT STARTED'), el('span', { class: 'lb-upd' }, 'This page checks for tip-off every minute')),
           x ? el('div', { class: 'scoreboard' },
             el('div', { class: 'sb-team' }, CFG.crests[x.h.code] ? el('span', { class: 'sb-crest' }, el('img', { src: CFG.crests[x.h.code], alt: '' })) : null, el('span', { class: 'sb-name' }, titleCase(x.h.name)), el('span', { class: 'muted-w' }, 'Home')),
             el('div', { class: 'sb-score' }, el('span', { class: 'dash' }, 'vs'), el('small', {}, x.venue || '')),
