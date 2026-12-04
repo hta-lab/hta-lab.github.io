@@ -2178,6 +2178,8 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
   #pg-app .pg-gamepage{margin-bottom:14px!important}
 }
 
+#pg-app .pg-box tr.pg-tavg td{background:#15171c!important;color:#fff!important;font-weight:900;border-top:2px solid #d0021b}#pg-app .pg-box tr.pg-tavg td.nm{letter-spacing:.06em}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}

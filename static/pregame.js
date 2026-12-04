@@ -256,8 +256,8 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
     const isO = which === 'o', views = isO ? (R().boxViews || ['all']) : (R().hapViews || ['all']), hide = new Set(isO ? R().hideO || [] : R().hideH || []);
     const list = isO ? D.games : D.hap.games, team = isO ? D.name : 'Hapoel Tel Aviv';
     let html = edit ? boxEditor(which) : (ST ? `<p class="no-print pg-boxhint"><button type="button" class="btn ghost small" data-editbox="${which}">✎ Choose games and players for these box scores</button></p>` : '');
-    for (const v0 of views) { const v = nv(v0), G = pickV(list, v); if (v.k === 'pick' && !G.length) { if (edit) html += `<p class="muted no-print">Tick the games for this box score above.</p>`; continue; } html += seasonBox(`${team} Box Score - ${D.comp || 'EuroLeague'} · ${vTitle(v)} (${recOf(G)}${v.k === 'pick' ? ': ' + G.map((g) => `${g.home ? 'vs' : 'at'} ${g.opp}`).join(', ') : ''})`, linesFrom(G, hide)); }
-    if (isO && D.players.some((p) => p.dom?.length)) html += seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length && !hide.has(p.id)).map((p) => ({ ...p.dom[0], n: p.n, no: p.no })));
+    for (const v0 of views) { const v = nv(v0), G = pickV(list, v); if (v.k === 'pick' && !G.length) { if (edit) html += `<p class="muted no-print">Tick the games for this box score above.</p>`; continue; } html += seasonBox(`${team} Box Score - ${D.comp || 'EuroLeague'} · ${vTitle(v)} (${recOf(G)}${v.k === 'pick' ? ': ' + G.map((g) => `${g.home ? 'vs' : 'at'} ${g.opp}`).join(', ') : ''})`, linesFrom(G, hide), null, teamLine(G)); }
+    if (isO && D.players.some((p) => p.dom?.length)) html += seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length && !hide.has(p.id)).map((p) => ({ ...p.dom[0], n: p.n, no: p.no })), null, null);
     if (!isO && D.hap.il?.length) html += seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il);
     if (!isO && D.hap.el?.length) html += seasonBox('Hapoel Tel Aviv Box Score - EuroLeague', D.hap.el);
     return html;
@@ -268,11 +268,26 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
   }
 
   // ---------- box scores ----------
-  function seasonBox(title, list, key = null) {
+  // team per-game line from the official team totals of the chosen games
+  function teamLine(G) {
+    const T = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'ast', 'tov', 'oreb', 'reb', 'stl', 'blk', 'pf'], t = new Array(D.tk.length).fill(0);
+    let min = 0;
+    for (const g of G) { T.forEach((k, i) => { if (K[k] != null) t[K[k]] += g.tot?.[i] || 0; }); for (const r of g.pl || []) min += r[2] || 0; }
+    if (K.dreb != null) t[K.dreb] = t[K.reb] - t[K.oreb];
+    return { gp: G.length, gs: G.length, min, t };
+  }
+  // no game list (other competition lines): add the players up, team games = most games played by anyone
+  function teamFromLines(L) {
+    const t = new Array(D.tk.length).fill(0); let min = 0;
+    for (const x of L) { (x.t || []).forEach((v, i) => { t[i] += v || 0; }); min += x.min || 0; }
+    const gp = Math.max(0, ...L.map((x) => x.gp || 0));
+    return gp ? { gp, gs: gp, min, t } : null;
+  }
+  function seasonBox(title, list, key = null, team = undefined) {
     const L = list.filter((x) => x.gp > 0).sort((a, b) => pg(b, 'pts') - pg(a, 'pts'));
     if (!L.length) return '';
     const tot = (k) => L.reduce((s2, x) => s2 + tv(x, k), 0);
-    return `<h4 class="pg-sub">${esc(title)}</h4><div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr><th>#</th><th>Player</th>${LINEHEAD.slice(1).map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.map((x) => `<tr><td>${esc(x.no || '')}</td><td class="nm">${esc(x.n)}</td>${lineRow('', x).replace(/^<tr><th><\/th>/, '').replace(/<\/tr>$/, '')}</tr>`).join('')}</tbody></table></div>`;
+    return `<h4 class="pg-sub">${esc(title)}</h4><div class="pg-scroll"><table class="pg-tab pg-box"><thead><tr><th>#</th><th>Player</th>${LINEHEAD.slice(1).map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${L.map((x) => `<tr><td>${esc(x.no || '')}</td><td class="nm">${esc(x.n)}</td>${lineRow('', x).replace(/^<tr><th><\/th>/, '').replace(/<\/tr>$/, '')}</tr>`).join('')}${(() => { const T = team === undefined ? teamFromLines(L) : team; return T ? `<tr class="pg-tavg"><td></td><td class="nm">TEAM AVERAGE</td>${lineRow('', T).replace(/^<tr><th><\/th>/, '').replace(/<\/tr>$/, '').replace(/^<td>[^<]*<\/td>/, `<td>${T.gp} G</td>`)}</tr>` : ''; })()}</tbody></table></div>`;
   }
   function gameBox(b) {
     const H = ['#', 'Player', 'MIN', 'PTS', '2PM-A', '2P%', '3PM-A', '3P%', 'FTM-A', 'FT%', 'AST', 'TO', 'ORB', 'REB', 'STL', 'BLK', 'PF', '+/-'];
