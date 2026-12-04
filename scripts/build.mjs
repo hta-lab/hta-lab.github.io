@@ -2060,6 +2060,8 @@ writePage('lineups.html', 'Lineups', `<div id="lineups-app"><p class="muted">Loa
   cover({ kicker: esc(roundLine), title: 'Lineups', lede: 'Every five-man unit, and every 2-, 3- and 4-man combination, built from the official play-by-play. Filter, sort any column, and switch between totals, per game, per 40 minutes and per 100 possessions.' }),
   { scripts: `<script src="lineups.js?v=${assetVersion()}" defer></script>` });
 
+// Hapoel's next game in the other competition, so "Live — our game" always opens the right one.
+const otherNext = (dir) => { try { const now = Date.now() - 4 * 3600000; return JSON.parse(readFileSync(join('data', 'raw', dir, '_schedule.json'), 'utf8')).filter((x) => (x.h?.code === 'HTA' || x.a?.code === 'HTA') && !x.played && x.utc && new Date(x.utc).getTime() > now).sort((a, b) => String(a.utc).localeCompare(String(b.utc))).map((x) => ({ utc: x.utc }))[0] || null; } catch { return null; } };
 // ---- Live games (read from the official live feed in the browser) ----
 const LIVE_CFG = IS_EL ? {
   season: cfg.seasonCode,
@@ -2069,8 +2071,18 @@ const LIVE_CFG = IS_EL ? {
   players: Object.fromEntries(players.map((q) => [q.id, playerHref(q.id)]))
 } : null;
 if (IS_EL) writePage('hapoel-live.html', 'Live — our game', `<div id="live-app"><p class="muted">Connecting to the EuroLeague live feed…</p></div>
-<script type="application/json" id="live-config">${JSON.stringify({ ...LIVE_CFG, us: 'HTA', schedule: upcoming.filter((x) => x.h.code === 'HTA' || x.a.code === 'HTA').slice(0, 6).map((x) => ({ c: Number(x.c), r: x.r, utc: x.utc, ok: x.ok, venue: x.venue ? titleCase(x.venue) : '', h: x.h, a: x.a })) }).replace(/</g, '\\u003c')}</script>`, 'index.html',
+<script type="application/json" id="live-config">${JSON.stringify({ ...LIVE_CFG, us: 'HTA', other: otherNext(baseCfg.leagues?.il?.dataDir || 'ISR2027'), schedule: upcoming.filter((x) => x.h.code === 'HTA' || x.a.code === 'HTA').slice(0, 6).map((x) => ({ c: Number(x.c), r: x.r, utc: x.utc, ok: x.ok, venue: x.venue ? titleCase(x.venue) : '', h: x.h, a: x.a })) }).replace(/</g, '\\u003c')}</script>`, 'index.html',
   '', { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script>window.HTA_STAFF_CFG = ${JSON.stringify({ salt: cfg.internal?.salt, iterations: cfg.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || cfg.internal?.repo || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: '', comp: LEAGUE }).replace(/</g, '\\u003c')};</script><script src="staff.js?v=${assetVersion()}" defer></script><script type="module" src="live.js?v=${assetVersion()}"></script>` });
+// Winner League: the same bench page, fed in the browser from the league's own LiveStats file (basket.co.il).
+if (LEAGUE === 'il') {
+  const mine = upcoming.filter((x) => x.h.code === 'HTA' || x.a.code === 'HTA').slice(0, 6);
+  const ilCfg = { lg: 'il', us: 'HTA', other: otherNext(baseCfg.seasonCode), season: String(cfg.dataDir || 'ISR'), year: Number(String(cfg.dataDir || '').replace(/\D/g, '')) || 2027, firstCode: 0,
+    schedule: mine.map((x) => ({ c: Number(x.c), r: x.r, utc: x.utc, ok: x.ok, ext: x.ext || null, venue: x.venue ? titleCase(x.venue) : '', h: x.h, a: x.a })),
+    crests: Object.fromEntries([...crests]), players: Object.fromEntries(players.map((q) => [q.id, playerHref(q.id)])) };
+  writePage('hapoel-live.html', 'Live — our game (Winner League)', `<div id="live-app"><p class="muted">Connecting to the Winner League live stats…</p></div>
+<script type="application/json" id="live-config">${JSON.stringify(ilCfg).replace(/</g, '\\u003c')}</script>`, 'index.html',
+    '', { head: '<meta name="robots" content="noindex, nofollow">', scripts: `<script>window.HTA_STAFF_CFG = ${JSON.stringify({ salt: cfg.internal?.salt, iterations: cfg.internal?.iterations, repo: process.env.GITHUB_REPOSITORY || cfg.internal?.repo || 'hta-lab/hta-lab.github.io', branch: process.env.GITHUB_REF_NAME || 'main', path: 'scouting/plan.enc', root: '../', comp: LEAGUE }).replace(/</g, '\\u003c')};</script><script src="staff.js?v=${assetVersion()}" defer></script><script type="module" src="live.js?v=${assetVersion()}"></script>` });
+}
 if (IS_EL) writePage('live.html', 'Live', `<div id="live-app"><p class="muted">Connecting to the EuroLeague live feed…</p></div>
 <script type="application/json" id="live-config">${JSON.stringify({
   season: cfg.seasonCode,
@@ -4747,7 +4759,7 @@ copyFileSync('static/scouting.js', join(OUT, 'scouting.js'));
 copyFileSync('static/live.js', join(OUT, 'live.js'));
 for (const f of ['clips.js', 'staff.js', 'keys.js', 'injuries.js', 'pagenotes.js', 'sw.js']) if (existsSync('static/' + f)) copyFileSync('static/' + f, join(OUT, f));
 mkdirSync(join(OUT, 'lib'), { recursive: true });
-for (const f of ['parse.mjs', 'pbp.mjs', 'game.mjs', 'zones.mjs', 'refs-he.mjs']) copyFileSync(join('lib', f), join(OUT, 'lib', f));
+for (const f of ['parse.mjs', 'pbp.mjs', 'game.mjs', 'zones.mjs', 'refs-he.mjs', 'livestats.mjs']) copyFileSync(join('lib', f), join(OUT, 'lib', f));
 writeFileSync(join(OUT, 'players.json'), JSON.stringify(players.map((p) => ({
   id: p.id, name: p.name, team: teamName.get(p.team) ? titleCase(teamName.get(p.team)) : p.team, tv: p.tv, gp: p.gp,
   stats: [['PTS', p.ppg], ['REB', p.rpg], ['AST', p.apg], ['STL', p.spg], ['BLK', p.bpg], ['PIR', p.pirpg], ['MIN', p.mpg], ['TS%', p.ts], ['USG%', p.usg]].map(([k, v]) => [k, f1(v)])

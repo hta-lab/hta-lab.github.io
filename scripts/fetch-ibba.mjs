@@ -60,7 +60,7 @@ const played = (g) => String(g.score_team1 || '').trim() !== '' && (Number(g.sco
 const sched = games.map((g) => {
   const h = teamOf(g.team1, g.team1_name_eng), a = teamOf(g.team2, g.team2_name_eng);
   return { c: Number(g.game_id), r: Number(g.gameNumber) || null, rn: 'Round ' + g.gameNumber, utc: israelToUtc(g.game_date_txt, g.TimeOfGame), ok: !!g.TimeOfGame, played: played(g),
-    h: { code: h.code, tv: h.code, name: h.name }, a: { code: a.code, tv: a.code, name: a.name }, venue: decode(g.PlaceOfGame) };
+    h: { code: h.code, tv: h.code, name: h.name }, a: { code: a.code, tv: a.code, name: a.name }, venue: decode(g.PlaceOfGame), ext: g.ExternalID || null };
 });
 await writeFile(join(OUT, '_schedule.json'), JSON.stringify(sched));
 

@@ -3,6 +3,7 @@ import { parseGame } from './lib/parse.mjs';
 import { playLog, flowStats, connections, LABEL } from './lib/game.mjs';
 import { buildStints } from './lib/pbp.mjs';
 import { zoneOf, groupOf, ZONES } from './lib/zones.mjs';
+import { convertGame } from './lib/livestats.mjs';
 const CFG0 = JSON.parse(document.getElementById('live-config').textContent);
 const US = CFG0.us || '';
 const VIEW = new URLSearchParams(location.search).get('view') || (US ? 'us' : '');
@@ -22,7 +23,36 @@ const el = (tag, attrs, ...kids) => {
 const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); e.append(...kids.flat(Infinity).filter(Boolean)); return e; };
 const f1 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1));
 const t = (v) => (typeof v === 'string' ? v.trim() : v);
+// Winner League: the league's own LiveStats file on basket.co.il (box score + play-by-play), converted to the EuroLeague shape.
+const IL = CFG0.lg === 'il', IBBA = 'https://basket.co.il';
+const ilCache = new Map();
+const ibbaJson = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('basket.co.il ' + r.status); const j = JSON.parse((await r.text()).replace(/^\uFEFF/, '')); return Array.isArray(j) || !j || typeof j !== 'object' ? j : (j.d ?? j); };
+async function ilExt(x) {
+  if (x.ext) return x.ext;
+  const all = await ibbaJson(`${IBBA}/ws/ws.asmx/Games?league_id=0&team_uid=0&cYear=${CFG0.year}&board_id=0&board_round=0&team_id=0&game_id=${x.c}`);
+  const L = Array.isArray(all) ? all : (Object.values(all || {}).find(Array.isArray) || []);
+  const g = L.find((y) => String(y.game_id) === String(x.c));
+  if (g?.ExternalID) x.ext = g.ExternalID;
+  return x.ext || null;
+}
+async function ilGame(code) {
+  const c = ilCache.get(code); if (c && Date.now() - c.at < 8000) return c.raw;
+  const x = CFG.schedule.find((y) => Number(y.c) === Number(code)); if (!x) throw new Error('game not in schedule');
+  const ext = await ilExt(x); if (!ext) return null;
+  const ls = await ibbaJson(`${IBBA}/livestats/data/game-${ext}.json`);
+  if (!ls?.boxscore?.homeTeam) return null;
+  const d = x.utc ? new Date(x.utc) : null;
+  const raw = convertGame(ls, { gameId: Number(code), date: d ? d.toLocaleDateString('en-GB') : '', round: x.r, home: { code: x.h.code, name: x.h.name }, away: { code: x.a.code, name: x.a.name } }, CFG.season);
+  const acts = ls.actions?.actions || [], last = acts[acts.length - 1];
+  raw.header.Live = acts.length > 0 && !ls.gameInfo?.gameFinished;
+  raw.header.Quarter = String(last ? Number(last.quarter) || 1 : 0);
+  raw.header.RemainingPartialTime = last?.quarterTime || '';
+  if (!acts.length && !ls.gameInfo?.gameFinished) { raw.header.ScoreA = '0'; raw.header.ScoreB = '0'; }
+  ilCache.set(code, { at: Date.now(), raw });
+  return raw;
+}
 const get = async (what, code) => {
+  if (IL) { const raw = await ilGame(code); if (!raw) return what === 'Header' ? null : null; return what === 'Header' ? raw.header : what === 'Boxscore' ? raw.boxscore : what === 'PlaybyPlay' ? raw.pbp : null; }
   const r = await fetch(`${API}${what}?gamecode=${code}&seasoncode=${CFG.season}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(`${what} ${r.status}`);
   const txt = await r.text();
@@ -42,7 +72,7 @@ let headers = new Map(), selected = null, timer = null;
 async function loadList() {
   const soon = CFG.schedule.filter((x) => !x.utc || new Date(x.utc).getTime() - Date.now() < 3 * 86400000);
   const codes = new Set(soon.map((x) => x.c));
-  for (let c = CFG.firstCode; c < CFG.firstCode + 6; c++) codes.add(c);
+  if (!IL) for (let c = CFG.firstCode; c < CFG.firstCode + 6; c++) codes.add(c);
   if (selected) codes.add(selected);
   const got = await Promise.all([...codes].map((c) => get('Header', c).then((h) => [c, h]).catch(() => [c, null])));
   headers = new Map(got.filter(([, h]) => h && t(h.TeamA)));
@@ -476,7 +506,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
     el('div', { class: 'hl-grid2' }, el('div', {}, el('h4', {}, `${tvU} — every five used`), luTab(ourU, curK, 12)), el('div', {}, el('h4', {}, `${tvO} — their most used fives`), luTab(theirU, curO, 6))),
     el('p', { class: 'muted small' }, 'Built from the official play-by-play: minutes and score while each five was on the court together.')) : el('div', { class: 'hl-card' }, el('h3', {}, 'Lineups tonight'), el('p', { class: 'muted' }, st === 'live' ? 'Lineups appear after the first substitutions are in the feed.' : 'Lineups appear once the game starts.'));
   return [el('section', { class: `hl ${st === 'live' ? 'is-live' : ''}` },
-    el('div', { class: 'hl-top' }, el('a', { href: 'index.html', class: 'lb-back' }, '← Hapoel'), st === 'live' ? el('span', { class: 'live-dot big' }, 'LIVE') : el('span', { class: 'lb-st' }, st === 'final' ? 'FINAL' : 'NOT STARTED'),
+    el('div', { class: 'hl-top' }, el('a', { href: IL ? '../index.html' : 'index.html', class: 'lb-back' }, '← Hapoel'), st === 'live' ? el('span', { class: 'live-dot big' }, 'LIVE') : el('span', { class: 'lb-st' }, st === 'final' ? 'FINAL' : 'NOT STARTED'),
       el('span', { class: 'lb-upd' }, `Updated ${updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}${st === 'live' ? ' · every 15 s' : ''}`),
       el('span', { class: 'hl-btns' }, el('button', { type: 'button', class: 'btn ghost small', onclick: () => tick() }, '↻ Now'), el('button', { type: 'button', class: `btn ghost small${awake ? ' on' : ''}`, 'aria-pressed': String(awake), onclick: async (e) => { await keepAwake(!wake); e.target.classList.toggle('on', !!wake); e.target.setAttribute('aria-pressed', String(!!wake)); } }, '☀ Keep screen on'), el('button', { type: 'button', class: 'btn ghost small', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()) }, '⛶ Full screen'))),
     el('div', { class: 'hl-score' },
@@ -504,7 +534,7 @@ function usView(h, g, raw, onCourt, log, st, updated) {
     el('div', { class: 'hl-card', id: 'hl-box' }, el('h3', {}, `Box score — ${titleCase(U.name || tvU)}`), boxTable(U, onCourt), el('h3', { style: 'margin-top:16px' }, `Box score — ${titleCase(O.name || tvO)}`), boxTable(O, onCourt)),
     recent.length ? el('div', { class: 'hl-card', id: 'hl-pbp' }, el('h3', {}, 'Last plays'), el('ol', { class: 'hl-plays' }, recent.map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`)))),
       el('details', { class: 'hl-all', open: pbpOpen || null, ontoggle: (e) => { pbpOpen = e.target.open; } }, el('summary', {}, `Whole play-by-play (${plays.length} plays)`), el('ol', { class: 'hl-plays' }, plays.filter((p) => !['BP', 'EP', 'EG', 'IN', 'OUT'].includes(p[4])).slice().reverse().map((p) => el('li', { class: p[2] === us ? 'us' : '' }, el('span', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]}`), el('b', {}, p[2] === us ? tvU : p[2] ? tvO : ''), ` ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]}`, el('span', { class: 'hl-sc' }, home ? `${p[5]}–${p[6]}` : `${p[6]}–${p[5]}`)))))) : null,
-    el('p', { class: 'hl-links' }, el('a', { href: `live.html?game=${selected}` }, 'Full game view'), ' · ', el('a', { href: `live.html?game=${selected}&view=half` }, 'Halftime report'), ' · ', el('a', { href: 'bench.html' }, 'Bench mode (manual)')))];
+    IL ? null : el('p', { class: 'hl-links' }, el('a', { href: `live.html?game=${selected}` }, 'Full game view'), ' · ', el('a', { href: `live.html?game=${selected}&view=half` }, 'Halftime report'), ' · ', el('a', { href: 'bench.html' }, 'Bench mode (manual)')))];
 }
 function usPick() {
   // Hapoel's game: the one in progress or the next one (anything that tipped off less than 4 hours ago counts as now).
@@ -516,11 +546,11 @@ function usWaiting(x) {
   const left = x?.utc ? new Date(x.utc).getTime() - Date.now() : null;
   const cd = left == null ? '' : left <= 0 ? 'Tip-off — waiting for the live feed…' : `${Math.floor(left / 86400000) ? Math.floor(left / 86400000) + 'd ' : ''}${Math.floor(left / 3600000) % 24}h ${String(Math.floor(left / 60000) % 60).padStart(2, '0')}m`;
   return el('section', { class: 'hl' },
-    el('div', { class: 'hl-top' }, el('a', { href: 'index.html', class: 'lb-back' }, '← Hapoel'), el('span', { class: 'lb-st' }, x ? `Rd ${x.r} · ${when(x.utc)}` : 'NO GAME SCHEDULED'), el('span', { class: 'lb-upd' }, 'Opens by itself at tip-off — leave it open')),
+    el('div', { class: 'hl-top' }, el('a', { href: IL ? '../index.html' : 'index.html', class: 'lb-back' }, '← Hapoel'), el('span', { class: 'lb-st' }, x ? `Rd ${x.r} · ${when(x.utc)}` : 'NO GAME SCHEDULED'), el('span', { class: 'lb-upd' }, 'Opens by itself at tip-off — leave it open')),
     x ? el('div', { class: 'hl-score' }, el('div', { class: 'hl-t us' }, crest(US, 54), el('b', {}, 'Hapoel')), el('div', { class: 'hl-mid' }, el('span', { class: 'hl-mar' }, homeG ? 'vs' : 'at'), el('span', { class: 'hl-clock' }, cd)), el('div', { class: 'hl-t' }, el('b', {}, titleCase(opp.name || opp.code)), crest(opp.code, 54))) : el('p', { class: 'muted' }, 'No Hapoel EuroLeague game in the schedule right now.'),
     x?.venue ? el('p', { class: 'muted', style: 'text-align:center' }, x.venue) : null,
-    el('div', { class: 'hl-prep' }, [['gameday-next.html', 'Game-day pack'], ['strategy.html', 'Strategy'], ['matchup-planner.html', 'Matchup planner'], ['bench.html', 'Bench mode (manual)']].map(([u, l]) => el('a', { class: 'btn ghost', href: u }, l))),
-    el('p', { class: 'muted small', style: 'text-align:center' }, 'EuroLeague games come from the official live feed. For Winner League games there is no live feed — use Bench mode.'),
+    el('div', { class: 'hl-prep' }, (IL ? [['gameday-next.html', 'Game-day pack'], ['matchup-planner.html', 'Matchup planner'], ['../pregame-report.html?lg=il', 'Pre-game report'], ['../hapoel-live.html?stay', 'EuroLeague live page']] : [['gameday-next.html', 'Game-day pack'], ['strategy.html', 'Strategy'], ['matchup-planner.html', 'Matchup planner'], ['bench.html', 'Bench mode (manual)'], ['il/hapoel-live.html?stay', 'Winner League live page']]).map(([u, l]) => el('a', { class: 'btn ghost', href: u }, l))),
+    el('p', { class: 'muted small', style: 'text-align:center' }, IL ? 'Winner League: live numbers come from the league’s own live stats (basket.co.il) once the game starts. Your manual tags below work either way.' : 'EuroLeague games come from the official live feed. For Winner League games open the Winner League live page.'),
     x ? (() => { tagCtx = { q: 0, clock: '' }; try { return tagPanel(); } catch { return null; } })() : null);
 }
 
@@ -532,8 +562,8 @@ async function tick() {
     if (selected) {
       let raw, cachedAt = null;
       try { raw = await loadGame(selected); if (raw?.header && t(raw.header.TeamA)) { try { localStorage.setItem('hta-live-' + selected, JSON.stringify({ at: Date.now(), raw })); } catch { /* storage full or blocked */ } } }
-      catch (err) { const c = (() => { try { return JSON.parse(localStorage.getItem('hta-live-' + selected) || 'null'); } catch { return null; } })(); if (!c) throw err; raw = c.raw; cachedAt = c.at; offlineErr = err; }
-      if (US && (!raw.header || !t(raw.header.TeamA))) { host.replaceChildren(usWaiting(CFG.schedule.find((y) => y.c === selected))); }
+      catch (err) { const c = (() => { try { return JSON.parse(localStorage.getItem('hta-live-' + selected) || 'null'); } catch { return null; } })(); if (!c) { if (US && IL) { raw = { header: null }; offlineErr = err; } else throw err; } else { raw = c.raw; cachedAt = c.at; offlineErr = err; } }
+      if (US && (!raw.header || !t(raw.header.TeamA))) { host.replaceChildren(usWaiting(CFG.schedule.find((y) => y.c === selected))); if (IL && offlineErr) { host.prepend(el('p', { class: 'note-warn lv-offline' }, `The Winner League live stats (basket.co.il) can't be reached from this page right now (${offlineErr.message}). Your manual tags work anyway; the page keeps trying.`)); offlineErr = null; next = 30000; } }
       else if (!raw.header || !t(raw.header.TeamA)) {
         const x = CFG.schedule.find((y) => y.c === selected);
         host.replaceChildren(el('section', { class: 'live-board' },
@@ -557,11 +587,16 @@ async function tick() {
     }
   } catch (e) {
     host.querySelector(':scope > .lv-offline')?.remove();
-    host.prepend(el('p', { class: 'note-warn lv-offline' }, `Could not reach the EuroLeague live feed (${e.message}). The numbers below stay as they were; trying again shortly.`));
+    host.prepend(el('p', { class: 'note-warn lv-offline' }, `Could not reach the ${IL ? 'Winner League live stats (basket.co.il)' : 'EuroLeague live feed'} (${e.message}). The numbers below stay as they were; trying again shortly.`));
     next = 20000;
   }
   if (next) timer = setTimeout(() => (document.hidden ? document.addEventListener('visibilitychange', tick, { once: true }) : tick()), next);
 }
 let offlineErr = null;
+// "Live — our game" opens whichever competition Hapoel plays next (EuroLeague or Winner League).
+if (US && CFG0.other?.utc && !new URLSearchParams(location.search).get('game') && !new URLSearchParams(location.search).has('stay')) {
+  const mine = usPick(), o = new Date(CFG0.other.utc).getTime();
+  if (o > Date.now() - 4 * 3600000 && (!mine?.utc || o < new Date(mine.utc).getTime())) location.replace(IL ? '../hapoel-live.html' : 'il/hapoel-live.html');
+}
 selected = Number(new URLSearchParams(location.search).get('game')) || (US ? usPick()?.c ?? null : null);
 tick();
