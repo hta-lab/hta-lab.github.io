@@ -2007,7 +2007,7 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
   .pg-head{margin:0 0 8px;border-radius:8px}
   .pg-page.pg-players{break-after:auto;page-break-after:auto;margin-bottom:10px!important}
   .pg-head,.pg-title,.pg-sub{break-after:avoid;page-break-after:avoid}
-  #pg-box,#pg-hbox,#pg-shots{break-before:page;page-break-before:always}
+
   .pg-card{break-inside:avoid;page-break-inside:avoid}
   .pg-periods table:nth-child(n+3){display:none}
   .pg-card{display:block!important;break-inside:avoid;page-break-inside:avoid;padding:8px 10px;margin-bottom:8px;overflow:visible}
@@ -2161,6 +2161,22 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 #pg-app .pg-line td,#pg-app .pg-tab td,#pg-app .pg-lead td,#pg-app .pg-box td,#pg-app .pg-splits td{color:#15171c}
 
 @media print{html.dark #pg-app .pg-desc li,html.dark #pg-app .pg-page td{color:#15171c!important}}
+
+/* PDF: fewest pages — sections flow on, chapters start a new page, no table / card / chart is ever split */
+@media print{
+  #pg-app .pg-page{break-after:auto!important;page-break-after:auto!important;break-before:auto;margin:0 0 12px!important;padding-bottom:0}
+  #pg-app .pg-page.pg-chap{break-before:page!important;page-break-before:always!important}
+  #pg-app .pg-cover+.pg-page,#pg-app .pg-cover~.pg-page.pg-chap:first-of-type{break-before:page!important}
+  #pg-app .pg-page:not(.pg-chap)>.pg-head{display:none!important}
+  #pg-app .pg-page:not(.pg-chap)>.pg-title{margin-top:4px}
+  #pg-app .pg-page.pg-players:not(.pg-chap)>.pg-title:empty{display:none}
+  #pg-app table,#pg-app .pg-scroll,#pg-app .pg-depth,#pg-app .pg-leads,#pg-app .pg-lead,#pg-app .pg-periods,#pg-app .pg-periods>*,#pg-app .pg-card,#pg-app .pg-shot,#pg-app .pg-game,#pg-app .pg-gh,#pg-app .pg-bf,#pg-app .pg-keys,#pg-app .pg-snote,#pg-app .pg-pf5,#pg-app .pg-two>*{break-inside:avoid!important;page-break-inside:avoid!important}
+  #pg-app .pg-title,#pg-app .pg-sub,#pg-app .pg-head,#pg-app .pg-bfh,#pg-app h3,#pg-app h4{break-after:avoid!important;page-break-after:avoid!important}
+  #pg-app tr{break-inside:avoid}
+  #pg-app .pg-shots{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}
+  #pg-app .pg-shotpage:not(.pg-chap)>.pg-title{display:none}
+  #pg-app .pg-gamepage{margin-bottom:14px!important}
+}
 
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}

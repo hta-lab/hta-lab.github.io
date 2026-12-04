@@ -55,7 +55,7 @@
     return `<header class="pg-head"><span class="pg-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div><h2>${esc(title)}</h2><p>Hapoel Tel Aviv vs. ${esc(D.name)}${n ? ' | ' + esc(when()) : ''}</p></div><span class="pg-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></header>`;
   }
   const SECNO = { 'pg-depth': '01', 'pg-team': '02', 'pg-G': '03', 'pg-box': '04', 'pg-hbox': '04', 'pg-shots': '05', 'pg-last': '06' };
-  let SEEN = new Set();
+  let SEEN = new Set(), PL1 = false;
   const SECNAMES = { 'pg-depth': 'Depth chart page', 'pg-team': 'Team stats page', 'pg-G': 'Guards', 'pg-F': 'Forwards', 'pg-C': 'Centers', 'pg-L': 'Limited role', 'pg-box': 'Opponent box scores', 'pg-hbox': 'Hapoel box scores', 'pg-shots': 'Shot charts', 'pg-games': 'Games in full' };
   function secTools(key, title, hidden) {
     const r = R(), t = drafts['t:' + key] ?? r.titles?.[key] ?? '', n = drafts['n:' + key] ?? r.secNote?.[key] ?? '';
@@ -65,10 +65,12 @@
     const r = R(), hidden = !!key && (r.hideSec || []).includes(key), first = !!key && !SEEN.has(key);
     if (key) SEEN.add(key);
     if (hidden && !edit) return '';
+    // printed PDF: only chapters start a new page; everything else flows on (no table is ever split)
+    const chap = first && (['pg-depth', 'pg-box', 'pg-shots', 'pg-games'].includes(key) || (/^pg-[GFCLX]$/.test(key) && !PL1 && (PL1 = true)));
     const t0 = key ? r.titles?.[key] : '', t = t0 ? (/\(cont\.\)$/.test(title) ? t0 + ' (cont.)' : t0) : title;
     const note = first && key ? r.secNote?.[key] : '';
     const no = SECNO[key] && first ? `<small>${SECNO[key]}</small>` : '';
-    return `<section class="pg-page ${cls}${hidden ? ' pg-secoff no-print' : ''}"${id ? ` id="${id}"` : ''}>${head()}${edit && ST && first && key ? secTools(key, title, hidden) : ''}${t ? `<h3 class="pg-title">${no}<span>${esc(t)}</span></h3>` : ''}${note ? `<div class="pg-snote">${linesOf(note).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}${hidden ? '<p class="pg-offmsg">Hidden — not in the PDF. Click “Show in report” to bring it back.</p>' : body}</section>`;
+    return `<section class="pg-page ${cls}${chap ? ' pg-chap' : ''}${hidden ? ' pg-secoff no-print' : ''}"${id ? ` id="${id}"` : ''}>${head()}${edit && ST && first && key ? secTools(key, title, hidden) : ''}${t ? `<h3 class="pg-title">${no}<span>${esc(t)}</span></h3>` : ''}${note ? `<div class="pg-snote">${linesOf(note).map((x) => `<p>${esc(x)}</p>`).join('')}</div>` : ''}${hidden ? '<p class="pg-offmsg">Hidden — not in the PDF. Click “Show in report” to bring it back.</p>' : body}</section>`;
   };
 
   // ---------- per-section choice of games and players (saved with the report) ----------
@@ -284,7 +286,7 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
     const hide = secHide('shots'), ed = secEditor('shots', { games: false, players: D.players.filter((p) => p.shots), note: 'Shot charts are the whole season (the shot locations are not split by game here).' });
     const L = D.players.filter((p) => p.shots && groupOf(p) !== 'X' && !hide.has(p.id)).sort((a, b) => b.shots.a - a.shots.a);
     const out = [];
-    for (let i = 0; i < L.length; i += 4) out.push(page(i ? 'Shot charts (cont.)' : `Shot charts — ${D.comp || 'EuroLeague'}`, `${i ? '' : ed}<div class="pg-shots">${L.slice(i, i + 4).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots', 'pg-shots'));
+    for (let i = 0; i < L.length; i += 9) out.push(page(i ? 'Shot charts (cont.)' : `Shot charts — ${D.comp || 'EuroLeague'}`, `${i ? '' : ed}<div class="pg-shots">${L.slice(i, i + 9).map((p) => `<div class="pg-shot"><div class="pg-sch">${p.shots.svg}</div><div class="pg-scap"><span class="pg-big">${esc(p.no || '')}</span><b>${esc(p.n).toUpperCase()}</b><small>Overall ${p.shots.m}/${p.shots.a} · ${pc(p.shots.m, p.shots.a)}</small></div></div>`).join('')}</div><p class="pg-legend">Zones are coloured against the league: red = hotter than the league in that zone, blue = colder. Numbers are made/attempted.</p>`, 'pg-shotpage', i ? '' : 'pg-shots', 'pg-shots'));
     return out.join('');
   }
 
@@ -343,7 +345,7 @@ ${sn && !free ? `<button type="button" class="btn ghost small" data-snaptog="1">
 
   function render() {
     if (!D) return;
-    SEEN = new Set();
+    SEEN = new Set(); PL1 = false;
     const r = R();
     const notes = edit
       ? `<label class="pg-ta no-print">Keys to the game (shown on page 1) <textarea data-keys="1" rows="4" placeholder="One key per line">${esc(drafts.__keys ?? r.keys ?? '')}</textarea></label><div class="pg-edb no-print"><button type="button" class="btn small" data-savekeys="1">Save keys</button></div>`
