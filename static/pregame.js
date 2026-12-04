@@ -506,6 +506,15 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     render();
   }
   async function boot(switching) {
+    // No league or team in the link: open the opponent Hapoel plays next, in either competition.
+    const qs = new URLSearchParams(location.search);
+    if (!switching && !qs.get('lg') && !qs.get('team')) {
+      try {
+        const nx = (ix) => Math.min(...(ix?.teams || []).map((t) => (t[3] ? new Date(t[3]).getTime() : Infinity)).filter((u) => u > Date.now() - 3 * 3600e3), Infinity);
+        const [e, i] = await Promise.all(['pregame/', 'il/pregame/'].map((b) => fetch(b + 'index.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+        if (nx(i) < nx(e)) LG = 'il';
+      } catch { /* keep EuroLeague */ }
+    }
     try { IDX = await (await fetch(BASE() + 'index.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load the list of opponents.'; return; }
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('demo')) { const mem = {}; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true, putPhoto: async () => 'demo' }; }
     if (!switching) { S = window.HTAStaff; ST = S ? await S.ready() : null; }
