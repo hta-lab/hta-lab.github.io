@@ -152,9 +152,23 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
   // ---------- player cards ----------
   const LINEHEAD = ['', 'GP-GS', 'MIN', 'PTS', '2PM-A', '2PM-A', '2P%', '3PM-A', '3PM-A', '3P%', 'FTM-A', 'FTM-A', 'FT%', 'AST', 'TO', 'ORB', 'REB', 'STL', 'BLK', 'PF'];
   const lineRow = (label, x) => `<tr><th>${esc(label)}</th><td>${x.gp}-${x.gs}</td><td>${f1(x.min / Math.max(1, x.gp))}</td><td><b>${f1(pg(x, 'pts'))}</b></td><td>${ma(x, 'fgm2', 'fga2')}</td><td>${mat(x, 'fgm2', 'fga2')}</td><td>${pc(tv(x, 'fgm2'), tv(x, 'fga2'))}</td><td>${ma(x, 'fgm3', 'fga3')}</td><td>${mat(x, 'fgm3', 'fga3')}</td><td>${pc(tv(x, 'fgm3'), tv(x, 'fga3'))}</td><td>${ma(x, 'ftm', 'fta')}</td><td>${mat(x, 'ftm', 'fta')}</td><td>${pc(tv(x, 'ftm'), tv(x, 'fta'))}</td>${['ast', 'tov', 'oreb', 'reb', 'stl', 'blk', 'pf'].map((k) => `<td>${f1(pg(x, k))}</td>`).join('')}</tr>`;
+  // other competitions: lines found automatically + a line the staff typed in (per game numbers)
+  const OTHF = [['gp', 'GP'], ['gs', 'GS'], ['min', 'MIN'], ['pts', 'PTS'], ['fgm2', '2PM'], ['fga2', '2PA'], ['fgm3', '3PM'], ['fga3', '3PA'], ['ftm', 'FTM'], ['fta', 'FTA'], ['ast', 'AST'], ['tov', 'TO'], ['oreb', 'ORB'], ['reb', 'REB'], ['stl', 'STL'], ['blk', 'BLK'], ['pf', 'PF']];
+  function othLine(p) {
+    const o = R().oth?.[p.id]; if (!o || !(Number(o.gp) > 0)) return null;
+    const gp = Number(o.gp), t = new Array(D.tk.length).fill(0), v = (k) => Number(o[k]) || 0;
+    for (const [k] of OTHF.slice(3)) if (K[k] != null) t[K[k]] = Math.round(v(k) * gp * 10) / 10;
+    if (K.dreb != null) t[K.dreb] = t[K.reb] - t[K.oreb];
+    return { lg: o.lg || 'Other', gp, gs: Math.min(gp, v('gs')), min: v('min') * gp, t, staff: true };
+  }
+  const domOf = (p) => { const m = othLine(p); return [...(p.dom || []).filter((x) => !m || x.lg !== m.lg), ...(m ? [m] : [])]; };
+  function othEditor(p) {
+    const o = R().oth?.[p.id] || {}, val = (k) => esc(drafts['o:' + p.id + '|' + k] ?? o[k] ?? '');
+    return `<div class="pg-oth no-print"><div class="pg-bxr"><b>Other competition line</b><small class="muted">type his per-game numbers from the league site — shown as its own row + the combined row</small></div><div class="pg-othf"><label class="w">Competition<input data-oth="${esc(p.id)}|lg" value="${val('lg')}" placeholder="e.g. LNB, BSL, Europe Cup"></label>${OTHF.map(([k, l]) => `<label>${l}<input inputmode="decimal" data-oth="${esc(p.id)}|${k}" value="${val(k)}"></label>`).join('')}</div><div class="pg-edb"><button type="button" class="btn small" data-saveoth="${esc(p.id)}">Save line</button>${R().oth?.[p.id] ? `<button type="button" class="linkish" data-clroth="${esc(p.id)}">Remove line</button>` : ''}</div></div>`;
+  }
   // every competition added together (this report's league + the other lines found for the player)
   function comboRow(p) {
-    const L = (p.dom || []).filter((x) => x.gp); if (!L.length || !p.gp) return '';
+    const L = domOf(p).filter((x) => x.gp); if (!L.length || !p.gp) return '';
     const c = { gp: p.gp, gs: p.gs || 0, min: p.min || 0, t: [...p.t] };
     for (const x of L) { c.gp += x.gp; c.gs += x.gs || 0; c.min += x.min || 0; (x.t || []).forEach((v, i) => { c.t[i] = (c.t[i] || 0) + (v || 0); }); }
     return lineRow(`26-27 All (${[LG === 'il' ? 'WL' : 'EL', ...L.map((x) => x.lg)].join(' + ')})`, c).replace('<tr>', '<tr class="pg-combo">');
@@ -171,7 +185,7 @@ ${tbl('Top Steals & Blocks', top(L, (p) => pg(p, 'stl') + pg(p, 'blk')).map((p) 
 <div class="pg-cb">
 <div class="pg-name"><span class="pg-no">${esc(p.no || '')}</span><h4>${esc(p.n)}</h4><span class="pg-chips">${slot ? `<i>${esc(slot)}</i>` : ''}${p.ht ? `<i>${p.ht} cm</i>` : ''}${p.age ? `<i>${p.age} yo</i>` : ''}<i class="r">${role(p)} · ${p.gs}/${p.gp} GS</i></span><span class="pg-threat t${threat(p)}" title="Threat level"><em>Threat</em><s></s><s></s><s></s></span></div>
 <div class="pg-tiles">${tiles.map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${FL ? lineRow(`26-27 ${LG === 'il' ? 'WL' : 'EL'}${secLabel('cards', D.games)}`, x) : ''}${lineRow(p.lineLabel || (p.extra ? 'Added by the staff' : `26-27 ${D.comp || 'EuroLeague'}`), p)}${(p.dom || []).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}${comboRow(p)}</tbody></table></div>
+<div class="pg-scroll"><table class="pg-line"><thead><tr>${LINEHEAD.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${FL ? lineRow(`26-27 ${LG === 'il' ? 'WL' : 'EL'}${secLabel('cards', D.games)}`, x) : ''}${lineRow(p.lineLabel || (p.extra ? 'Added by the staff' : `26-27 ${D.comp || 'EuroLeague'}`), p)}${domOf(p).map((x) => lineRow(`26-27 ${x.lg}`, x)).join('')}${comboRow(p)}</tbody></table></div>${edit && ST ? othEditor(p) : ''}
 ${edit ? `<div class="pg-ed no-print"><label>Group <select data-grp="${esc(p.id)}">${[['G', 'Guards'], ['F', 'Forwards'], ['C', 'Centers'], ['L', 'Limited role / injuries'], ['X', 'Leave out of the report']].map(([k, l]) => `<option value="${k}"${g === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
 <label class="pg-ta">Main description <small>one point per line — “Label - text” makes the label bold${d == null ? ' · this is the automatic draft from the numbers' : ''}</small><textarea data-desc="${esc(p.id)}" rows="${Math.max(5, linesOf(draft).length + 1)}">${esc(draft)}</textarea></label>
 <div class="pg-edb"><button type="button" class="btn small" data-savedesc="${esc(p.id)}">Save</button><button type="button" class="btn ghost small" data-autodesc="${esc(p.id)}">＋ Add the automatic points</button>${d != null ? `<button type="button" class="linkish" data-cleardesc="${esc(p.id)}">Clear (back to automatic)</button>` : ''}</div></div>`
@@ -257,7 +271,7 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
     const list = isO ? D.games : D.hap.games, team = isO ? D.name : 'Hapoel Tel Aviv';
     let html = edit ? boxEditor(which) : (ST ? `<p class="no-print pg-boxhint"><button type="button" class="btn ghost small" data-editbox="${which}">✎ Choose games and players for these box scores</button></p>` : '');
     for (const v0 of views) { const v = nv(v0), G = pickV(list, v); if (v.k === 'pick' && !G.length) { if (edit) html += `<p class="muted no-print">Tick the games for this box score above.</p>`; continue; } html += seasonBox(`${team} Box Score - ${D.comp || 'EuroLeague'} · ${vTitle(v)} (${recOf(G)}${v.k === 'pick' ? ': ' + G.map((g) => `${g.home ? 'vs' : 'at'} ${g.opp}`).join(', ') : ''})`, linesFrom(G, hide), null, teamLine(G)); }
-    if (isO && D.players.some((p) => p.dom?.length)) html += seasonBox(`${D.name} - domestic league`, D.players.filter((p) => p.dom?.length && !hide.has(p.id)).map((p) => ({ ...p.dom[0], n: p.n, no: p.no })), null, null);
+    if (isO && D.players.some((p) => domOf(p).length)) html += seasonBox(`${D.name} - other competition (${[...new Set(D.players.flatMap((p) => domOf(p).slice(0, 1).map((x) => x.lg)))].join(', ')})`, D.players.filter((p) => domOf(p).length && !hide.has(p.id)).map((p) => ({ ...domOf(p)[0], n: p.n, no: p.no })), null, null);
     if (!isO && D.hap.il?.length) html += seasonBox('Hapoel Tel Aviv Box Score - Winner League', D.hap.il);
     if (!isO && D.hap.el?.length) html += seasonBox('Hapoel Tel Aviv Box Score - EuroLeague', D.hap.el);
     return html;
@@ -458,7 +472,7 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
   }
 
   // ---------- events ----------
-  app.addEventListener('input', (e) => { if (free && e.target.closest?.('#pg-doc')) { clearTimeout(freeT); freeT = setTimeout(saveFree, 500); return; } const d = e.target.dataset; if (d.sectitle) { drafts['t:' + d.sectitle] = e.target.value; return; } if (d.secnote) { drafts['n:' + d.secnote] = e.target.value; return; } if (d.addq != null && adding2) { adding2.q = e.target.value; render(); const n = app.querySelector('[data-addq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; } if (d.addf && adding2) { adding2[d.addf] = e.target.value; return; } if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
+  app.addEventListener('input', (e) => { if (free && e.target.closest?.('#pg-doc')) { clearTimeout(freeT); freeT = setTimeout(saveFree, 500); return; } const d = e.target.dataset; if (d.sectitle) { drafts['t:' + d.sectitle] = e.target.value; return; } if (d.oth) { drafts['o:' + d.oth] = e.target.value; return; } if (d.secnote) { drafts['n:' + d.secnote] = e.target.value; return; } if (d.addq != null && adding2) { adding2.q = e.target.value; render(); const n = app.querySelector('[data-addq]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } return; } if (d.addf && adding2) { adding2[d.addf] = e.target.value; return; } if (d.desc) drafts[d.desc] = e.target.value; else if (d.keys) drafts.__keys = e.target.value; else if (d.title) drafts.__title = e.target.value; else if (d.imp) importText = e.target.value; });
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { load(e.target.value); return; }
@@ -486,6 +500,8 @@ ${D.games.filter((g) => selCodes().includes(g.c)).map((b, i) => page(i ? '' : `$
     if (d.snaptog) { showSnap = !showSnap; render(); return; }
     if (d.freediscard) { if (!window.confirm('Discard everything you typed in the report on this device?')) return; try { localStorage.removeItem(FK()); } catch { /* */ } free = false; render(); return; }
     if (free && b.closest('#pg-doc')) return;
+    if (d.saveoth) { const id = d.saveoth, o = {}; app.querySelectorAll(`[data-oth^="${CSS.escape(id)}|"]`).forEach((i) => { const k = i.dataset.oth.slice(id.length + 1), v = i.value.trim(); if (v !== '') o[k] = k === 'lg' ? v : Number(v.replace(',', '.')); delete drafts['o:' + id + '|' + k]; }); if (!(o.gp > 0)) { msg = 'Type at least GP (games played) for the other competition line.'; render(); return; } put((r) => ({ ...r, oth: { ...(r.oth || {}), [id]: o } }), `Other competition line: ${byId(id)?.n || id}`); return; }
+    if (d.clroth) { const id = d.clroth; put((r) => { const x = { ...(r.oth || {}) }; delete x[id]; return { ...r, oth: x }; }); return; }
     if (d.savesec) { const k = d.savesec, t = (drafts['t:' + k] ?? app.querySelector(`[data-sectitle="${k}"]`)?.value ?? '').trim(), n = (drafts['n:' + k] ?? app.querySelector(`[data-secnote="${k}"]`)?.value ?? '').trim(); delete drafts['t:' + k]; delete drafts['n:' + k]; put((o) => { const ti = { ...(o.titles || {}) }, no = { ...(o.secNote || {}) }; if (t) ti[k] = t; else delete ti[k]; if (n) no[k] = n; else delete no[k]; return { ...o, titles: ti, secNote: no }; }, `Section ${SECNAMES[k] || k}: ${D.name}`); return; }
     if (d.resetsec) { const k = d.resetsec; delete drafts['t:' + k]; delete drafts['n:' + k]; put((o) => { const ti = { ...(o.titles || {}) }, no = { ...(o.secNote || {}) }; delete ti[k]; delete no[k]; return { ...o, titles: ti, secNote: no }; }); return; }
     if (d.togsec) { const k = d.togsec; put((o) => { const h = new Set(o.hideSec || []); if (h.has(k)) h.delete(k); else h.add(k); return { ...o, hideSec: [...h] }; }, `Section ${SECNAMES[k] || k}: ${D.name}`); return; }
