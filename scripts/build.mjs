@@ -1180,7 +1180,7 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
 
 
 // ---- Pre-game scouting report data (pregame/<team>.json): everything the printed report needs, per opponent ----
-if (IS_EL && HAP_GAME_CODE) {
+if ((IS_EL || LEAGUE === 'il') && HAP_GAME_CODE) {
   const todayISO = new Date().toISOString().slice(0, 10);
   const r1 = (v) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
   const TK = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'oreb', 'dreb', 'reb', 'ast', 'stl', 'tov', 'blk', 'pf'];
@@ -1262,7 +1262,7 @@ if (IS_EL && HAP_GAME_CODE) {
     const roster = players.filter((q) => q.team === t.code).sort((a, b) => b.totalMin - a.totalMin);
     const pl = roster.map((p) => ({ ...lineOf(p), b: bullets(p, t.code), shots: (() => { const sh = ALLSHOTS.filter((x) => x.pid === p.id && x.xy); return sh.length >= 8 ? { m: sh.filter((x) => x.made).length, a: sh.length, svg: courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.name }) } : null; })() }));
     let pf5 = null; try { const P = probableFive(t.code); if (P) pf5 = { ids: P.five.map((c) => c.id), conf: P.conf }; } catch { /* optional */ }
-    const D = { code: t.code, name: titleCase(t.name), tv: t.tv || t.code, crest: crests.get(t.code) || null, hapCrest: crests.get(HAP_GAME_CODE) || null, w: t.w, l: t.l, updated: todayISO,
+    const D = { lg: LEAGUE, comp: IS_EL ? 'EuroLeague' : 'Winner League', code: t.code, name: titleCase(t.name), tv: t.tv || t.code, crest: crests.get(t.code) || null, hapCrest: crests.get(HAP_GAME_CODE) || null, w: t.w, l: t.l, updated: todayISO,
       next: nx ? { utc: nx.utc, r: nx.r, home: nx.h.code === HAP_GAME_CODE, venue: nx.venue ? titleCase(nx.venue) : '' } : null,
       tk: TK, players: pl, split: splitOf(t.code), hap: { split: hapSplit, roster: hapRoster, games: hapGames },
       recent: G.slice(0, 8).map((g) => { const me = side(g, t.code), op = other(g, t.code); return { date: g.date, opp: titleCase(op.name), home: g.home.code === t.code, us: me.score, them: op.score, q: [me.quarters, op.quarters] }; }),
