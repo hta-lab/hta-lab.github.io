@@ -588,9 +588,9 @@ ${flowSvg(F.line, per, g.home.tv, g.away.tv)}<p class="muted small">Score margin
     // F. who assisted whom
     if (plays) {
       const C = connections(plays).filter((e) => e.side === side), Co = connections(plays).filter((e) => e.side === o);
-      if (C.length) { const cr = new Map(); for (const e of C) { const x = cr.get(e.from) || { n: 0, pts: 0 }; x.n += e.n; x.pts += e.pts; cr.set(e.from, x); }
-        EXT.push(['Who assisted whom', `<div class="r-two"><div><h3>Hapoel passer → scorer</h3><table class="rtab"><tbody>${C.slice(0, 10).map((e) => `<tr><td>${nmX(e.from)} → ${nmX(e.to)}</td><td class="num">${e.n}</td><td class="num muted">${e.pts} pts</td></tr>`).join('')}</tbody></table></div><div><h3>Points created by assists</h3><table class="rtab"><tbody>${[...cr.entries()].sort((a, b) => b[1].pts - a[1].pts).map(([id, x]) => `<tr><td>${nmX(id)}</td><td class="num">${x.n} ast</td><td class="num"><strong>${x.pts} pts</strong></td></tr>`).join('')}</tbody></table>
-<p class="muted small">${esc(op.tv)}: ${Co.reduce((a, e) => a + e.n, 0)} assisted baskets${Co[0] ? `, most often ${nmX(Co[0].from)} → ${nmX(Co[0].to)} (${Co[0].n})` : ''}.</p></div></div>`]); }
+      if (C.length) { const cr = new Map(); for (const e of C) { const x = cr.get(e.from) || { n: 0, pts: 0, ft: 0 }; x.n += e.n; x.pts += e.pts; x.ft += e.ft || 0; cr.set(e.from, x); }
+        EXT.push(['Who assisted whom', `<div class="r-two"><div><h3>Hapoel passer → scorer</h3><table class="rtab"><tbody>${C.slice(0, 10).map((e) => `<tr><td>${nmX(e.from)} → ${nmX(e.to)}</td><td class="num">${e.n}</td><td class="num muted">${e.pts} pts</td></tr>`).join('')}</tbody></table></div><div><h3>Points created by assists</h3><table class="rtab"><tbody>${[...cr.entries()].sort((a, b) => b[1].pts - a[1].pts).map(([id, x]) => `<tr><td>${nmX(id)}</td><td class="num">${x.n} ast${x.ft ? ` <span class="muted">(${x.ft} on free throws)</span>` : ''}</td><td class="num"><strong>${x.pts} pts</strong></td></tr>`).join('')}</tbody></table>
+<p class="muted small">Points created = the points scored from his passes: 2 or 3 for a basket, and the free throws made when the pass led to a foul.</p><p class="muted small">${esc(op.tv)}: ${Co.reduce((a, e) => a + e.n, 0)} assisted baskets${Co[0] ? `, most often ${nmX(Co[0].from)} → ${nmX(Co[0].to)} (${Co[0].n})` : ''}.</p></div></div>`]); }
     }
     // G. fouls, bonus and free throws
     if (plays && pst) {
