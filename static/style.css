@@ -2263,6 +2263,18 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 
 @media print{.rr-card{grid-template-columns:33mm 1fr!important;align-items:center;gap:3mm!important}.rr-ph{width:33mm!important;height:47mm!important}.rr-ph span{font-size:60px!important}.rr-ct h3{font-size:19px!important}.rr-cno{font-size:26px!important}.rr-facts{font-size:11.5px!important;gap:4px 10px!important}.rr-facts small{font-size:8px!important}.rr-ml{padding:5px 4px!important;gap:2px!important}.rr-ml .rr-c{font-size:8px;padding:2px 4px;margin-right:2px}.rr-ml b{font-size:12.5px!important;letter-spacing:-.01em}.rr-ml span{font-size:7px!important;flex:1 1 0!important;min-width:0!important}.rr-cb{gap:9px!important}}
 
+/* printed PDFs: our own footer in the page margins instead of the browser's date / web address */
+@media print{
+  @page{
+    @top-left{content:""}@top-center{content:""}@top-right{content:""}
+    @bottom-left{content:"HTA LAB · Hapoel Tel Aviv — staff only";font:600 7.5pt Inter,Arial,sans-serif;color:#8a8f98}
+    @bottom-center{content:""}
+    @bottom-right{content:counter(page) " / " counter(pages);font:700 7.5pt Inter,Arial,sans-serif;color:#8a8f98}
+  }
+}
+
+.sbtab th.sbg{text-align:center;background:#15171c;color:#fff;letter-spacing:.08em}.sbtab th.sbg.sbb{background:#d0021b}.sbtab .sbb{border-left:2px solid #d0021b}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
