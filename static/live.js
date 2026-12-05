@@ -44,7 +44,7 @@ async function ilGame(code) {
   const c = ilCache.get(code); if (c && Date.now() - c.at < 8000) return c.raw;
   const x = CFG.schedule.find((y) => Number(y.c) === Number(code)); if (!x) throw new Error('game not in schedule');
   const ext = await ilExt(x); if (!ext) return null;
-  const ls = await ibbaJson(`${IBBA}/livestats/data/game-${ext}.json`);
+  const ls = await ibbaJson(`${IBBA}/livestats/data/game-${ext}.json?w=${Date.now()}`); // the league CDN serves a stale copy without a cache-buster
   if (!ls?.boxscore?.homeTeam) return null;
   const d = x.utc ? new Date(x.utc) : null;
   const raw = convertGame(ls, { gameId: Number(code), date: d ? d.toLocaleDateString('en-GB') : '', round: x.r, home: { code: x.h.code, name: x.h.name }, away: { code: x.a.code, name: x.a.name } }, CFG.season);
