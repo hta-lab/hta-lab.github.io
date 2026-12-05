@@ -65,6 +65,25 @@
     const V = L.filter((p) => !hid.has(p.id));
     return `<div class="rr-scroll"><table class="rr-tab"><thead><tr><th class="c">#</th><th>Name</th><th>Position</th><th class="c">Height</th><th class="c">Age</th><th>Date of birth</th><th>Nationality</th><th>Competitions</th><th>EuroLeague</th><th>Winner League</th></tr></thead><tbody>${V.map((p) => `<tr><td class="c rr-no">${esc(p.no || '')}</td><td class="rr-n">${esc(p.n)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</td><td>${esc(p.pos || '')}</td><td class="c">${p.ht ? esc(p.ht) + ' cm' : ''}</td><td class="c"><b>${ageOf(p.birth) ?? p.age ?? ''}</b></td><td>${fmtDate(p.birth)}</td><td><b>${esc(NAT(p.nat || ''))}</b>${p.born ? `<small>born in ${esc(NAT(p.born))}</small>` : ''}</td><td>${(p.comps || []).map((c) => `<i class="rr-c ${c}">${c}</i>`).join('')}</td><td>${statCell('EL', p)}</td><td>${statCell('WL', p)}</td></tr>`).join('')}</tbody></table></div>`;
   }
+  // full season lines per competition (from the pre-game data: same numbers as the rest of the site)
+  const TK = ['pts', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'oreb', 'dreb', 'reb', 'ast', 'stl', 'tov', 'blk', 'pf'], ti = Object.fromEntries(TK.map((k, i) => [k, i]));
+  const lineOf = (lg, p) => { const id = lg === 'EL' ? p.el : p.il; return id ? stats[lg].get(id) : null; };
+  function comboOf(p) { const a = lineOf('EL', p), b = lineOf('WL', p); if (!a?.gp || !b?.gp) return null; return { gp: a.gp + b.gp, gs: (a.gs || 0) + (b.gs || 0), min: a.min + b.min, t: a.t.map((v, i) => (v || 0) + (b.t[i] || 0)) }; }
+  function statsTable(title, L, get) {
+    const rows = L.map((p) => [p, get(p)]).filter(([, x]) => x?.gp);
+    if (!rows.length) return '';
+    const v = (x, k) => x.t[ti[k]] || 0, g = (x, k) => (v(x, k) / x.gp).toFixed(1), pc = (m, a) => (a ? (100 * m / a).toFixed(1) + '%' : '–');
+    const pct = (x, m, a) => `${(v(x, m) / x.gp).toFixed(1)}-${(v(x, a) / x.gp).toFixed(1)}<small>${pc(v(x, m), v(x, a))}</small>`;
+    const sum = (k) => rows.reduce((s2, [, x]) => s2 + v(x, k), 0);
+    const tg = Math.max(...rows.map(([, x]) => x.gp));
+    return `<h3 class="rr-h2">${esc(title)}</h3><div class="rr-scroll"><table class="rr-tab rr-st"><thead><tr><th class="c">#</th><th>Player</th><th class="c">GP-GS</th><th class="c">MIN</th><th class="c">PTS</th><th class="c">2P</th><th class="c">3P</th><th class="c">FT</th><th class="c">ORB</th><th class="c">REB</th><th class="c">AST</th><th class="c">STL</th><th class="c">TO</th><th class="c">BLK</th><th class="c">PF</th></tr></thead><tbody>${rows.sort((a, b) => v(b[1], 'pts') / b[1].gp - v(a[1], 'pts') / a[1].gp).map(([p, x]) => `<tr><td class="c rr-no">${esc(p.no || '')}</td><td class="rr-n">${esc(p.n)}</td><td class="c">${x.gp}-${x.gs || 0}</td><td class="c">${(x.min / x.gp).toFixed(1)}</td><td class="c rr-pts">${g(x, 'pts')}</td><td class="c">${pct(x, 'fgm2', 'fga2')}</td><td class="c">${pct(x, 'fgm3', 'fga3')}</td><td class="c">${pct(x, 'ftm', 'fta')}</td>${['oreb', 'reb', 'ast', 'stl', 'tov', 'blk', 'pf'].map((k) => `<td class="c">${g(x, k)}</td>`).join('')}</tr>`).join('')}<tr class="rr-tot"><td></td><td class="rr-n">Players combined · per game (${tg} G)</td><td></td><td></td><td class="c">${(sum('pts') / tg).toFixed(1)}</td><td class="c">${(sum('fgm2') / tg).toFixed(1)}-${(sum('fga2') / tg).toFixed(1)}<small>${pc(sum('fgm2'), sum('fga2'))}</small></td><td class="c">${(sum('fgm3') / tg).toFixed(1)}-${(sum('fga3') / tg).toFixed(1)}<small>${pc(sum('fgm3'), sum('fga3'))}</small></td><td class="c">${(sum('ftm') / tg).toFixed(1)}-${(sum('fta') / tg).toFixed(1)}<small>${pc(sum('ftm'), sum('fta'))}</small></td>${['oreb', 'reb', 'ast', 'stl', 'tov', 'blk', 'pf'].map((k) => `<td class="c">${(sum(k) / tg).toFixed(1)}</td>`).join('')}</tr></tbody></table></div>`;
+  }
+  function statsSection(pl) {
+    const V = pl.filter((p) => !hidden().has(p.id)), r = R();
+    if (r.noStats) return edit ? '<p class="no-print"><button type="button" class="btn ghost small" data-togstats="1">👁 Show the stats in the report</button></p>' : '';
+    const html = statsTable('EuroLeague 2026-27 — per game', V, (p) => lineOf('EL', p)) + statsTable('Winner League 2026-27 — per game', V, (p) => lineOf('WL', p)) + statsTable('Both competitions combined — per game', V, comboOf);
+    return html ? `<div class="rr-stats"><h2 class="rr-h">Stats${edit ? ' <button type="button" class="btn ghost small no-print" data-togstats="1">✕ Hide the stats from the report</button>' : ''}</h2>${html}</div>` : '';
+  }
   function staffTable(L) {
     const hid = hidden();
     if (!L.length) return edit ? '<p class="muted">No staff members yet — add the coaches and the rest of the staff with the button above.</p>' : '';
@@ -93,6 +112,7 @@ ${edit ? `<textarea class="rr-note-in" data-note="1" rows="2" placeholder="Note 
 ${summary(pl)}
 <h2 class="rr-h">Players</h2>${playersTable(pl)}
 ${sf.length || edit ? `<h2 class="rr-h">Staff</h2>${staffTable(sf)}` : ''}
+${statsSection(pl)}
 ${edit ? '<p class="muted small no-print">Numbers come from the EuroLeague and Winner League rosters. Anything you type replaces them in this report only. ✕ hides a person from the printed report; people you added can be deleted with 🗑.</p>' : ''}
 </section>`;
   }
@@ -119,6 +139,7 @@ ${edit ? '<p class="muted small no-print">Numbers come from the EuroLeague and W
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.print) { window.print(); return; }
     if (d.edit) { edit = !edit; msg = ''; render(); return; }
+    if (d.togstats) { const f = collect(); put((o) => ({ ...f(o), noStats: !o.noStats })); return; }
     if (d.saveall) { put(collect(), 'Roster report'); return; }
     if (d.add) { const f = collect(); const id = 'X' + Date.now().toString(36); put((o) => { const n = f(o); n.add.push(d.add === 'staff' ? { id, kind: 'staff', n: 'New staff member', role: '' } : { id, kind: 'player', n: 'New player', no: '', pos: '', comps: [] }); return n; }); return; }
     if (d.hide) { const f = collect(), id = d.hide; put((o) => { const n = f(o), h = new Set(n.hide); if (h.has(id)) h.delete(id); else h.add(id); return { ...n, hide: [...h] }; }); return; }
