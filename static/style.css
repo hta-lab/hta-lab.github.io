@@ -2184,6 +2184,41 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 .pg-othf{display:flex;flex-wrap:wrap;gap:4px}.pg-othf label{display:flex;flex-direction:column;font-size:10px;font-weight:800;color:#5b6270;width:46px}.pg-othf label.w{width:150px}
 .pg-othf input{width:100%;box-sizing:border-box;padding:4px 5px;border:1px solid #d5d8de;border-radius:6px;font:inherit;font-size:12px}
 
+/* Our team — roster report */
+.rr-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}.rr-msg{font-weight:700;color:#1a7f37}
+.rr-page{background:#fff;border:1px solid #eceef2;border-radius:18px;padding:22px 24px;box-shadow:0 10px 30px rgba(20,22,28,.06)}
+.rr-head{display:flex;align-items:center;gap:16px;border-bottom:4px solid #d0021b;padding-bottom:12px;margin-bottom:14px}.rr-head img{width:64px;height:64px;object-fit:contain}
+.rr-head h1{margin:0;font:900 30px/1.05 var(--display,'Barlow Condensed',sans-serif);text-transform:uppercase;letter-spacing:.02em;color:#15171c}.rr-head p{margin:4px 0 0;color:#5b6270;font-weight:700;font-size:13px}
+.rr-title-in{font:900 24px/1.1 var(--display,'Barlow Condensed',sans-serif);text-transform:uppercase;width:min(560px,100%);padding:4px 8px;border:1px solid #d5d8de;border-radius:8px}
+.rr-note,.rr-note-in{display:block;width:100%;box-sizing:border-box;margin:0 0 12px;border-left:4px solid #d0021b;background:#fff5f6;border-radius:0 10px 10px 0;padding:8px 12px;font-weight:700;font-size:13.5px;color:#15171c}
+.rr-note-in{border:1px solid #d5d8de;border-left:4px solid #d0021b;font:inherit}
+.rr-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 16px}.rr-sum div{background:#15171c;color:#fff;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.rr-sum div:first-child{background:#d0021b}
+.rr-sum b{font:900 26px/1 var(--display,'Barlow Condensed',sans-serif)}.rr-sum span{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;opacity:.85;margin-top:3px}
+.rr-h{font:900 17px/1 var(--display,'Barlow Condensed',sans-serif);text-transform:uppercase;letter-spacing:.06em;color:#d0021b;margin:16px 0 8px}
+.rr-scroll{overflow-x:auto}.rr-tab{width:100%;border-collapse:collapse;font-size:13px;font-weight:700;color:#15171c}
+.rr-tab th{background:#15171c;color:#fff;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;padding:7px 8px;text-align:left;white-space:nowrap}.rr-tab th.c,.rr-tab td.c{text-align:center}
+.rr-tab td{padding:7px 8px;border-bottom:1px solid #eceef2;vertical-align:middle}.rr-tab tbody tr:nth-child(even) td{background:#fafbfc}
+.rr-tab td small{display:block;font-size:10.5px;font-weight:600;color:#5b6270}
+.rr-no{font:900 20px/1 var(--display,'Barlow Condensed',sans-serif);color:#d0021b}.rr-n{font-weight:900;font-size:14px;white-space:nowrap}
+.rr-c{display:inline-block;font-style:normal;font-size:10px;font-weight:900;padding:2px 6px;border-radius:6px;margin-right:4px;background:#15171c;color:#fff}.rr-c.WL{background:#d0021b}
+.rr-edit input{width:100%;box-sizing:border-box;padding:5px 6px;border:1px solid #d5d8de;border-radius:6px;font:inherit;font-weight:600}
+.rr-edit .w3{min-width:44px}.rr-edit .w4{min-width:60px}.rr-edit .w8{min-width:110px}.rr-edit .w9{min-width:120px}.rr-edit .w12{min-width:150px}.rr-edit .w14{min-width:170px}
+.rr-ctl{white-space:nowrap}.rr-ctl button{border:1px solid #d5d8de;background:#fff;border-radius:6px;padding:3px 7px;cursor:pointer;margin-right:2px}
+.rr-off td{opacity:.45}
+@media (max-width:700px){.rr-sum{grid-template-columns:repeat(3,1fr)}.rr-page{padding:14px}}
+@media print{
+  html:has(#rr-app),body:has(#rr-app),body:has(#rr-app) main,body:has(#rr-app) .wrap,#rr-app{display:block!important;overflow:visible!important;height:auto!important;max-height:none!important;width:auto!important;max-width:none!important;position:static!important}
+  body:has(#rr-app) header.top,body:has(#rr-app) .cover,body:has(#rr-app) .tabbar,body:has(#rr-app) .side-toggle,body:has(#rr-app) footer,body:has(#rr-app) .secbar,body:has(#rr-app) .rr-bar,body:has(#rr-app) .staff-fab,body:has(#rr-app) [class*="notes-fab"]{display:none!important}
+  body:has(#rr-app){padding:0!important;margin:0!important;background:#fff!important}
+  body:has(#rr-app) main{padding:0!important;margin:0!important}
+  .rr-page{border:0;box-shadow:none;padding:0;border-radius:0}
+  .rr-tab{font-size:10.5px!important}.rr-tab td{padding:3.5px 6px!important}.rr-no{font-size:16px}.rr-n{font-size:11.5px}.rr-sum{margin-bottom:10px}.rr-sum div{padding:7px 10px}.rr-head{padding-bottom:8px;margin-bottom:10px}.rr-h{margin:10px 0 6px}
+  .rr-tab{font-size:11px}.rr-tab th{font-size:9px;padding:5px 6px}.rr-tab td{padding:5px 6px}.rr-tab tr{break-inside:avoid}
+  .rr-sum b{font-size:20px}.rr-head h1{font-size:26px}
+  .rr-tab th,.rr-sum div,.rr-c{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html.dark .rr-page,html.dark .rr-tab td{background:#fff!important;color:#15171c!important}
+}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2701,4 +2736,16 @@ html.dark #pg-app .pg-line td,html.dark #pg-app .pg-tab td,html.dark #pg-app .pg
 html.dark .pg-oth{background:#17181c;border:1px dashed #2c2e34}
 html.dark .pg-othf label{color:#a4a9b3}
 html.dark .pg-othf input{border:1px solid #2c2e34}
+html.dark .rr-page{background:#17181c;border:1px solid #2c2e34}
+html.dark .rr-head h1{color:#e8e9ec}
+html.dark .rr-head p{color:#a4a9b3}
+html.dark .rr-title-in{border:1px solid #2c2e34}
+html.dark .rr-note,html.dark .rr-note-in{background:#202126;color:#e8e9ec}
+html.dark .rr-note-in{border:1px solid #2c2e34}
+html.dark .rr-tab{color:#e8e9ec}
+html.dark .rr-tab td{border-bottom:1px solid #2c2e34}
+html.dark .rr-tab tbody tr:nth-child(even) td{background:#17181c}
+html.dark .rr-tab td small{color:#a4a9b3}
+html.dark .rr-edit input{border:1px solid #2c2e34}
+html.dark .rr-ctl button{border:1px solid #2c2e34;background:#17181c}
 /* ===== /DARK ===== */

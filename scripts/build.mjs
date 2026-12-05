@@ -4261,6 +4261,27 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Scouting · every opponent', title: 'Pre-game scouting report', lede: 'The full printed report for any opponent: depth chart, leaders, team stats, players with your descriptions, box scores, shot charts and their last games. The numbers fill in by themselves — you add the scouting.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="pregame.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/pregame.js', join(OUT, 'pregame.js'));
+    // ---- Our team: roster report (names, ages, positions, nationality) — EuroLeague + Winner League rosters ----
+    if (IS_EL) {
+      const nice = (n) => { const [l, f] = String(n || '').split(/,\s*/); return titleCase(f ? `${f} ${l}` : l); };
+      const key = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z, ]/g, '').replace(/\s+/g, ' ').trim();
+      const rd = (dir) => { try { return JSON.parse(readFileSync(join(dir, '_people.json'), 'utf8')); } catch { return []; } };
+      const today = new Date().toISOString().slice(0, 10), M = new Map();
+      for (const p of rd(dataDir).filter((x) => x.club === 'HTA' && x.active)) M.set(key(p.name), { key0: p.name, el: 'P' + p.code, n: nice(p.name), no: p.dorsal || '', pos: p.position || '', ht: p.height || null, birth: p.birthDate, age: ageOn(p.birthDate, today), nat: p.country || '', born: p.birthCountry && p.birthCountry !== p.country ? p.birthCountry : '', comps: ['EL'] });
+      for (const p of rd(join('data', 'raw', baseCfg.leagues?.il?.dataDir || 'ISR2027')).filter((x) => x.club === 'HTA' && x.active)) {
+        const last = (n) => key(n).split(',')[0];
+        const k = key(p.name), o = M.get(k) || [...M.values()].find((x) => x.comps.length === 1 && x.birth && x.birth === p.birthDate && (last(x.key0) === last(p.name) || (key(x.key0).split(',')[1] || '').trim() === (key(p.name).split(',')[1] || '').trim() || Number(x.no) === Number(p.dorsal)));
+        if (o) { o.il = p.code; o.comps.push('WL'); o.ht ||= p.height; o.birth ||= p.birthDate; o.age ??= ageOn(p.birthDate, today); o.nat ||= p.country || ''; o.wlNo = String(Number(p.dorsal) || '') || ''; }
+        else M.set(k, { il: p.code, n: p.engName || nice(p.name), no: String(Number(p.dorsal) || '') || '', pos: p.position || '', ht: p.height || null, birth: p.birthDate, age: ageOn(p.birthDate, today), nat: p.country || '', born: '', comps: ['WL'] });
+      }
+      const nn = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? 999 : Number(v));
+      const list = [...M.values()].map(({ key0, ...x }) => ({ ...x, id: x.el || x.il })).sort((a, b) => nn(a.no) - nn(b.no));
+      writeFileSync(join(OUT, 'roster-hapoel.json'), JSON.stringify({ updated: new Date().toISOString(), crest: crests.get('HTA') || null, season: String(cfg.seasonCode || ''), players: list }));
+      writePage('roster-report.html', 'Our team — roster report', `<div id="rr-app"><p class="muted">Loading…</p></div>`, HOME,
+        cover({ kicker: 'Hapoel Tel Aviv', title: 'Our team — roster report', lede: 'All our personnel on one page: numbers, names, positions, height, age and nationality, from the EuroLeague and Winner League rosters. Edit anything, add or hide people, then print it.' }),
+        { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="roster.js?v=${assetVersion()}" defer></script>` });
+      copyFileSync('static/roster.js', join(OUT, 'roster.js'));
+    }
     if (IS_EL) writePage('free-agency.html', 'Free agency', `<div id="fa-app"><p class="muted">Loading…</p></div>`, HOME,
       cover({ kicker: 'Recruiting · summer 2027', title: 'Free agency', lede: 'EuroLeague players whose contracts end in summer 2027, with this season’s numbers, and NBA players with an average salary of $12M or less. Track them, set a status and priority, and write notes for the whole staff.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="freeagency.js?v=${assetVersion()}" defer></script>` });
