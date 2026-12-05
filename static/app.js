@@ -248,3 +248,25 @@ document.querySelectorAll('.nav-more').forEach((d) => {
     new MutationObserver((m, o) => { if (!/^\s*Loading/i.test(p.textContent) || !p.isConnected) { p.classList.remove('skel'); o.disconnect(); } }).observe(p, { childList: true, characterData: true, subtree: true });
   }
 })();
+
+// Printing / Save as PDF: no browser date or web address on the pages. The page margins are set to zero (so the
+// browser has nowhere to print them) and the content is framed by a table whose empty header and footer rows repeat
+// on every printed page, giving each page its own top and bottom margin.
+(() => {
+  let fr = null;
+  const wrap = () => {
+    if (fr) return;
+    fr = document.createElement('table'); fr.className = 'print-frame';
+    fr.innerHTML = '<thead><tr><td><div class="pf-sp"></div></td></tr></thead><tfoot><tr><td><div class="pf-sp"></div></td></tr></tfoot><tbody><tr><td class="pf-c"></td></tr></tbody>';
+    const c = fr.querySelector('.pf-c');
+    [...document.body.childNodes].forEach((n) => { if (n.nodeName !== 'SCRIPT') c.appendChild(n); });
+    document.body.prepend(fr);
+  };
+  const unwrap = () => {
+    if (!fr) return;
+    [...fr.querySelector('.pf-c').childNodes].forEach((n) => document.body.insertBefore(n, fr));
+    fr.remove(); fr = null;
+  };
+  addEventListener('beforeprint', wrap); addEventListener('afterprint', unwrap);
+  try { matchMedia('print').addEventListener('change', (e) => (e.matches ? wrap() : unwrap())); } catch { /* old browsers */ }
+})();

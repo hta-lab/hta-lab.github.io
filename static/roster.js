@@ -207,7 +207,7 @@ ${edit ? '<p class="muted small no-print">Numbers come from the EuroLeague and W
   });
 
   // this report prints in landscape (only on this page)
-  document.head.insertAdjacentHTML('beforeend', '<style>@media print{@page{size:A4 portrait;margin:8mm}}</style>');
+  document.head.insertAdjacentHTML('beforeend', '<style>@media print{@page{size:A4 portrait;margin:0}}</style>');
   (async () => {
     try { D = await (await fetch('roster-hapoel.json', { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load the roster.</p>'; return; }
     crest = D.crest || null;
