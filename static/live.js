@@ -32,6 +32,7 @@ const IL = CFG0.lg === 'il', IBBA = 'https://basket.co.il';
 const ilCache = new Map();
 const ibbaJson = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('basket.co.il ' + r.status); const j = JSON.parse((await r.text()).replace(/^\uFEFF/, '')); return Array.isArray(j) || !j || typeof j !== 'object' ? j : (j.d ?? j); };
 async function ilExt(x) {
+  const ov = new URLSearchParams(location.search).get('ext'); if (ov && /^\d+$/.test(ov)) return ov; // ?ext=466 — the id in basket.co.il/livestats/game.html?game_id=…
   if (x.ext) return x.ext;
   const all = await ibbaJson(`${IBBA}/ws/ws.asmx/Games?league_id=0&team_uid=0&cYear=${CFG0.year}&board_id=0&board_round=0&team_id=0&game_id=${x.c}`);
   const L = Array.isArray(all) ? all : (Object.values(all || {}).find(Array.isArray) || []);
