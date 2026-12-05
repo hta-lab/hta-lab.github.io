@@ -75,7 +75,7 @@ for (const g of games.filter(played)) {
   if (age > REFRESH_DAYS) { try { raw = JSON.parse(await readFile(join(OUT, file), 'utf8')); if (!Array.isArray(raw.shots)) raw = null; else kept++; } catch { raw = null; } } // files made before shot locations were kept are downloaded again once
   if (!raw) {
     if (!g.ExternalID) { missing++; keep.delete(file); continue; }
-    const ls = await getJson(`${BASE}/livestats/data/game-${g.ExternalID}.json`).catch(() => null);
+    const ls = await getJson(`${BASE}/livestats/data/game-${g.ExternalID}.json?w=${Date.now()}`).catch(() => null);
     await sleep(DELAY_MS);
     if (!ls?.gameInfo?.gameFinished) { missing++; keep.delete(file); continue; }
     const meta = { gameId: Number(g.game_id), date: d ? d.join('/') : '', round: Number(g.gameNumber) || null, home: teamOf(g.team1, g.team1_name_eng), away: teamOf(g.team2, g.team2_name_eng) };
