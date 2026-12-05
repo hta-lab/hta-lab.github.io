@@ -253,7 +253,7 @@ document.querySelectorAll('.nav-more').forEach((d) => {
 // browser has nowhere to print them) and the content is framed by a table whose empty header and footer rows repeat
 // on every printed page, giving each page its own top and bottom margin.
 (() => {
-  let fr = null;
+  let fr = null, T0 = null;
   const wrap = () => {
     if (fr) return;
     fr = document.createElement('table'); fr.className = 'print-frame';
@@ -261,11 +261,16 @@ document.querySelectorAll('.nav-more').forEach((d) => {
     const c = fr.querySelector('.pf-c');
     [...document.body.childNodes].forEach((n) => { if (n.nodeName !== 'SCRIPT') c.appendChild(n); });
     document.body.prepend(fr);
+    // a shared PDF must not lead back to the site: no clickable links, no site name in the document title
+    document.querySelectorAll('a[href]').forEach((x) => { x.dataset.pfHref = x.getAttribute('href'); x.removeAttribute('href'); });
+    T0 = document.title; document.title = T0.replace(/\s*[·|—-]\s*HTA LAB\s*$/i, '').replace(/HTA LAB/gi, 'Hapoel Tel Aviv');
   };
   const unwrap = () => {
     if (!fr) return;
     [...fr.querySelector('.pf-c').childNodes].forEach((n) => document.body.insertBefore(n, fr));
     fr.remove(); fr = null;
+    document.querySelectorAll('a[data-pf-href]').forEach((x) => { x.setAttribute('href', x.dataset.pfHref); delete x.dataset.pfHref; });
+    if (T0 != null) { document.title = T0; T0 = null; }
   };
   addEventListener('beforeprint', wrap); addEventListener('afterprint', unwrap);
   try { matchMedia('print').addEventListener('change', (e) => (e.matches ? wrap() : unwrap())); } catch { /* old browsers */ }

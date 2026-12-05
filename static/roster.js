@@ -131,7 +131,7 @@ ${ST ? `<label class="rr-phbtn no-print"><input type="file" accept="image/*" dat
     const V = pl.filter((p) => !hidden().has(p.id)), S2 = sf.filter((p) => !hidden().has(p.id));
     const ages = V.map((p) => ageOf(p.birth) ?? p.age).filter((a) => a != null), hts = V.map((p) => Number(p.ht)).filter((h) => h > 0), nats = new Set(V.map((p) => p.nat).filter(Boolean));
     const el = stats.EL.size ? [...stats.EL.values()][0] : null;
-    return `<section class="rr-cover"><div class="pgc-top"><span class="pgc-cr">${crest ? `<img src="${esc(crest)}" alt="">` : ''}</span><div class="pgc-k">HTA LAB · Team report</div><span></span></div>
+    return `<section class="rr-cover"><div class="pgc-top"><span class="pgc-cr">${crest ? `<img src="${esc(crest)}" alt="">` : ''}</span><div class="pgc-k">Hapoel Tel Aviv · Team report</div><span></span></div>
 <div class="pgc-mid"><p class="pgc-r">EuroLeague · Winner League · ${esc(seasonTxt())}</p><h1><span>${esc(title)}</span></h1><p class="pgc-d">Personnel, profiles and season stats</p></div>
 <div class="pgc-big"><div><b>${V.length}</b><span>Players</span></div><div><b>${ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '–'}</b><span>Average age</span></div><div><b>${hts.length ? Math.round(hts.reduce((a, b) => a + b, 0) / hts.length) : '–'}</b><span>Average height</span></div><div><b>${V.filter((p) => p.nat === 'Israel').length}</b><span>Israelis</span></div><div><b>${nats.size}</b><span>Nationalities</span></div></div>
 <div class="rr-cgrid">${V.map((p) => `<div>${ph(p, 'rr-cph')}<b>${esc(p.no || '')}</b><span>${esc(p.n)}</span></div>`).join('')}</div>

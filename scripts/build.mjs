@@ -632,7 +632,7 @@ ${flowSvg(F.line, per, g.home.tv, g.away.tv)}<p class="muted small">Score margin
   let n = 0; const sec = (t) => `<h2>${++n}. ${t}</h2>`;
   const body = `<p class="no-print r-actions"><button type="button" class="btn" id="print-btn">Print / save as PDF</button> <a class="btn ghost" href="${gameHref(g.gameCode)}">← Game page</a></p>
 <article class="report">
-<header class="r-head"><div class="r-id">${crests.has(op.code) ? `<img src="${esc(crests.get(op.code))}" alt="" width="64" height="64">` : ''}<div><div class="r-kicker">HTA LAB · Hapoel game report · ${esc(cfg.shortName || cfg.leagueName || 'EuroLeague')}</div><h1>Hapoel ${me.score}–${op.score} ${esc(opT)}</h1>
+<header class="r-head"><div class="r-id">${crests.has(op.code) ? `<img src="${esc(crests.get(op.code))}" alt="" width="64" height="64">` : ''}<div><div class="r-kicker">Hapoel Tel Aviv · Hapoel game report · ${esc(cfg.shortName || cfg.leagueName || 'EuroLeague')}</div><h1>Hapoel ${me.score}–${op.score} ${esc(opT)}</h1>
 <div class="r-meta">${esc(fmtDate(g.date))} · ${side === 'H' ? 'Home' : 'Away'}${g.round ? ` · Round ${g.round}` : ''} · <span class="${won ? 'pos' : 'neg'}"><strong>${won ? 'Win' : 'Loss'}</strong></span> · Quarters ${(me.quarters || []).join('-')} / ${(op.quarters || []).join('-')}</div></div></div>
 <div class="r-date">Generated ${esc(fmtDate(new Date().toISOString().slice(0, 10)))}</div></header>
 <section class="r-sec">${sec('Ups and downs')}<div class="r-two"><div><h3 class="pos">What went well</h3><ul class="ud">${li(ups)}</ul></div><div><h3 class="neg">What went wrong</h3><ul class="ud">${li(downs)}</ul></div></div>
@@ -649,7 +649,7 @@ ${EXT.filter(([t]) => t === 'In 3 lines').map(([t, h]) => `<section class="r-sec
 <section class="r-sec">${sec('Lineups')}${lineups}</section>
 <section class="r-sec">${sec('Hapoel players')}${plTable}<p class="muted small">● = starter. "vs avg" = PIR in this game minus his average PIR this season.</p></section>
 ${EXT.filter(([t]) => t !== 'In 3 lines').map(([t, h]) => `<section class="r-sec">${sec(t)}${h}</section>`).join('\n')}
-<footer class="r-foot">HTA LAB · Official box score and play-by-play (${esc(cfg.leagueName || 'EuroLeague')}), checked before publishing · hta-lab.github.io</footer>
+<footer class="r-foot">Hapoel Tel Aviv · Official box score and play-by-play (${esc(cfg.leagueName || 'EuroLeague')}), checked before publishing</footer>
 </article>`;
   writePage(hapReportHref(g.gameCode), `Hapoel game report — ${me.tv} ${me.score}–${op.score} ${op.tv}`, body, HOME, '', { scripts: `<script>document.getElementById('print-btn').addEventListener('click', () => window.print());</script>` });
 }
@@ -1358,7 +1358,7 @@ for (const S of [...SPLITS.map((x) => ({ ...x, href: splitHref(x) })), ...WL_SPE
   const zone = (sh) => zoneRows(sh.filter((x) => x.team === S.team), ALLSHOTS);
   const zA = shA.length ? zone(shA) : null, zB = shB.length ? zone(shB) : null;
   const body = `<div class="split-page"><p class="no-print" style="margin:0 0 12px"><button type="button" class="btn" id="print-btn">Download as PDF</button> <span class="muted small">Opens the print window: choose “Save as PDF”.</span></p>
-<header class="print-only split-ph"><div class="r-kicker">HTA LAB · ${esc(TN)}</div><h1>${esc(S.title || 'Before and after')}</h1><div class="r-meta">${esc(lA)}: ${wA}–${A.length - wA} · ${esc(lB)}: ${wB}–${B.length - wB} · Data through ${esc(fmtDate(info.lastDate))}</div></header>
+<header class="print-only split-ph"><div class="r-kicker">Hapoel Tel Aviv · ${esc(TN)}</div><h1>${esc(S.title || 'Before and after')}</h1><div class="r-meta">${esc(lA)}: ${wA}–${A.length - wA} · ${esc(lB)}: ${wB}–${B.length - wB} · Data through ${esc(fmtDate(info.lastDate))}</div></header>
 <section class="card"><h2>${esc(TN)}: ${esc(lA)} vs ${esc(lB)}</h2>
 <div class="perf-head split-head"><span>${esc(lA)}<small>${S.wl ? where(A) : `${A.length} games · ${wA}–${A.length - wA}`}</small></span><span>${esc(S.title || 'Before and after')}</span><span>${esc(lB)}<small>${S.wl ? where(B) : `${B.length} games · ${wB}–${B.length - wB}`}</small></span></div>
 ${groups.map(([g, rows]) => `<h3 class="cmp-grp">${g}</h3>${rows.filter(Boolean).map(row).join('')}`).join('')}
@@ -1371,7 +1371,7 @@ ${oppSec}
 <section class="card"><h2>Starting fives</h2><div class="r-two"><div><h3>${esc(lA)}</h3><ol>${starters(A)}</ol></div><div><h3>${esc(lB)}</h3><ol>${starters(B)}</ol></div></div></section>
 <section class="card"><h2>Rotation pattern</h2><h3>${esc(lA)}</h3>${rotTable(pA, A.length)}<h3>${esc(lB)}</h3>${rotTable(pB, B.length)}<p class="muted small">Each square is one minute of the game; the darker, the more often the player was on the court in that minute.</p></section>
 <section class="card"><h2>Games</h2><div class="r-two"><div><h3>${esc(lA)}</h3><table class="rtab"><tbody>${gameList(A, 0)}</tbody></table></div><div><h3>${esc(lB)}</h3><table class="rtab"><tbody>${gameList(B, A.length)}</tbody></table></div></div></section>
-<p class="print-only muted small">HTA LAB · official EuroLeague box scores, play-by-play and shot locations · hta-lab.github.io</p></div>`;
+<p class="print-only muted small">Hapoel Tel Aviv · official EuroLeague box scores, play-by-play and shot locations</p></div>`;
   writePage(S.href, `${TN} — ${S.title || 'before and after'}`, body, 'teams.html', cover({ kicker: esc(TN), title: S.title || 'Before and after', lede: `${esc(lA)} against ${esc(lB)}: results, efficiency, how the points came, shot profile, roles, starting fives and rotation.`, strip: [[`${wA}–${A.length - wA}`, lA], [`${wB}–${B.length - wB}`, lB]], actions: `<a class="btn white" href="#" onclick="window.print();return false">Download as PDF</a> <a class="btn white" href="${teamHref(S.team)}">${esc(TN)} team page</a> <a class="btn white" href="team-${safe(S.team)}-report.html">Team report</a>` }), { scripts: `<script>document.getElementById('print-btn').addEventListener('click', () => window.print());</script><script src="splitlineups.js?v=${assetVersion()}" defer></script>` });
 }
 const tcols = [['name', 'Team', 's'], ['gp', 'GP'], ['w', 'W'], ['l', 'L'], ['ppg', 'PTS'], ['oppg', 'OPP'], ['ortg', 'ORtg'], ['drtg', 'DRtg'], ['net', 'Net'], ['pace', 'Pace'], ['ts', 'TS%'], ['efg', 'eFG%'], ['tov100', 'TOV/100'], ['orebPct', 'OREB%']];
@@ -1616,7 +1616,7 @@ ${h2hNext.length ? `<p><strong>Next meeting:</strong> ${h2hNext.map((x) => `${ti
     const body = `
 <div class="report-bar no-print"><a href="${teamHref(t.code)}">← Back to team page</a><button type="button" class="btn" id="print-btn">Print / Save as PDF</button><span class="muted small">Tip: in the print window choose “Save as PDF”. Landscape fits the wide tables best.</span></div>
 <article class="report">
-<header class="r-head"><div class="r-id">${crests.has(t.code) ? `<img src="${esc(crests.get(t.code))}" alt="" width="64" height="64">` : ''}<div><div class="r-kicker">HTA LAB · Team report</div><h1>${esc(titleCase(t.name))}</h1>
+<header class="r-head"><div class="r-id">${crests.has(t.code) ? `<img src="${esc(crests.get(t.code))}" alt="" width="64" height="64">` : ''}<div><div class="r-kicker">Hapoel Tel Aviv · Team report</div><h1>${esc(titleCase(t.name))}</h1>
 <div class="r-meta">${esc(cfg.seasonLabel)} · ${t.w}–${t.l} · ${ord(t.rank)} in the standings · Home ${t.home} · Away ${t.away} · Last 5: ${list.slice(0, 5).map((g) => (g.win ? 'W' : 'L')).join(' ')}${sp.streak ? ` · Streak ${sp.streak}` : ''}</div></div></div>
 <div class="r-date">Data through ${esc(fmtDate(info.lastDate))}<br>Generated ${esc(fmtDate(todayISO))}</div></header>
 
@@ -1705,7 +1705,7 @@ ${list.map((g) => { const gm = gameOf(g.gameCode), me = g.isHome ? gm.home : gm.
 </tbody></table>
 ${upcomingT.length ? `<h3>Next games</h3><table class="rtab"><tbody>${upcomingT.map((x) => { const home = x.h.code === t.code, o = home ? x.a : x.h; return `<tr><td>${timeTag(x)}</td><td>Rd ${x.r}</td><td>${home ? 'vs' : 'at'} ${esc(titleCase(o.name || o.code))}</td><td class="muted">${esc(titleCase(x.venue || ''))}</td></tr>`; }).join('')}</tbody></table>` : ''}
 </section>
-<footer class="r-foot">HTA LAB · Official box scores and play-by-play (${esc(cfg.leagueName)}), checked before publishing · hta-lab.github.io</footer>
+<footer class="r-foot">Hapoel Tel Aviv · Official box scores and play-by-play (${esc(cfg.leagueName)}), checked before publishing</footer>
 </article>`;
     writePage(`team-${safe(t.code)}-report.html`, `${titleCase(t.name)} — team report`, body, 'teams.html', '', { scripts: `<script>document.getElementById('print-btn').addEventListener('click', () => window.print());</script>` });
   }
@@ -4473,7 +4473,7 @@ ${sh.length >= 15 ? courtSvg(sh, { mode: 'zones', league: ALLSHOTS, title: p.nam
     }).join('');
     const H2H = games.filter((g) => (g.home.code === HAP_GAME_CODE && g.away.code === oc) || (g.away.code === HAP_GAME_CODE && g.home.code === oc));
     const body = `<p class="no-print" style="margin:0"><button type="button" class="btn" id="print-btn">Download the pack as PDF</button> <a class="btn ghost" href="team-${safe(oc)}-report.html">Full pre-game report</a> <a class="btn ghost" href="matchup.html?a=${encodeURIComponent(HAP_GAME_CODE)}&b=${encodeURIComponent(oc)}">Matchup</a></p>
-<header class="print-only split-ph"><div class="r-kicker">HTA LAB · Game-day pack</div><h1>${home ? 'Hapoel vs ' + esc(ON) : 'Hapoel at ' + esc(ON)}</h1><div class="r-meta">${esc(nx.utc ? nx.utc.slice(0, 16).replace('T', ' ') + ' UTC' : '')}${nx.rn ? ' · ' + esc(nx.rn) : ''}</div></header>
+<header class="print-only split-ph"><div class="r-kicker">Hapoel Tel Aviv · Game-day pack</div><h1>${home ? 'Hapoel vs ' + esc(ON) : 'Hapoel at ' + esc(ON)}</h1><div class="r-meta">${esc(nx.utc ? nx.utc.slice(0, 16).replace('T', ' ') + ' UTC' : '')}${nx.rn ? ' · ' + esc(nx.rn) : ''}</div></header>
 <section class="card"><h2>The game</h2><div class="r-grid"><div class="rs"><span>Records</span><b>Hapoel ${Hh.w}–${Hh.l} · ${esc(O.tv)} ${O.w}–${O.l}</b></div>${pr ? `<div class="rs"><span>Expected score</span><b>${home ? `Hapoel ${Math.round(pr.ph)}–${Math.round(pr.pa)}` : `Hapoel ${Math.round(pr.pa)}–${Math.round(pr.ph)}`}</b></div><div class="rs"><span>Hapoel win chance</span><b>${Math.round(100 * hapWin)}%</b></div>` : ''}<div class="rs"><span>Earlier meetings</span><b>${H2H.length ? H2H.map((g) => { const me = g.home.code === HAP_GAME_CODE ? g.home : g.away, op = me === g.home ? g.away : g.home; return `${me.score > op.score ? 'W' : 'L'} ${me.score}–${op.score}`; }).join(', ') : 'None this season'}</b></div></div>
 <h3>Team numbers</h3>${compTable}<p class="muted small">Small numbers are league ranks. Green = Hapoel better.</p></section>
 <div id="avail-note" class="no-print"></div>

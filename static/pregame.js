@@ -334,7 +334,7 @@ ${views.map((v0, i) => { const v = nv(v0); if (v.k !== 'pick') return ''; const 
     const five = (D.pf5?.ids || []).map(byId).filter(Boolean);
     const keys = linesOf(r.keys || '');
     const toc = [['01', 'Depth chart & leaders'], ['02', 'Team stats'], ['03', 'Players & scouting'], ['04', 'Box scores'], ['05', 'Shot charts'], ['06', 'Games in full']];
-    return `<section class="pg-cover"><div class="pgc-top"><span class="pgc-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div class="pgc-k">HTA LAB · Scouting report</div><span class="pgc-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></div>
+    return `<section class="pg-cover"><div class="pgc-top"><span class="pgc-cr">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}</span><div class="pgc-k">Hapoel Tel Aviv · Scouting report</div><span class="pgc-cr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</span></div>
 <div class="pgc-mid"><p class="pgc-r">${D.comp || 'EuroLeague'}${n ? ` · Round ${n.r} · ${n.home ? 'Home' : 'Away'}` : ''}</p><h1><span>Hapoel Tel Aviv</span><em>vs</em><span>${esc(D.name)}</span></h1><p class="pgc-d">${n ? esc(when()) + (n.venue ? ' · ' + esc(n.venue) : '') : ''}</p></div>
 <div class="pgc-big">${big.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
 <div class="pgc-cols"><div>${five.length ? `<h4>Probable starting five</h4><ol class="pgc-five">${five.map((p) => `<li><b>${esc(p.no || '')}</b>${esc(p.n)}<i>${esc(slotOf(p.id) || posShort(p.pos))}</i></li>`).join('')}</ol>` : ''}</div>
