@@ -4002,10 +4002,12 @@ function probableFive(oc) {
     const sAll = G.filter((g) => started(g, id)).length, gpAll = G.filter((g) => played(g, id)).length;
     const s5 = last.filter((g) => started(g, id)).length, gp5 = last.filter((g) => played(g, id)).length;
     let miss = 0; for (const g of G) { if (played(g, id)) break; miss++; }
-    const avail = miss === 0 ? 1 : miss === 1 ? 0.55 : miss === 2 ? 0.25 : 0.08;
-    const base = 0.3 * (started(G[0], id) ? 1 : 0) + 0.35 * (gp5 ? s5 / gp5 : 0) + 0.35 * (gpAll ? sAll / gpAll : 0);
+    // staff rule: a player is counted as available unless he is known to be out (no confirmed injury data here),
+    // so a missed game is neutral: his own last game decides 'started last time'.
+    const avail = 1, lastPlayed = G.find((g) => played(g, id));
+    const base = 0.3 * (lastPlayed && started(lastPlayed, id) ? 1 : 0) + 0.35 * (gp5 ? s5 / gp5 : 0) + 0.35 * (gpAll ? sAll / gpAll : 0);
     const pl = players.find((q) => q.id === id);
-    return { id, name: nameOf.get(id) || pl?.name || id, pos: String((() => { try { return posOf.get(id); } catch { return null; } })() || pl?.pos || ''), sAll, gpAll, s5, gp5, miss, lastStart: started(G[0], id), score: base * avail };
+    return { id, name: nameOf.get(id) || pl?.name || id, pos: String((() => { try { return posOf.get(id); } catch { return null; } })() || pl?.pos || ''), sAll, gpAll, s5, gp5, miss, lastStart: !!(lastPlayed && started(lastPlayed, id)), score: base * avail };
   }).filter((c) => c.score > 0.02).sort((a, b) => b.score - a.score);
   const five = cands.slice(0, 5), rest = cands.slice(5, 8);
   const lastFive = L.players.filter((p) => p.starter).map((p) => p.id).sort().join(',');
@@ -4016,13 +4018,13 @@ function probableFive(oc) {
 }
 function probableFiveHtml(oc, compact = false) {
   const P = probableFive(oc); if (!P) return '';
-  const why = (c) => [c.miss ? '' : c.lastStart ? 'started last game' : 'came off the bench last game', `${c.s5}/${c.gp5} starts in the last 5`, `${c.sAll}/${c.gpAll} this season`, c.miss ? `missed the last ${c.miss === 1 ? 'game' : c.miss + ' games'}` : ''].filter(Boolean).join(' · ');
+  const why = (c) => [c.miss ? (c.lastStart ? 'started his last game' : 'came off the bench in his last game') : c.lastStart ? 'started last game' : 'came off the bench last game', `${c.s5}/${c.gp5} starts in the last 5`, `${c.sAll}/${c.gpAll} this season`, c.miss ? `did not play the last ${c.miss === 1 ? 'game' : c.miss + ' games'} — counted as available (no confirmed injury)` : ''].filter(Boolean).join(' · ');
   const tg = (c) => (c.score >= 0.75 ? ['sure', 'Very likely'] : c.score >= 0.45 ? ['likely', 'Likely'] : ['toss', 'Toss-up']);
   return `<section class="card pf5" id="probable-five"><h2>Probable starting five <span class="pf5-conf c-${P.conf.toLowerCase()}">Confidence: ${P.conf}</span></h2>
-<p class="muted small">From their ${P.n} EuroLeague games up to ${esc(fmtDate(P.lastDate))}: the latest starting five, starts in the last 5 games and this season, and who has missed recent games. ${P.same ? 'It is the same five they started last time.' : 'It is <strong>not</strong> the five they started last time — see the reasons.'} Check the league’s injury report before the game.</p>
+<p class="muted small">From their ${P.n} ${LEAGUE === 'il' ? 'Winner League' : 'EuroLeague'} games up to ${esc(fmtDate(P.lastDate))}: the latest starting five, starts in the last 5 games and this season, and who has missed recent games. ${P.same ? 'It is the same five they started last time.' : 'It is <strong>not</strong> the five they started last time — see the reasons.'} Check the league’s injury report before the game.</p>
 <ol class="pf5-list">${P.five.map((c) => { const [k, l] = tg(c); return `<li class="pf5-${k}"><span class="pf5-pos">${esc(c.pos ? c.pos[0].toUpperCase() : '')}</span><a href="${playerHref(c.id)}"><strong>${esc(c.name)}</strong></a><span class="pf5-tag">${l}</span>${compact ? '' : `<small>${esc(why(c))}</small>`}</li>`; }).join('')}</ol>
 ${P.rest.length ? `<p class="small"><strong>Next in line:</strong> ${P.rest.map((c) => `${esc(c.name)} <span class="muted">(${esc(why(c))})</span>`).join(' · ')}</p>` : ''}
-${P.absent.length ? `<p class="small neg"><strong>Missed their last game(s):</strong> ${P.absent.map((c) => `${esc(c.name)} — ${c.miss === 1 ? 'last game' : 'last ' + c.miss + ' games'} (${c.sAll} starts this season)`).join(' · ')}</p>` : ''}
+${P.absent.length ? `<p class="small neg"><strong>Did not play their last game(s) — still counted as available unless known to be out:</strong> ${P.absent.map((c) => `${esc(c.name)} — ${c.miss === 1 ? 'last game' : 'last ' + c.miss + ' games'} (${c.sAll} starts this season)`).join(' · ')}</p>` : ''}
 </section>`;
 }
 function oppScheduleHtml(oc, beforeDate) {
