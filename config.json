@@ -135,6 +135,19 @@
       "dropInvalid": true,
       "poolCode": "RU",
       "fetch": "node scripts/fetch-vtb.mjs 2026"
+    },
+    "gl": {
+      "seasonLabel": "NBA G League 2026–27",
+      "leagueName": "NBA G League",
+      "shortName": "G League",
+      "sourceText": "official NBA G League statistics, source: NBA.com (stats.gleague.nba.com)",
+      "dataDir": "GL2026",
+      "root": "../",
+      "dropInvalid": true,
+      "poolCode": "GL",
+      "fetch": "node scripts/fetch-gleague.mjs 2026",
+      "quarterMinutes": 12,
+      "untimedOvertime": true
     }
   },
   "nameFixes": {

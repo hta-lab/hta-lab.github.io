@@ -22,11 +22,14 @@ import { clutch as clutchOf, afterTimeouts, rates as situRates, rotation as rota
 import { playLog, flowStats, flowDetail, connections, offensiveFouls, LABEL as PLAY_LABEL, GROUP as PLAY_GROUP } from '../lib/game.mjs';
 import { possessions, START_TYPES } from '../lib/possessions.mjs';
 import { runs as runsOf, onCourtAt, foulTrouble, WINDOWS, windowPoints, STATES, scoreStates, possOf, winProb, winProbSvg, assistPairs, passingSvg, shotModel, coachGame } from '../lib/insights.mjs';
+import { CLOCK, setQuarterMinutes, setOvertimeUntimed, periodLen, periodStart, regEnd, teamMin } from '../lib/clock.mjs';
 
 const args = process.argv.slice(2);
 const LEAGUE = args.includes('--league') ? args[args.indexOf('--league') + 1] : 'el';
 const baseCfg = JSON.parse(readFileSync(new URL('../config.json', import.meta.url)));
 const cfg = LEAGUE === 'el' ? { ...baseCfg, LEAGUE: 'el', root: '' } : { ...baseCfg, ...(baseCfg.leagues?.[LEAGUE] || {}), LEAGUE };
+setQuarterMinutes(cfg.quarterMinutes || 10); // 12 for the NBA G League
+setOvertimeUntimed(!!cfg.untimedOvertime);
 // The site's home page (root index.html) is Hapoel Tel Aviv; the EuroLeague's own home is euroleague.html.
 cfg.HOME = LEAGUE === 'el' ? 'euroleague.html' : 'index.html';
 cfg.elLogo = baseCfg.leagueLogo;
@@ -193,7 +196,7 @@ const pctTxt = (m, a) => (a ? f1(100 * m / a) : '–');
 const sortTh = (label, num = true, title = '') => `<th scope="col"${num ? ' class="num"' : ''}${title ? ` title="${esc(title)}"` : ''}><button type="button">${label}</button></th>`;
 const GBOX = [['min', 'MIN'], ['pts', 'PTS'], ['fg2', '2P'], ['fg3', '3P'], ['ft', 'FT'], ['oreb', 'OR'], ['dreb', 'DR'], ['reb', 'REB'], ['ast', 'AST'], ['stl', 'STL'], ['tov', 'TOV'], ['blk', 'BLK'], ['pf', 'PF'], ['fd', 'FD'], ['pm', '+/-'], ['pir', 'PIR']];
 const boxCell = (s, k, isTeam) => {
-  if (k === 'min') return isTeam ? `<td class="num">${Math.round(s.min || 200)}</td>` : `<td class="num" data-v="${s.min}">${mmss(s.min)}</td>`;
+  if (k === 'min') return isTeam ? `<td class="num">${Math.round(s.min || teamMin())}</td>` : `<td class="num" data-v="${s.min}">${mmss(s.min)}</td>`;
   if (k === 'fg2') return `<td class="num" data-v="${s.fgm2 + s.fga2 / 1000}">${s.fgm2}/${s.fga2}</td>`;
   if (k === 'fg3') return `<td class="num" data-v="${s.fgm3 + s.fga3 / 1000}">${s.fgm3}/${s.fga3}</td>`;
   if (k === 'ft') return `<td class="num" data-v="${s.ftm + s.fta / 1000}">${s.ftm}/${s.fta}</td>`;
@@ -212,7 +215,7 @@ ${dnp.length ? `<p class="muted small">Did not play: ${dnp.map((p) => esc(p.name
 }
 function flowSvg(line, periods, hTv, aTv) {
   const W = 900, H = 240, L = 40, R = 10, T = 14, B = 26;
-  const total = periods <= 4 ? 2400 : 2400 + (periods - 4) * 300;
+  const total = periodStart(periods) + periodLen(periods);
   const m = Math.max(10, ...line.map(([, v]) => Math.abs(v)));
   const top = Math.ceil(m / 5) * 5;
   const sx = (t) => L + (Math.min(t, total) / total) * (W - L - R);
@@ -222,8 +225,8 @@ function flowSvg(line, periods, hTv, aTv) {
   d += ` H${sx(total)}`;
   const area = `${d} V${sy(0)} H${sx(0)} Z`;
   const marks = [];
-  for (let p = 1; p < periods; p++) marks.push(p <= 4 ? p * 600 : 2400 + (p - 4) * 300);
-  const labels = Array.from({ length: periods }, (_, i) => { const s = i < 4 ? i * 600 : 2400 + (i - 4) * 300, e = i < 4 ? s + 600 : s + 300; return [(s + e) / 2, i < 4 ? `Q${i + 1}` : `OT${i - 3}`]; });
+  for (let p = 1; p < periods; p++) marks.push(periodStart(p + 1));
+  const labels = Array.from({ length: periods }, (_, i) => { const s = periodStart(i + 1), e = s + periodLen(i + 1); return [(s + e) / 2, i < 4 ? `Q${i + 1}` : `OT${i - 3}`]; });
   const ticks = [top, top / 2, 0, -top / 2, -top];
   return `<svg class="flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="Score margin through the game. Above the line ${esc(hTv)} lead, below it ${esc(aTv)} lead.">
 <defs><clipPath id="fl-up"><rect x="0" y="0" width="${W}" height="${sy(0)}"/></clipPath><clipPath id="fl-dn"><rect x="0" y="${sy(0)}" width="${W}" height="${H}"/></clipPath></defs>
@@ -547,7 +550,7 @@ ${lines.sort((a, b) => b.p.min - a.p.min).map(({ p, s }) => { const d = s ? p.pi
     const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
     // A. game flow
     if (plays) {
-      const F = flowStats(plays), per = Math.max(4, ...plays.map((p) => p[0])), end = per <= 4 ? 2400 : 2400 + (per - 4) * 300;
+      const F = flowStats(plays), per = Math.max(4, ...plays.map((p) => p[0])), end = periodStart(per) + periodLen(per);
       let us = 0, them = 0, tie = 0; for (let i = 0; i < F.line.length; i++) { const [t, m] = F.line[i], t2 = i + 1 < F.line.length ? F.line[i + 1][0] : end; const d = Math.max(0, t2 - t), mm = side === 'H' ? m : -m; if (mm > 0) us += d; else if (mm < 0) them += d; else tie += d; }
       const bl = F.maxLead[side], ol = F.maxLead[o];
       EXT.push(['Game flow', `<div class="r-tiles"><div><b>${F.leadChanges}</b><span>lead changes</span></div><div><b>${F.ties}</b><span>ties</span></div><div><b>+${bl}</b><span>our biggest lead</span></div><div><b>+${ol}</b><span>their biggest lead</span></div><div><b>${mmss(us)}</b><span>we led</span></div><div><b>${mmss(them)}</b><span>they led</span></div><div><b>${F.bestRun[side]}–0</b><span>our best run</span></div><div><b>${F.bestRun[o]}–0</b><span>their best run</span></div></div>
@@ -1101,7 +1104,7 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
     const raw = rawPbp.get(g.gameCode), pst = periodStintsOf.get(g.gameCode); if (!raw || !pst) return null;
     const plays = playLog(g, raw).plays; let start = null;
     for (let i = 0; i < plays.length; i++) {
-      const p = plays[i], t = p[7]; if (t < 1800 || t >= 2400) continue; const m = Math.abs(p[5] - p[6]), left = 2400 - t;
+      const p = plays[i], t = p[7]; if (t < 3 * CLOCK.q || t >= regEnd()) continue; const m = Math.abs(p[5] - p[6]), left = regEnd() - t;
       if (!((left <= 300 && m >= 20) || (left <= 480 && m >= 25))) continue;
       if (plays.slice(i).every((q) => Math.abs(q[5] - q[6]) >= 12)) { start = t; break; }
     }
@@ -1117,7 +1120,7 @@ ${atoHtml}`, 'clutch.html', cover({ kicker: esc(roundLine), title: 'Clutch & aft
       const pts = ty === '2FGM' ? 2 : ty === '3FGM' ? 3 : ty === 'FTM' ? 1 : 0;
       if (pts) { const oc = onCourtAt(pst, p[7] - 0.01); for (const x of oc.home || []) PM.set(x, (PM.get(x) || 0) + (sd === 'H' ? pts : -pts)); for (const x of oc.away || []) PM.set(x, (PM.get(x) || 0) + (sd === 'A' ? pts : -pts)); }
     }
-    for (const sgm of pst) { if (sgm.start == null) continue; const a = Math.max(sgm.start, start), b = Math.min(sgm.start + sgm.secs, 2400); if (b <= a) continue; for (const x of [...sgm.home, ...sgm.away]) MIN.set(x, (MIN.get(x) || 0) + (b - a) / 60); }
+    for (const sgm of pst) { if (sgm.start == null) continue; const a = Math.max(sgm.start, start), b = Math.min(sgm.start + sgm.secs, regEnd()); if (b <= a) continue; for (const x of [...sgm.home, ...sgm.away]) MIN.set(x, (MIN.get(x) || 0) + (b - a) / 60); }
     const pir = (o) => o.pts + o.oreb + o.dreb + o.ast + o.stl + o.blk + o.fd - ((o.fga2 - o.fgm2) + (o.fga3 - o.fgm3) + (o.fta - o.ftm) + o.tov + o.blka + o.pf);
     for (const o of [...P.values(), T.H, T.A]) o.pir = pir(o);
     return { P, T, MIN, PM, start };
@@ -1358,7 +1361,7 @@ for (const S of [...SPLITS.map((x) => ({ ...x, href: splitHref(x) })), ...WL_SPE
   const cellPair = (a, b, k, dp = 1, flag = 3) => { const x = a?.[k], y = b?.[k]; const d = x != null && y != null ? (flip ? x - y : y - x) : null; return `<td class="num muted">${x == null ? '–' : x.toFixed(dp)}</td><td class="num"><strong>${y == null ? '–' : y.toFixed(dp)}</strong></td><td class="num ${d == null ? '' : d >= flag ? 'pos' : d <= -flag ? 'neg' : ''}">${d == null ? (S.wl ? '–' : x == null ? 'new' : 'out') : (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(dp)}</td>`; };
   const plRows = ids.map((id) => { const a = plA.get(id), b = plB.get(id); return `<tr><td><a href="${playerHref(id)}">${esc(nameOf.get(id) || id)}</a></td><td class="num muted">${a ? `${a.gp} (${a.gs})` : '–'}</td><td class="num">${b ? `${b.gp} (${b.gs})` : '–'}</td>${cellPair(a, b, 'mpg', 1, 4)}${cellPair(a, b, 'ppg', 1, 3)}${cellPair(a, b, 'pirpg', 1, 3)}${cellPair(a, b, 'pmpg', 1, 4)}</tr>`; }).join('');
   // rotation heat maps and starting fives
-  const rotTable = (list, n) => { const R = rotationOf(list, S.team); const pl = R.players.filter((x) => x.mpg >= 3).sort((a, b) => (b.share[0] - a.share[0]) || (b.mpg - a.mpg)); return pl.length ? `<div class="scroll"><table class="rot"><thead><tr><th>Player</th><th class="num">MIN</th>${Array.from({ length: 40 }, (_, m) => `<th class="rot-m${m % 10 === 0 ? ' rot-q' : ''}">${m % 10 === 0 ? 'Q' + (m / 10 + 1) : ''}</th>`).join('')}</tr></thead><tbody>${pl.map((x) => `<tr><td>${esc(nameOf.get(x.id) || x.id)}</td><td class="num">${f1(x.mpg)}</td>${x.share.map((v, m) => `<td class="rot-c${m % 10 === 0 ? ' rot-q' : ''}" style="--a:${Math.min(1, v).toFixed(2)}" title="minute ${m + 1}: ${Math.round(100 * v)}% of games"></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted small">${R.games} of ${n} games with lineups from the play-by-play.</p>` : '<p class="muted">No lineup data.</p>'; };
+  const rotTable = (list, n) => { const R = rotationOf(list, S.team); const pl = R.players.filter((x) => x.mpg >= 3).sort((a, b) => (b.share[0] - a.share[0]) || (b.mpg - a.mpg)); return pl.length ? `<div class="scroll"><table class="rot"><thead><tr><th>Player</th><th class="num">MIN</th>${Array.from({ length: regEnd() / 60 }, (_, m) => `<th class="rot-m${m % (CLOCK.q / 60) === 0 ? ' rot-q' : ''}">${m % (CLOCK.q / 60) === 0 ? 'Q' + (m / (CLOCK.q / 60) + 1) : ''}</th>`).join('')}</tr></thead><tbody>${pl.map((x) => `<tr><td>${esc(nameOf.get(x.id) || x.id)}</td><td class="num">${f1(x.mpg)}</td>${x.share.map((v, m) => `<td class="rot-c${m % (CLOCK.q / 60) === 0 ? ' rot-q' : ''}" style="--a:${Math.min(1, v).toFixed(2)}" title="minute ${m + 1}: ${Math.round(100 * v)}% of games"></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="muted small">${R.games} of ${n} games with lineups from the play-by-play.</p>` : '<p class="muted">No lineup data.</p>'; };
   const starters = (gs) => { const m = new Map(); for (const g of gs) { const me = g.home.code === S.team ? g.home : g.away; const k = me.players.filter((p) => p.starter).map((p) => p.id).sort().join(','); m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `<li>${k.split(',').map((id) => esc(nameOf.get(id) || id)).join(' · ')} <span class="muted">× ${n}</span></li>`).join(''); };
   const gameList = (gs, off) => gs.map((g, i) => { const home = g.home.code === S.team, me = home ? g.home : g.away, op = home ? g.away : g.home, w = me.score > op.score; return `<tr><td class="muted">${i + 1 + off}</td><td>${esc(fmtDate(g.date))}</td><td>${home ? 'vs' : 'at'} ${esc(titleCase(op.name))}</td><td class="${w ? 'pos' : 'neg'}"><a href="${gameHref(g.gameCode)}">${w ? 'W' : 'L'} ${me.score}–${op.score}</a></td></tr>`; }).join('');
   const zone = (sh) => zoneRows(sh.filter((x) => x.team === S.team), ALLSHOTS);
@@ -1598,8 +1601,8 @@ ${at && at.off.n ? `<h3>After timeouts</h3><div class="r-grid">${stat('Possessio
     // Rotation pattern: share of each minute on the court
     const rot = PBP ? rotationOf(pbpOk, t.code) : null;
     const rotPlayers = rot ? rot.players.filter((x) => x.mpg >= 3 && x.gp >= Math.min(3, rot.games)).sort((a, b) => (b.share[0] - a.share[0]) || (b.mpg - a.mpg)) : [];
-    const rotHtml = rotPlayers.length ? `<div class="scroll"><table class="rot"><thead><tr><th>Player</th><th class="num">MIN</th>${Array.from({ length: 40 }, (_, m) => `<th class="rot-m${m % 10 === 0 ? ' rot-q' : ''}">${m % 10 === 0 ? 'Q' + (m / 10 + 1) : ''}</th>`).join('')}</tr></thead><tbody>
-${rotPlayers.map((x) => `<tr><td>${esc(nm(x.id))}</td><td class="num">${f1(x.mpg)}</td>${x.share.map((v, m) => `<td class="rot-c${m % 10 === 0 ? ' rot-q' : ''}" style="--a:${Math.min(1, v).toFixed(2)}" title="${esc(nm(x.id))}, minute ${m + 1}: on the court in ${Math.round(100 * v)}% of games"></td>`).join('')}</tr>`).join('')}
+    const rotHtml = rotPlayers.length ? `<div class="scroll"><table class="rot"><thead><tr><th>Player</th><th class="num">MIN</th>${Array.from({ length: regEnd() / 60 }, (_, m) => `<th class="rot-m${m % (CLOCK.q / 60) === 0 ? ' rot-q' : ''}">${m % (CLOCK.q / 60) === 0 ? 'Q' + (m / (CLOCK.q / 60) + 1) : ''}</th>`).join('')}</tr></thead><tbody>
+${rotPlayers.map((x) => `<tr><td>${esc(nm(x.id))}</td><td class="num">${f1(x.mpg)}</td>${x.share.map((v, m) => `<td class="rot-c${m % (CLOCK.q / 60) === 0 ? ' rot-q' : ''}" style="--a:${Math.min(1, v).toFixed(2)}" title="${esc(nm(x.id))}, minute ${m + 1}: on the court in ${Math.round(100 * v)}% of games"></td>`).join('')}</tr>`).join('')}
 </tbody></table></div><p class="muted small">Each square is one minute of a 40-minute game; the darker, the more often the player was on the court in that minute (${rot.games} games from the play-by-play). Starters first.</p>` : '';
     // Game flow: runs, points off turnovers, second chance, last minute of quarters
     const fl = FLOW?.find((x) => x.code === t.code);
@@ -2375,7 +2378,7 @@ const INS = (() => {
     // what he normally plays in those minutes: his share of games on the court in each minute (Q1 to Q4), all our games
     const ROT = new Map((rotationOf(pbpOk, HAP_GAME_CODE)?.players || []).map((r) => [r.id, r.share]));
     const usual = (pid, a, b) => { const sh = ROT.get(pid); if (!sh) return 0; let v = 0; for (let m = Math.floor(a / 60); m < Math.ceil(b / 60) && m < 40; m++) { const lo = Math.max(a, m * 60), hi = Math.min(b, m * 60 + 60); if (hi > lo) v += (sh[m] || 0) * (hi - lo); } return v; };
-    const clockOf = (t) => { const q = Math.floor(t / 600) + 1, rem = Math.round(600 - (t % 600)); return `Q${q} ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`; };
+    const clockOf = (t) => { const q = Math.floor(t / CLOCK.q) + 1, rem = Math.round(CLOCK.q - (t % CLOCK.q)); return `Q${q} ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`; };
     for (const x of hapGames) {
       const s = sideOf(x.g, HAP_GAME_CODE), sk = s === 'H' ? 'home' : 'away', me = HAP_GAME_CODE, op = s === 'H' ? x.g.away.code : x.g.home.code;
       const r = foulTrouble(x.plays, x.ps, s);
