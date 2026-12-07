@@ -2274,6 +2274,64 @@ html { scroll-padding-top: calc(var(--topbar) + 64px); scroll-behavior: smooth; 
 
 .sbtab th.sbg{text-align:center;background:#15171c;color:#fff;letter-spacing:.08em}.sbtab th.sbg.sbb{background:#d0021b}.sbtab .sbb{border-left:2px solid #d0021b}
 
+/* ---------- Team rankings ---------- */
+.rk-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; }
+.rk-seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.rk-seg button { border: 0; background: none; font: 700 13px var(--body); color: var(--ink-2); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.rk-seg button.on { background: var(--red); color: #fff; }
+.rk-card { padding: 18px 0 10px; overflow: hidden; }
+.rk-card > * { margin-left: 18px; margin-right: 18px; }
+.rk-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.rk-top h2 { margin: 0; font: 800 28px/1 var(--display); text-transform: uppercase; }
+.rk-top h2 small { font: 600 14px var(--body); text-transform: none; color: var(--muted); }
+.rk-legend { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.rk-what { margin-top: 6px; }
+.rk-card > .rk-scroll { margin: 0; overflow: auto; max-height: calc(100vh - 140px); border-top: 1px solid var(--line); }
+.rk-table { border-collapse: separate; border-spacing: 0; width: 100%; font-variant-numeric: tabular-nums; }
+.rk-table th { position: sticky; top: 0; z-index: 2; background: var(--ink); color: #fff; padding: 0; white-space: nowrap; }
+.rk-table th.rk-team { left: 0; z-index: 3; text-align: left; }
+.rk-sort { all: unset; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 12px 8px; font: 700 15px/1 var(--display); letter-spacing: .04em; width: 100%; box-sizing: border-box; }
+.rk-team .rk-sort { justify-content: flex-start; padding-left: 16px; }
+.rk-sort.on { color: #ff6b78; box-shadow: inset 0 -3px 0 var(--red); }
+.rk-arr { font-size: 11px; opacity: .55; }
+.rk-sort.on .rk-arr { opacity: 1; }
+.rk-table td { padding: 7px 4px; text-align: center; vertical-align: middle; border-bottom: 1px solid var(--line); background: var(--card); }
+.rk-table td.on { background: #fbf6f7; }
+.rk-table td.rk-team { position: sticky; left: 0; z-index: 1; text-align: left; white-space: nowrap; padding: 6px 14px 6px 10px; border-right: 1px solid var(--line); min-width: 210px; }
+.rk-team a { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 700; text-decoration: none; }
+.rk-team a:hover .rk-name { color: var(--red); }
+.rk-pos { display: inline-block; width: 22px; color: var(--muted); font: 700 13px var(--body); }
+.rk-crest { width: 28px; height: 28px; object-fit: contain; }
+.rk-code { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--soft); font: 800 10px var(--body); }
+.rk-v { display: block; font: 600 14px/1.2 var(--body); color: var(--ink); }
+.rk-b { display: inline-block; min-width: 26px; margin-top: 3px; padding: 2px 5px; border-radius: 6px; font: 800 11px/1.25 var(--body); color: var(--ink-2); box-sizing: border-box; }
+.rk-b.g { background: #2fb45a; color: #fff; }
+.rk-b.y { background: #f4c430; color: #14161b; }
+.rk-b.r { background: #e0414f; color: #fff; }
+.rk-legend .rk-b { margin: 0; }
+.rk-table tr.rk-hap td { background: var(--red-soft); }
+.rk-table tr.rk-hap td.rk-team { box-shadow: inset 4px 0 0 var(--red); }
+.rk-table tbody tr:hover td { background: #f6f7f9; }
+.rk-table tbody tr.rk-hap:hover td { background: #fbdfe3; }
+@media print {
+  @page { size: A4 landscape; }
+  .rk-card > .rk-scroll { max-height: none; overflow: visible; }
+  .rk-table { font-size: 9px; }
+  .rk-table th, .rk-table td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rk-sort { padding: 6px 2px; font-size: 10px; }
+  .rk-arr { display: none; }
+  .rk-table td { padding: 3px 1px; }
+  .rk-v { font-size: 9.5px; }
+  .rk-b { font-size: 8px; min-width: 18px; padding: 1px 3px; margin-top: 1px; }
+  .rk-table td.rk-team { min-width: 0; padding: 3px 6px 3px 4px; }
+  .rk-crest, .rk-code { width: 16px; height: 16px; }
+  .rk-pos { width: 14px; font-size: 9px; }
+  .rk-team a { gap: 5px; font-size: 9.5px; }
+  .rk-table tbody tr { break-inside: avoid; }
+  body:has(#rank-app) .cover, body:has(#rank-app) .nav-toggle { display: none !important; }
+  .rk-card { box-shadow: none; border: 0; padding-top: 0; }
+}
+
 /* ===== DARK (generated) ===== */
 html.dark{color-scheme:dark;--bg:#0e0f12;--card:#17181c;--ink:#e9eaee;--ink-2:#c9ccd3;--muted:#9aa0aa;--line:#2a2c32;--soft:#202126;--red-soft:#3a1218;--red-line:#5a1c25;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35)}
 html.dark body{background:#0e0f12;color:#e9eaee}
@@ -2812,4 +2870,10 @@ html.dark .rr-facts em{color:#a4a9b3}
 html.dark .rr-ml{background:#202126}
 html.dark .rr-ml b{color:#e8e9ec}
 html.dark .rr-cnote{color:#e8e9ec}
+html.dark .rk-table td.on{background:#202126}
+html.dark .rk-team a{color:#e8e9ec}
+html.dark .rk-v{color:#e8e9ec}
+html.dark .rk-b.y{color:#e8e9ec}
+html.dark .rk-table tbody tr:hover td{background:#202126}
+html.dark .rk-table tbody tr.rk-hap:hover td{background:#26272c}
 /* ===== /DARK ===== */

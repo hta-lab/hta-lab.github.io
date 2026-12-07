@@ -1394,6 +1394,10 @@ const tcols = [['name', 'Team', 's'], ['gp', 'GP'], ['w', 'W'], ['l', 'L'], ['pp
     'teams.html', cover({ kicker: esc(roundLine), title: 'Teams', lede: 'Every team stat: traditional, opponents, advanced, four factors, shooting profile and splits. Per game, totals or per 100 possessions, coloured by league rank. Click a team for its scouting report.', strip: [[teams.length, 'clubs'], [f1(avg(teams, 'ortg')), 'league ORtg'], [f1(avg(teams, 'pace')), 'possessions per 40 min']] }),
     { scripts: `<script src="teams.js?v=${assetVersion()}" defer></script>` });
 }
+// Team rankings: every box-score stat per game with the league rank as a coloured badge.
+writePage('rankings.html', 'Team rankings', `<div id="rank-app" data-hap="${esc(HAP_GAME_CODE || '')}"><p class="muted">Loading team rankings…</p></div>`,
+  'rankings.html', cover({ kicker: esc(roundLine), title: 'Team rankings', lede: 'Every team, every box-score stat per game with its league rank. Green = top of the league, red = bottom. Switch to opponent stats to see what each team allows. Click a column to sort.', strip: [[teams.length, 'clubs'], [info.games, 'games']] }),
+  { scripts: `<script src="rankings.js?v=${assetVersion()}" defer></script>` });
 
 // Scouting page for every team
 function scoutNotes(t, roster, qa) {
@@ -4775,6 +4779,7 @@ copyFileSync('static/matchup.js', join(OUT, 'matchup.js'));
 copyFileSync('static/splitlineups.js', join(OUT, 'splitlineups.js'));
 copyFileSync('static/lineups.js', join(OUT, 'lineups.js'));
 copyFileSync('static/teams.js', join(OUT, 'teams.js'));
+copyFileSync('static/rankings.js', join(OUT, 'rankings.js'));
 copyFileSync('static/teambox.js', join(OUT, 'teambox.js'));
 copyFileSync('static/share.js', join(OUT, 'share.js'));
 if (existsSync('static/gamequarters.js')) copyFileSync('static/gamequarters.js', join(OUT, 'gamequarters.js'));
