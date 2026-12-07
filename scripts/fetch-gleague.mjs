@@ -16,7 +16,7 @@ const year = Number(process.argv[2] || 2026);
 const SEASON = `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
 const OUT = join('data', 'raw', 'GL' + year), SHOTS = join(OUT, '_shots');
 const B = 'https://stats.gleague.nba.com/stats/';
-const DELAY_MS = 1200, REFRESH_DAYS = 3, MAX_NEW = 40, MAX_PEOPLE = 150; // a capped number per run keeps each update short; the rest follow in the next runs
+const DELAY_MS = 1200, REFRESH_DAYS = 3, MAX_NEW = 150, MAX_PEOPLE = 200; // a capped number per run keeps each update short; the rest follow in the next runs
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HEAD = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json, text/plain, */*', Referer: 'https://stats.gleague.nba.com/', Origin: 'https://stats.gleague.nba.com', 'Accept-Language': 'en-US,en;q=0.9' };
 async function getJson(path) {
