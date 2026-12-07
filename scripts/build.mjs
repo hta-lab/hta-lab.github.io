@@ -1395,7 +1395,7 @@ const tcols = [['name', 'Team', 's'], ['gp', 'GP'], ['w', 'W'], ['l', 'L'], ['pp
     { scripts: `<script src="teams.js?v=${assetVersion()}" defer></script>` });
 }
 // Team rankings: every box-score stat per game with the league rank as a coloured badge.
-writePage('rankings.html', 'Team rankings', `<div id="rank-app" data-hap="${esc(HAP_GAME_CODE || '')}"><p class="muted">Loading team rankings…</p></div>`,
+writePage('rankings.html', 'Team rankings', `<div id="rank-app" data-hap="${esc(HAP_GAME_CODE || '')}" data-league="${IS_EL ? 'EuroLeague' : 'Winner League'}" data-round="${esc(roundLine)}"><p class="muted">Loading team rankings…</p></div>`,
   'rankings.html', cover({ kicker: esc(roundLine), title: 'Team rankings', lede: 'Every team, every box-score stat per game with its league rank. Green = top of the league, red = bottom. Switch to opponent stats to see what each team allows. Click a column to sort.', strip: [[teams.length, 'clubs'], [info.games, 'games']] }),
   { scripts: `<script src="rankings.js?v=${assetVersion()}" defer></script>` });
 
