@@ -16,7 +16,7 @@ const year = Number(process.argv[2] || 2026);
 const SEASON = `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
 const OUT = join('data', 'raw', 'GL' + year), SHOTS = join(OUT, '_shots');
 const B = 'https://stats.gleague.nba.com/stats/';
-const DELAY_MS = 1200, REFRESH_DAYS = 3, MAX_NEW = 90, MAX_PEOPLE = 60;
+const DELAY_MS = 1200, REFRESH_DAYS = 3, MAX_NEW = 40, MAX_PEOPLE = 150; // a capped number per run keeps each update short; the rest follow in the next runs
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HEAD = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', Accept: 'application/json, text/plain, */*', Referer: 'https://stats.gleague.nba.com/', Origin: 'https://stats.gleague.nba.com', 'Accept-Language': 'en-US,en;q=0.9' };
 async function getJson(path) {
@@ -35,13 +35,14 @@ const sched = await getJson(`scheduleleaguev2?LeagueID=20&Season=${SEASON}`);
 const all = (sched.leagueSchedule?.gameDates || []).flatMap((d) => d.games || []).filter((g) => typeOf(g.gameId) && g.homeTeam?.teamTricode && g.awayTeam?.teamTricode)
   .sort((a, b) => String(a.gameDateTimeUTC).localeCompare(String(b.gameDateTimeUTC)));
 const first = all.length ? Date.parse(all[0].gameDateTimeUTC) : Date.now();
-const week = (g) => 1 + Math.floor((Date.parse(g.gameDateTimeUTC) - first) / (7 * 86400000));
+// No rounds in the G League: each game day is numbered from the season's first day (teams can meet twice in a week).
+const week = (g) => 1 + Math.floor((Date.parse(String(g.gameDateEst || g.gameDateTimeUTC).slice(0, 10)) - Date.parse(String(all[0]?.gameDateEst || all[0]?.gameDateTimeUTC || '').slice(0, 10))) / 86400000);
 const teams = new Map();
 for (const g of all) for (const t of [g.homeTeam, g.awayTeam]) teams.set(t.teamTricode, { code: t.teamTricode, name: `${t.teamCity} ${t.teamName}`.trim(), tvCode: t.teamTricode, crest: null, id: t.teamId });
 await writeFile(join(OUT, '_clubs.json'), JSON.stringify([...teams.values()]));
 const played = (g) => Number(g.gameStatus) === 3;
 const nm = (t) => `${t.teamCity} ${t.teamName}`.trim();
-await writeFile(join(OUT, '_schedule.json'), JSON.stringify(all.map((g) => ({ c: Number(g.gameId), r: week(g), rn: `Week ${week(g)}`, utc: g.gameDateTimeUTC, ok: true, played: played(g),
+await writeFile(join(OUT, '_schedule.json'), JSON.stringify(all.map((g) => ({ c: Number(g.gameId), r: week(g), rn: `Day ${week(g)}`, utc: g.gameDateTimeUTC, ok: true, played: played(g),
   h: { code: g.homeTeam.teamTricode, tv: g.homeTeam.teamTricode, name: nm(g.homeTeam) }, a: { code: g.awayTeam.teamTricode, tv: g.awayTeam.teamTricode, name: nm(g.awayTeam) }, venue: g.arenaName || '', phase: typeOf(g.gameId)[0] }))));
 
 // Box score + play-by-play. Substitutions between free throws can be listed two ways; keep the order that reproduces the official +/-.

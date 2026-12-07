@@ -9,9 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
+      - uses: actions/setup-node@v4
         with:
-          path: data
-          key: euroleague-data-none
-          restore-keys: euroleague-data-
+          node-version: 22
       - run: node probe.mjs
