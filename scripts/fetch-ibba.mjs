@@ -55,7 +55,9 @@ const teamOf = (id, fallbackName, logo) => { const t = teams.find((x) => x.id ==
 // Clubs (with the official logos) and the schedule of games still to play.
 const crest = new Map();
 for (const g of games) { if (/^https:\/\//.test(g.team1_logo || '')) crest.set(String(g.team1), g.team1_logo); if (/^https:\/\//.test(g.team2_logo || '')) crest.set(String(g.team2), g.team2_logo); }
-await writeFile(join(OUT, '_clubs.json'), JSON.stringify(teams.map((t) => ({ code: codes.get(t.id), name: t.name, tvCode: codes.get(t.id), crest: crest.get(t.id) || null }))));
+// Our own copies for clubs the league publishes no logo for (files in static/crests, served from the site).
+const OWN_CREST = { HEI: 'https://hta-lab.github.io/crests/HEI.png' };
+await writeFile(join(OUT, '_clubs.json'), JSON.stringify(teams.map((t) => ({ code: codes.get(t.id), name: t.name, tvCode: codes.get(t.id), crest: crest.get(t.id) || OWN_CREST[codes.get(t.id)] || null }))));
 const played = (g) => String(g.score_team1 || '').trim() !== '' && (Number(g.score_team1) + Number(g.score_team2)) > 0;
 const sched = games.map((g) => {
   const h = teamOf(g.team1, g.team1_name_eng), a = teamOf(g.team2, g.team2_name_eng);

@@ -55,6 +55,12 @@ try {
     if (c.code && typeof c.crest === 'string' && /^https:\/\/[^\s"'<>]+$/.test(c.crest)) crests.set(c.code, c.crest);
   }
 } catch { /* no crest file: team codes are shown instead */ }
+// Our own copies (static/crests/<CODE>.png) for clubs the league publishes no logo for.
+for (const f of (() => { try { return readdirSync('static/crests'); } catch { return []; } })()) {
+  const code = f.replace(/\.png$/i, '');
+  if (!crests.has(code)) crests.set(code, `https://hta-lab.github.io/crests/${f}`);
+}
+if (IS_EL) { try { mkdirSync(join(OUT, 'crests'), { recursive: true }); for (const f of readdirSync('static/crests')) copyFileSync(join('static/crests', f), join(OUT, 'crests', f)); } catch { /* no own crests */ } }
 // Season schedule (optional): upcoming games with date, time and venue.
 let schedule = [];
 try { schedule = JSON.parse(readFileSync(join(dataDir, '_schedule.json'))); } catch { /* no schedule: only played games are shown */ }
