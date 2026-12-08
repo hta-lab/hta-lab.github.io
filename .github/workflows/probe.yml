@@ -3,7 +3,7 @@ on:
   push:
     branches: [probe]
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
