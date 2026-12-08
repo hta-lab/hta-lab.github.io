@@ -3,15 +3,10 @@ on:
   push:
     branches: [probe]
 permissions:
-  contents: write
+  contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache/restore@v4
-        with:
-          path: data
-          key: euroleague-data-none
-          restore-keys: euroleague-data-
       - run: node probe.mjs
