@@ -148,6 +148,18 @@
       "fetch": "node scripts/fetch-gleague.mjs 2026",
       "quarterMinutes": 12,
       "untimedOvertime": true
+    },
+    "bsl": {
+      "seasonLabel": "Basketbol Süper Ligi 2026–27",
+      "leagueName": "Basketbol Süper Ligi (Turkey)",
+      "shortName": "BSL",
+      "sourceText": "the official Turkish Basketball Federation (tbf.org.tr) box scores, play-by-play and shot charts",
+      "leagueLogo": "https://tbf.org.tr/assets/images/sites-logo/bslrenkli.svg",
+      "dataDir": "BSL2026",
+      "root": "../",
+      "dropInvalid": true,
+      "poolCode": "TR",
+      "fetch": "node scripts/fetch-tbf.mjs 22214 174 2026"
     }
   },
   "nameFixes": {
