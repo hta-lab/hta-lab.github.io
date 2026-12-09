@@ -40,11 +40,24 @@ async function ilExt(x) {
   if (g?.ExternalID) x.ext = g.ExternalID;
   return x.ext || null;
 }
+// The league's LiveStats data comes from its stats provider (Segev); basket.co.il serves a cached copy that browsers on
+// other sites are not allowed to read (CORS). So the page reads the provider's feed first — the same feed basket.co.il's own
+// live viewer uses — and falls back to the basket.co.il copy.
+const SEGEV = 'https://stats.segevstats.com/realtimestat_heb/api/';
+const segevJson = async (method, ext) => { const r = await fetch(`${SEGEV}?method=${method}&game_id=${encodeURIComponent(ext)}`, { cache: 'no-store' }); if (!r.ok) throw new Error('league stats feed ' + r.status); const j = JSON.parse((await r.text()).replace(/^\uFEFF/, '')); if (j && j.error) throw new Error('league stats feed: ' + (j.error.message || 'error')); return j && j.result !== undefined ? j.result : j; };
+async function ilLiveFile(ext) {
+  try {
+    const [gi, bs, ac] = await Promise.all([segevJson('getGameInfo', ext), segevJson('getBoxScore', ext), segevJson('getActions', ext)]);
+    const ls = { gameInfo: gi?.gameInfo || gi, boxscore: bs?.boxscore || bs, actions: { actions: (Array.isArray(ac?.actions) ? ac.actions : Array.isArray(ac) ? ac : []) } };
+    if (ls.boxscore?.homeTeam) return ls;
+  } catch (e) { console.warn('league stats feed:', e.message); }
+  return ibbaJson(`${IBBA}/livestats/data/game-${ext}.json?w=${Date.now()}`); // the league CDN serves a stale copy without a cache-buster
+}
 async function ilGame(code) {
   const c = ilCache.get(code); if (c && Date.now() - c.at < 8000) return c.raw;
   const x = CFG.schedule.find((y) => Number(y.c) === Number(code)); if (!x) throw new Error('game not in schedule');
   const ext = await ilExt(x); if (!ext) return null;
-  const ls = await ibbaJson(`${IBBA}/livestats/data/game-${ext}.json?w=${Date.now()}`); // the league CDN serves a stale copy without a cache-buster
+  const ls = await ilLiveFile(ext);
   if (!ls?.boxscore?.homeTeam) return null;
   const d = x.utc ? new Date(x.utc) : null;
   const raw = convertGame(ls, { gameId: Number(code), date: d ? d.toLocaleDateString('en-GB') : '', round: x.r, home: { code: x.h.code, name: x.h.name }, away: { code: x.a.code, name: x.a.name } }, CFG.season);
@@ -297,10 +310,30 @@ function benchView(h, g, raw, onCourt, log, st) {
   const mmss = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
   const recent = log ? log.plays.filter((p) => !['BP', 'EP', 'EG'].includes(p[4])).slice(-4).reverse() : [];
   const names = Object.fromEntries([...g.home.players, ...g.away.players].map((p) => [p.id, p.name]));
+  const QN = Number(t(h.Quarter)) || 0;
+  // points for/against since this five came on together (last substitution of the team)
+  const fiveNet = (w) => {
+    if (!log) return null; const P = log.plays; let i = P.length - 1;
+    for (; i >= 0; i--) if (P[i][2] === w && (P[i][4] === 'IN' || P[i][4] === 'OUT')) break;
+    const a = i >= 0 ? P[i] : [1, '10:00', '', '', '', 0, 0], z = P[P.length - 1];
+    const us = w === 'H' ? z[5] - a[5] : z[6] - a[6], them = w === 'H' ? z[6] - a[6] : z[5] - a[5];
+    return el('span', { class: 'bs-five ' + (us > them ? 'pos' : us < them ? 'neg' : '') }, `This five: ${us}–${them}`);
+  };
+  // lead watch: our biggest lead in the game against the margin now (the blown-leads report)
+  const leadWatch = (() => {
+    if (!log || !log.plays.length) return null;
+    const ours = US && g.away.code === US ? 'A' : 'H', code = ours === 'H' ? t(h.TVCodeA) : t(h.TVCodeB);
+    let peak = 0, at = null, idx = -1;
+    log.plays.forEach((p, i) => { const m = ours === 'H' ? p[5] - p[6] : p[6] - p[5]; if (m > peak) { peak = m; at = p; idx = i; } });
+    const z = log.plays[log.plays.length - 1], now = ours === 'H' ? z[5] - z[6] : z[6] - z[5];
+    if (peak < 10 || now > peak - 7) return null;
+    const usSince = ours === 'H' ? z[5] - at[5] : z[6] - at[6], themSince = ours === 'H' ? z[6] - at[6] : z[5] - at[5];
+    return el('div', { class: 'bs-watch' }, `LEAD WATCH · ${code} led by +${peak} (${at[0] <= 4 ? 'Q' + at[0] : 'OT'} ${at[1]}) — now ${now > 0 ? '+' : ''}${now}. Since then ${usSince}–${themSince}.`);
+  })();
   const team = (s, w) => {
     const on = s.players.filter((p) => onCourt.has(p.id)), bench = s.players.filter((p) => !onCourt.has(p.id) && (p.min > 0 || p.pf > 0)).sort((a, b) => b.min - a.min);
-    const row = (p, big) => el('tr', { class: big ? 'bs-on' : '' }, el('td', { class: 'bs-num' }, p.number || ''), el('td', { class: 'bs-name' }, p.name), el('td', {}, mmss(p.min)), el('td', {}, el('strong', {}, String(p.pts))), el('td', { class: p.pf >= 4 ? 'bs-f4' : p.pf >= 3 ? 'bs-f3' : '' }, `${p.pf}F`), el('td', { class: p.pm > 0 ? 'pos' : p.pm < 0 ? 'neg' : '' }, `${p.pm > 0 ? '+' : ''}${p.pm}`));
-    return el('div', { class: 'bs-team' }, el('div', { class: 'bs-th' }, crest(s.code, 34), el('span', {}, titleCase(s.name)), el('span', { class: 'bs-tf' }, `Team fouls ${t(h['Foults' + w]) || 0} · TO left ${t(h['Timeouts' + w]) || 0}`, Number(t(h['Foults' + w])) >= 4 ? el('b', { class: 'bs-pen' }, ' · PENALTY: next foul = free throws') : null)),
+    const row = (p, big) => el('tr', { class: big ? 'bs-on' : '' }, el('td', { class: 'bs-num' }, p.number || ''), el('td', { class: 'bs-name' }, p.name), el('td', {}, mmss(p.min)), el('td', {}, el('strong', {}, String(p.pts))), el('td', { class: p.pf >= 4 ? 'bs-f4' : p.pf >= 3 || (p.pf >= 2 && QN === 1) ? 'bs-f3' : '', title: p.pf >= 4 ? 'One more = fouled out' : p.pf >= 3 && QN <= 2 ? '3 fouls in the first half' : p.pf >= 2 && QN === 1 ? '2 fouls in the 1st quarter' : null }, `${p.pf}F`), el('td', { class: p.pm > 0 ? 'pos' : p.pm < 0 ? 'neg' : '' }, `${p.pm > 0 ? '+' : ''}${p.pm}`));
+    return el('div', { class: 'bs-team' }, el('div', { class: 'bs-th' }, crest(s.code, 34), el('span', {}, titleCase(s.name)), fiveNet(w === 'A' ? 'H' : 'A'), el('span', { class: 'bs-tf' }, `Team fouls ${t(h['Foults' + w]) || 0} · TO left ${t(h['Timeouts' + w]) || 0}`, Number(t(h['Foults' + w])) >= 4 ? el('b', { class: 'bs-pen' }, ' · PENALTY: next foul = free throws') : null)),
       el('table', { class: 'bs-table' }, el('thead', {}, el('tr', {}, ['#', 'On the court', 'MIN', 'PTS', 'PF', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, on.map((p) => row(p, true)))),
       el('table', { class: 'bs-table bs-bench' }, el('thead', {}, el('tr', {}, ['#', 'Bench', 'MIN', 'PTS', 'PF', '+/-'].map((x) => el('th', {}, x)))), el('tbody', {}, bench.map((p) => row(p, false)))));
   };
@@ -308,6 +341,7 @@ function benchView(h, g, raw, onCourt, log, st) {
     el('div', { class: 'bs-top' }, el('a', { href: `?game=${selected}`, class: 'lb-back' }, '← Full view'), el('button', { type: 'button', class: 'btn ghost small', onclick: () => document.documentElement.requestFullscreen?.() }, 'Full screen'), el('span', { class: 'lb-upd' }, st === 'live' ? 'LIVE · refreshes every 15 s' : st === 'final' ? 'FINAL' : 'Not started')),
     el('div', { class: 'bs-score' }, el('span', {}, `${t(h.TVCodeA)} ${Number(h.ScoreA) || 0}`), el('span', { class: 'bs-clock' }, st === 'live' ? `${quarterName(h)} ${t(h.RemainingPartialTime) || ''}` : st === 'final' ? 'Final' : ''), el('span', {}, `${Number(h.ScoreB) || 0} ${t(h.TVCodeB)}`)),
     (() => { if (!log) return null; let side = null, run = 0, other = 0; for (let i = log.plays.length - 1; i >= 0; i--) { const p = log.plays[i], v = p[4] === '2FGM' ? 2 : p[4] === '3FGM' ? 3 : p[4] === 'FTM' ? 1 : 0; if (!v) continue; if (!side) side = p[2]; if (p[2] !== side) break; run += v; } return run >= 6 ? el('div', { class: 'bs-run' }, `${side === 'H' ? t(h.TVCodeA) : t(h.TVCodeB)} run: ${run}–0`) : null; })(),
+    leadWatch,
     el('div', { class: 'bs-grid' }, team(g.home, 'A'), team(g.away, 'B')),
     recent.length ? el('ol', { class: 'bs-plays' }, recent.map((p) => el('li', {}, `${p[0] <= 4 ? 'Q' + p[0] : 'OT' + (p[0] - 4)} ${p[1]} · ${p[2] === 'H' ? t(h.TVCodeA) : p[2] === 'A' ? t(h.TVCodeB) : ''} ${p[3] ? names[p[3]] || '' : ''} ${LABEL[p[4]] || p[4]} · ${p[5]}–${p[6]}`))) : null)];
 }
@@ -570,7 +604,7 @@ async function tick() {
       let raw, cachedAt = null;
       try { raw = await loadGame(selected); if (raw?.header && t(raw.header.TeamA)) { try { localStorage.setItem('hta-live-' + selected, JSON.stringify({ at: Date.now(), raw })); } catch { /* storage full or blocked */ } } }
       catch (err) { const c = (() => { try { return JSON.parse(localStorage.getItem('hta-live-' + selected) || 'null'); } catch { return null; } })(); if (!c) { if (US && IL) { raw = { header: null }; offlineErr = err; } else throw err; } else { raw = c.raw; cachedAt = c.at; offlineErr = err; } }
-      if (US && (!raw.header || !t(raw.header.TeamA))) { host.replaceChildren(usWaiting(CFG.schedule.find((y) => y.c === selected))); if (IL && offlineErr) { host.prepend(el('p', { class: 'note-warn lv-offline' }, `The Winner League live stats (basket.co.il) can't be reached from this page right now (${offlineErr.message}). Your manual tags work anyway; the page keeps trying.`)); offlineErr = null; next = 30000; } }
+      if (US && (!raw.header || !t(raw.header.TeamA))) { host.replaceChildren(usWaiting(CFG.schedule.find((y) => y.c === selected))); if (IL && offlineErr) { host.prepend(el('p', { class: 'note-warn lv-offline' }, `The Winner League live stats can't be reached from this page right now (${offlineErr.message}). Your manual tags work anyway; the page keeps trying.`)); offlineErr = null; next = 30000; } }
       else if (!raw.header || !t(raw.header.TeamA)) {
         const x = CFG.schedule.find((y) => y.c === selected);
         host.replaceChildren(el('section', { class: 'live-board' },
@@ -594,7 +628,7 @@ async function tick() {
     }
   } catch (e) {
     host.querySelector(':scope > .lv-offline')?.remove();
-    host.prepend(el('p', { class: 'note-warn lv-offline' }, `Could not reach the ${IL ? 'Winner League live stats (basket.co.il)' : 'EuroLeague live feed'} (${e.message}). The numbers below stay as they were; trying again shortly.`));
+    host.prepend(el('p', { class: 'note-warn lv-offline' }, `Could not reach the ${IL ? 'Winner League live stats' : 'EuroLeague live feed'} (${e.message}). The numbers below stay as they were; trying again shortly.`));
     next = 20000;
   }
   if (next) timer = setTimeout(() => (document.hidden ? document.addEventListener('visibilitychange', tick, { once: true }) : tick()), next);

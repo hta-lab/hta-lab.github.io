@@ -84,9 +84,12 @@
 
   let IDX = null;
   const parse = (q0) => {
-    let q = ' ' + norm(q0).replace(/[?!.,;]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    let q = ' ' + norm(q0).replace(/(\d)\.(\d)/g, '$1d$2').replace(/[?!.,;]/g, ' ').replace(/(\d)d(\d)/g, '$1.$2').replace(/\s+/g, ' ') + ' ';
     for (const [a, b] of Object.entries(TEAM_ALIAS)) q = q.replace(new RegExp(`\\b${a}\\b`, 'g'), b);
     const P = { chips: [], state: { min: 'q' } };
+    // every league at once ("guards under 26 in all leagues")
+    const ALL_RE = /\b(all (?:the )?leagues|every league|any league|across (?:the |all )?leagues|all competitions|every competition|in europe|european leagues)\b/;
+    if (ALL_RE.test(q)) { P.all = true; q = q.replace(ALL_RE, ' '); }
     // league
     let lg = null;
     for (const [k, al] of Object.entries(LEAGUE_ALIAS)) if (IDX.leagues.some((l) => l[0] === k) && al.some((a) => new RegExp(`\\b${a}\\b(?! players)`).test(q))) { lg = k; break; }
@@ -103,8 +106,21 @@
     const L = IDX.leagues.find((l) => l[0] === lg);
     P.lg = lg; P.base = L ? L[2] : ''; P.leagueName = L ? L[1] : lg;
     // stat
-    let stat = null;
-    for (const [re, key, o = {}] of STATS) if (re.test(q)) { stat = { key, ...o }; break; }
+    let stat = null, statM = null;
+    for (const [re, key, o = {}] of STATS) { const m = re.exec(q); if (m) { stat = { key, ...o }; statM = m; break; } }
+    // a threshold on that stat: "3P% over 38", "at least 15 points", "over 40% from three"
+    const CMP = { over: 'min', above: 'min', 'at least': 'min', 'more than': 'min', 'greater than': 'min', '>=': 'min', '>': 'min', minimum: 'min', under: 'max', below: 'max', 'less than': 'max', 'at most': 'max', '<=': 'max', '<': 'max', maximum: 'max' };
+    const CMPRE = '(over|above|at least|more than|greater than|>=|>|minimum|under|below|less than|at most|<=|<|maximum)';
+    if (statM) {
+      const after = q.slice(statM.index + statM[0].length), before = q.slice(0, statM.index);
+      const ma = new RegExp(`^\\s*(?:of |is |at |with )?${CMPRE}\\s*(\\d+(?:\\.\\d+)?)\\s*%?`).exec(after);
+      const mb = new RegExp(`${CMPRE}\\s*(\\d+(?:\\.\\d+)?)\\s*%?\\s*(?:of |in |from )?$`).exec(before);
+      const mm = ma || mb;
+      if (mm) {
+        P.thr = { side: CMP[mm[1]], v: mm[2] };
+        if (ma) q = before + statM[0] + ' ' + after.slice(ma[0].length); else q = before.slice(0, mb.index) + ' ' + q.slice(statM.index);
+      }
+    }
     // view
     const wantsPlayers = /\b(player|players|who|leader|leaders|leads|top scorer|scorers|guards?|forwards?|centers?|bigs|bench|starters?|rookies?|young|veterans?)\b/.test(q);
     let view = player || wantsPlayers ? 'players' : (team || /\bteams?\b/.test(q) || stat?.t) ? 'teams' : 'players';
@@ -136,12 +152,33 @@
       if (/\b(bench|off the bench|reserves|sixth man|subs)\b/.test(q)) { S.role = 'b'; P.chips.push('off the bench'); } else if (/\b(starters?|starting|started)\b/.test(q)) { S.role = 's'; P.chips.push('as a starter'); }
       if (/\bguards?\b/.test(q)) S.pos = 'Guard'; else if (/\bforwards?\b/.test(q)) S.pos = 'Forward'; else if (/\b(centers?|centres?|bigs?|big men)\b/.test(q)) S.pos = 'Center';
       if (S.pos) P.chips.push(S.pos.toLowerCase() + 's');
-      if (/\b(young|under 23|u23|rookies?|youngsters?)\b/.test(q)) { S.age = 'u23'; P.chips.push('23 or younger'); } else if (/\b(over 30|veterans?|older|30\+)\b/.test(q)) { S.age = '30'; P.chips.push('30 or older'); }
-      if (/\b(tall|over 205|bigs)\b/.test(q) && !S.pos) S.ht = '205';
+      const UNIT = '(?!\\s*(?:%|cm|min|mins|minutes|points|pts|games|rebounds|assists))';
+      const mins = q.match(/\b(?:at least|minimum|min|over|more than)\s+(\d{1,2})\s*(?:min|mins|minutes)\b/) || q.match(/\b(\d{1,2})\+\s*(?:min|mins|minutes)\b/);
+      if (mins) { S.min = mins[1]; P.minSet = true; P.chips.push(`${mins[1]}+ minutes a game`); q = q.replace(mins[0], ' '); }
+      const gps = q.match(/\b(?:at least|minimum|min|over|more than)\s+(\d{1,2})\s*games\b/) || q.match(/\b(\d{1,2})\+\s*games\b/);
+      if (gps) { S.gp = gps[1]; P.chips.push(`${gps[1]}+ games`); q = q.replace(gps[0], ' '); }
+      const htU = q.match(/\b(?:taller than|over|above|at least)\s+(1[6-9]\d|2[0-2]\d)\s*(?:cm)?\b/) || q.match(/\b(?:taller than|over|above|at least)\s+(2\.\d\d)\s*m\b/);
+      const htD = q.match(/\b(?:shorter than|under|below|at most)\s+(1[6-9]\d|2[0-2]\d)\s*(?:cm)?\b/) || q.match(/\b(?:shorter than|under|below|at most)\s+(2\.\d\d|1\.\d\d)\s*m\b/);
+      const cm = (x) => (x.includes('.') ? Math.round(Number(x) * 100) : Number(x));
+      if (htU) { const n = cm(htU[1]) + (/taller|over|above/.test(htU[0]) ? 1 : 0); S.ht = `r${n}-`; P.chips.push(`${n} cm or taller`); q = q.replace(htU[0], ' '); }
+      else if (htD) { const n = cm(htD[1]) - (/shorter|under|below/.test(htD[0]) ? 1 : 0); S.ht = `r-${n}`; P.chips.push(`${n} cm or shorter`); q = q.replace(htD[0], ' '); }
+      else if (/\b(tall|bigs)\b/.test(q) && !S.pos) S.ht = '205';
+      const okAge = (n) => n >= 16 && n <= 45;
+      const aR = q.match(/\b(?:aged?|ages|between)\s+(\d{2})\s*(?:-|to|–|and)\s*(\d{2})\b/) || q.match(/\b(\d{2})\s*(?:-|to|–)\s*(\d{2})\s*(?:years? old|year olds?|yo)\b/);
+      const aU = q.match(new RegExp(`\\b(?:under|younger than|below)\\s+(\\d{2})\\b${UNIT}`)), aU2 = q.match(/\b(\d{2})\s*(?:or younger|and younger|and under|or under)\b/);
+      const aO = q.match(new RegExp(`\\b(?:over|older than|above)\\s+(\\d{2})\\b${UNIT}`)), aO2 = q.match(/\b(\d{2})\s*(?:or older|and older|and over|or over|\+)(?=\s|$)/);
+      if (aR && okAge(+aR[1]) && okAge(+aR[2])) { S.age = `r${aR[1]}-${aR[2]}`; P.chips.push(`aged ${aR[1]}–${aR[2]}`); }
+      else if (aU && okAge(+aU[1])) { S.age = `r-${+aU[1] - 1}`; P.chips.push(`${+aU[1] - 1} or younger`); }
+      else if (aU2 && okAge(+aU2[1])) { S.age = `r-${aU2[1]}`; P.chips.push(`${aU2[1]} or younger`); }
+      else if (aO && okAge(+aO[1])) { S.age = `r${+aO[1] + 1}-`; P.chips.push(`${+aO[1] + 1} or older`); }
+      else if (aO2 && okAge(+aO2[1])) { S.age = `r${aO2[1]}-`; P.chips.push(`${aO2[1]} or older`); }
+      else if (/\b(young|u23|rookies?|youngsters?)\b/.test(q)) { S.age = 'u23'; P.chips.push('23 or younger'); } else if (/\b(veterans?|older)\b/.test(q)) { S.age = '30'; P.chips.push('30 or older'); }
       if (team) { S.team = team[0]; P.chips.unshift(team[1]); }
       if (player) { S.q = player[0].toLowerCase(); S.min = '0'; P.chips.unshift(player[0]); }
-      else if (S.team || S.loc || S.res || S.last || S.opp || S.rFrom || S.role) S.min = S.team ? '0' : '5';
+      else if (!P.minSet && (S.team || S.loc || S.res || S.last || S.opp || S.rFrom || S.role)) S.min = S.team ? '0' : '5';
     } else if (team) { P.highlight = team[0]; P.chips.unshift(team[1]); }
+    if (P.thr) { S[P.thr.side === 'min' ? 'vmin' : 'vmax'] = P.thr.v; P.chips.push(`${P.thr.side === 'min' ? 'at least' : 'at most'} ${P.thr.v}`); }
+    if (P.all) P.chips.unshift('all leagues');
     P.team = team; P.player = player; P.key = key; P.view = view; P.found = !!(stat || player || team || P.chips.length);
     return P;
   };
@@ -187,10 +224,43 @@
     return { pages, players, teams };
   }
 
+
+  // ---------- one question over every league: run the leaderboards engine per league, merge the lists ----------
+  function allLeagues(P) {
+    const box = el('div', { class: 'sr-answer-body' }, el('p', { class: 'muted' }, 'Checking every league…'));
+    const statLabel = el('span', {});
+    const sec = el('section', { class: 'card sr-answer' }, el('div', { class: 'sr-head' }, el('h2', {}, 'Answer — all leagues')),
+      el('p', { class: 'sr-understood' }, el('span', { class: 'muted' }, 'I understood: '), el('span', { class: 'chip' }, 'players'), statLabel, P.chips.map((c) => el('span', { class: 'chip' }, c))), box);
+    const rows = [], hidden = el('div', { hidden: true }), noPos = []; let col = null, done = 0;
+    const lgs = IDX.leagues;
+    const paint = () => {
+      rows.sort((a, b) => (a.v - b.v) * (P.state.dir === 1 ? 1 : -1));
+      const top = rows.slice(0, 40);
+      if (col) statLabel.replaceChildren(el('span', { class: 'chip hot' }, 'sorted by ' + col[1] + (P.state.dir === 1 ? ' (lowest first)' : '')));
+      box.replaceChildren(
+        el('p', { class: 'muted small' }, `${rows.length} player${rows.length === 1 ? '' : 's'} match in ${done} of ${lgs.length} leagues${done < lgs.length ? ' (still loading…)' : ''}. Raw numbers in each player's own league — no league adjustment.${noPos.length ? ` No positions in the data of: ${noPos.join(', ')} — they are left out of a position search.` : ''}`),
+        top.length ? el('div', { class: 'scroll tm-scroll' }, el('table', { class: 'tm-table pl-table' },
+          el('thead', {}, el('tr', {}, ['#', 'Player', 'Team', 'League', 'GP', 'MIN', col ? col[1] : ''].map((h, i) => el('th', { class: i === 0 || i > 3 ? 'num' : null }, h)))),
+          el('tbody', {}, top.map((r, i) => el('tr', {}, el('td', { class: 'num muted' }, String(i + 1)), el('td', {}, el('a', { href: r.href }, r.name)), el('td', {}, r.team), el('td', {}, el('a', { href: r.lgHref }, r.lg)),
+            el('td', { class: 'num' }, String(r.gp)), el('td', { class: 'num' }, r.mpg.toFixed(1)), el('td', { class: 'num' }, el('strong', {}, r.txt))))))) : el('p', { class: 'muted' }, done < lgs.length ? 'Loading…' : 'No player matches these filters in any league.'),
+        hidden);
+    };
+    lgs.forEach(([k, name, base]) => {
+      const host = el('div', {}); hidden.append(host);
+      window.HTA_LEADERS.mount(host, { url: base + 'leaders.json', base, compact: true, limit: 1, state: { ...P.state },
+        onReady: ({ list, cols, value, fmt, D }) => {
+          if (P.state.pos && D && D.p.every((p) => !p[3])) noPos.push(name);
+          const c = cols.find((x) => x[0] === P.state.sort); if (!c) return; col = col || c;
+          for (const x of list) { const v = value(x, c); if (typeof v !== 'number' || !Number.isFinite(v)) continue; rows.push({ name: x.name, href: x.href, team: x.team.tv, lg: name, lgHref: base + 'leaders.html', gp: x.gp, mpg: x.gp ? x.min / x.gp : 0, v, txt: fmt(v, c) }); }
+        } }).catch(() => null).finally(() => { done++; paint(); });
+    });
+    paint();
+    return sec;
+  }
   // ---------- UI ----------
   const input = el('input', { type: 'search', class: 'sr-input', placeholder: 'Ask anything: “Hapoel 3P% in away games”, “most rebounds per 40 centers last 5”, “Vezenkov”…', 'aria-label': 'Search the site', autofocus: true });
   const out = el('div', { class: 'sr-out' });
-  const examples = ['Hapoel 3P% in away games', 'who leads Hapoel in assists', 'most rebounds per 40 centers last 5 games', 'best defense in the Winner League', 'Maccabi Tel Aviv points allowed', 'top scorers off the bench', 'Hapoel players against Real Madrid', 'turnover % guards', 'israeli players points', 'Vezenkov', 'fast break', 'injury report', 'travel'];
+  const examples = ['guards under 26 with 3P% over 38 in all leagues', 'Hapoel 3P% in away games', 'who leads Hapoel in assists', 'most rebounds per 40 centers last 5 games', 'best defense in the Winner League', 'Maccabi Tel Aviv points allowed', 'top scorers off the bench', 'Hapoel players against Real Madrid', 'turnover % guards', 'israeli players points', 'Vezenkov', 'fast break', 'injury report', 'travel'];
   root.replaceChildren(el('div', { class: 'card sr-box' }, el('form', { onsubmit: (e) => { e.preventDefault(); run(); } }, input, el('button', { type: 'submit', class: 'btn' }, 'Search')),
     el('p', { class: 'muted small sr-ex' }, 'Try: ', examples.map((x, i) => [i ? ' · ' : '', el('a', { href: '#', onclick: (e) => { e.preventDefault(); input.value = x; run(); } }, x)]))), out);
   let timer = null;
@@ -214,7 +284,8 @@
         el('p', {}, 'Adjusted plus-minus (APM), RAPM, offensive and defensive impact for every player, and points per possession for players and teams: ', lgs.map((p, i) => [i ? ' · ' : '', el('a', { href: p[1] }, IDX.leagues.find((l) => l[0] === p[3])?.[1] || p[3])]))));
       P.found = false;
     }
-    if (P.found) {
+    if (P.found && P.all && P.view === 'players') parts.push(allLeagues(P));
+    else if (P.found) {
       const params = new URLSearchParams(); for (const [k, v] of Object.entries(P.state)) if (v !== '' && v != null) params.set(k, String(v));
       const link = `${P.base}leaders.html?${params}`;
       const box = el('div', { class: 'sr-answer-body' }, el('p', { class: 'muted' }, 'Working it out…'));
@@ -225,7 +296,7 @@
         el('p', { class: 'sr-understood' }, el('span', { class: 'muted' }, 'I understood: '), el('span', { class: 'chip' }, P.leagueName), el('span', { class: 'chip' }, P.view === 'players' ? 'players' : 'teams'), statLabel, P.chips.map((c) => el('span', { class: 'chip' }, c))),
         answer, box));
       window.HTA_LEADERS.mount(box, { url: P.base + 'leaders.json', base: P.base, compact: true, limit: P.view === 'teams' ? 40 : 15, state: P.state,
-        onReady: ({ list, cols, value, fmt }) => {
+        onReady: ({ list, cols, value, fmt, D }) => {
           const c = cols.find((x) => x[0] === P.state.sort); statLabel.replaceChildren(c ? el('span', { class: 'chip hot' }, 'sorted by ' + c[1] + (P.state.dir === 1 ? ' (lowest first)' : '')) : '');
           if (!c) return;
           const mode = { game: ' per game', tot: ' in total', p40: ' per 40 min', p100: ' per 100 poss.' }[P.state.mode] || '';
@@ -234,7 +305,7 @@
           if (P.highlight) { i = list.findIndex((r) => r.team.code === P.highlight); x = list[i]; }
           else if (P.player && list.length >= 1) { i = 0; x = list[0]; }
           else if (list.length) { i = 0; x = list[0]; }
-          if (!x) { answer.replaceChildren(el('p', { class: 'muted' }, 'No games match these filters.')); return; }
+          if (!x) { answer.replaceChildren(el('p', { class: 'muted' }, P.state.pos && D && D.p.every((p) => !p[3]) ? `This league's data has no player positions, so "${P.state.pos.toLowerCase()}s" cannot be applied — ask again without it.` : 'No player or team matches these filters.')); return; }
           const v = value(x, c);
           answer.replaceChildren(el('p', { class: 'sr-direct' }, el('strong', {}, x.name), ': ', el('b', { class: 'sr-big' }, fmt(v, c)), ` ${c[1]}${unit}`,
             P.highlight ? el('span', { class: 'muted' }, ` — ${i + 1}${['th', 'st', 'nd', 'rd'][((i + 1) % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][(i + 1) % 100] || 'th'} of ${list.length}`) : P.player ? el('span', { class: 'muted' }, ` in ${x.gp} game${x.gp === 1 ? '' : 's'}`) : el('span', { class: 'muted' }, ' — leads the list below'),

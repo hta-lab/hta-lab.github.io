@@ -16,7 +16,7 @@
 
   const cache = new Map();
   const load = (url) => { if (!cache.has(url)) cache.set(url, fetch(url).then((r) => r.json())); return cache.get(url); };
-  const STATE_KEYS = ['view', 'display', 'tab', 'mode', 'sort', 'dir', 'rFrom', 'rTo', 'loc', 'res', 'last', 'opp', 'role', 'team', 'pos', 'nat', 'age', 'ht', 'min', 'gp', 'q', 'gt'];
+  const STATE_KEYS = ['view', 'display', 'tab', 'mode', 'sort', 'dir', 'rFrom', 'rTo', 'loc', 'res', 'last', 'opp', 'role', 'team', 'pos', 'nat', 'age', 'ht', 'min', 'gp', 'q', 'gt', 'vmin', 'vmax'];
   // mount(root, { url, base, state, compact, limit, onReady })
   function mount(root, opts = {}) {
   const url = opts.url || 'leaders.json', BASE = opts.base || '', compact = !!opts.compact;
@@ -49,7 +49,7 @@
 
     // ---------- state ----------
     const S = { view: 'players', display: 'table', tab: 'trad', mode: 'game', sort: 'pts', dir: -1,
-      rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '', gt: '' };
+      rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '', gt: '', vmin: '', vmax: '' };
     if (!compact) { try { const saved = JSON.parse(sessionStorage.getItem('hta-leaders') || 'null'); if (saved && saved.lg === D.league) Object.assign(S, saved.s); } catch { /* ignore */ } }
     if (opts.state) Object.assign(S, opts.state);
     // team given by code (from a link or the search): turn into the index the filters use
@@ -199,7 +199,8 @@
 
     // ---------- controls ----------
     const opt = (v, t) => el('option', { value: v }, t);
-    const sel = (key, label, opts, extra) => { const s = el('select', { 'aria-label': label, onchange: (e) => { S[key] = e.target.value; draw(); } }, opts.map(([v, t]) => opt(v, t))); s.value = String(S[key]); if (extra) extra(s); return el('label', {}, label, ' ', s); };
+    const rngLabel = (v, u) => { const m = /^r(\d*)-(\d*)$/.exec(v); return !m ? v : m[1] && m[2] ? `${m[1]}–${m[2]}${u}` : m[1] ? `${m[1]}${u} or more` : `${m[2]}${u} or less`; };
+    const sel = (key, label, opts, extra) => { if (S[key] !== '' && S[key] != null && !opts.some(([v]) => String(v) === String(S[key]))) opts = [...opts, [String(S[key]), key === 'age' ? rngLabel(S[key], '') : key === 'ht' ? rngLabel(S[key], ' cm') : key === 'min' ? S[key] + '+ min' : String(S[key])]]; const s = el('select', { 'aria-label': label, onchange: (e) => { S[key] = e.target.value; draw(); } }, opts.map(([v, t]) => opt(v, t))); s.value = String(S[key]); if (extra) extra(s); return el('label', {}, label, ' ', s); };
     const teamOpts = TEAMS.map((t, i) => [String(i), t.name]).sort((a, b) => a[1].localeCompare(b[1]));
     const positions = [...new Set(PL.map((p) => p.pos).filter(Boolean))].sort();
     const nats = [...new Set(PL.map((p) => p.nat).filter(Boolean))].sort();
@@ -211,7 +212,7 @@
     const playF = el('div', { class: 'filters pl-filters' });
     const count = el('span', { class: 'muted small' });
     const csvBtn = el('button', { type: 'button', class: 'btn ghost', onclick: () => csv() }, 'Download CSV');
-    const resetBtn = el('button', { type: 'button', class: 'btn-ghost', onclick: () => { Object.assign(S, { rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '', gt: '' }); build(); } }, 'Reset filters');
+    const resetBtn = el('button', { type: 'button', class: 'btn-ghost', onclick: () => { Object.assign(S, { vmin: '', vmax: '', rFrom: '', rTo: '', loc: '', res: '', last: 0, opp: '', role: '', team: '', pos: '', nat: '', age: '', ht: '', min: 'q', gp: 0, q: '', gt: '' }); build(); } }, 'Reset filters');
     const note = el('p', { class: 'muted small' });
     const body = el('div', {});
     const search = el('input', { type: 'search', placeholder: 'Find a player…', 'aria-label': 'Find a player', oninput: (e) => { S.q = e.target.value.trim().toLowerCase(); draw(); } });
@@ -237,8 +238,9 @@
         sel('gp', 'Min. games', [['0', 'Any'], ['3', '3+'], ['5', '5+'], ['8', '8+'], ['10', '10+']]), search] : []), resetBtn, csvBtn, count);
       draw();
     }
-    const agePass = (p) => !S.age || (p.age != null && (S.age === 'u23' ? p.age <= 23 : S.age === '30' ? p.age >= 30 : p.age >= 24 && p.age <= 29));
-    const htPass = (p) => !S.ht || (p.ht != null && (S.ht === 'u195' ? p.ht < 195 : S.ht === '205' ? p.ht >= 205 : p.ht >= 195 && p.ht < 205));
+    const rng = (v, x) => { const m = /^r(\d*)-(\d*)$/.exec(v); return m ? (m[1] === '' || x >= Number(m[1])) && (m[2] === '' || x <= Number(m[2])) : null; };
+    const agePass = (p) => !S.age || (p.age != null && (/^r/.test(S.age) ? rng(S.age, p.age) : S.age === 'u23' ? p.age <= 23 : S.age === '30' ? p.age >= 30 : p.age >= 24 && p.age <= 29));
+    const htPass = (p) => !S.ht || (p.ht != null && (/^r/.test(S.ht) ? rng(S.ht, p.ht) : S.ht === 'u195' ? p.ht < 195 : S.ht === '205' ? p.ht >= 205 : p.ht >= 195 && p.ht < 205));
     let current = { list: [], cols: [] };
 
     function draw() {
@@ -261,6 +263,7 @@
           && (S.min === 'q' ? x.min / x.gp >= 10 && x.gp >= 0.4 * need : x.min / x.gp >= Number(S.min)));
       }
       const sc = cols.find((c) => c[0] === S.sort) || null;
+      if (sc && (S.vmin !== '' || S.vmax !== '')) list = list.filter((x) => { const v = value(x, sc); return typeof v === 'number' && Number.isFinite(v) && (S.vmin === '' || v >= Number(S.vmin)) && (S.vmax === '' || v <= Number(S.vmax)) && (!MIN_ATT[sc[0]] || MIN_ATT[sc[0]](x)); });
       list.sort((a, b) => {
         if (S.sort === 'name') return a.name.localeCompare(b.name) * -S.dir;
         if (S.sort === 'team') return a.team.tv.localeCompare(b.team.tv) * -S.dir;
@@ -275,7 +278,7 @@
       const who = S.view === 'players' ? 'player' : 'team';
       count.textContent = `${list.length} ${who}${list.length === 1 ? '' : 's'}`;
       const games = TG.filter(gameOk).length / 2;
-      note.textContent = `${Math.round(games)} game${games === 1 ? '' : 's'} match the game filters. Every number is recalculated from the box scores of those games. ` +
+      note.textContent = (sc && (S.vmin !== '' || S.vmax !== '') ? `Only ${S.view === 'players' ? 'players' : 'teams'} with ${sc[1]} ${S.vmin !== '' && S.vmax !== '' ? `between ${S.vmin} and ${S.vmax}` : S.vmin !== '' ? `of ${S.vmin} or more` : `of ${S.vmax} or less`}. ` : '') + `${Math.round(games)} game${games === 1 ? '' : 's'} match the game filters. Every number is recalculated from the box scores of those games. ` +
         (S.mode === 'p100' ? (S.view === 'players' ? 'Per 100 possessions = per 100 team possessions while he is on the court (estimated from his minutes). ' : 'Per 100 possessions of the team. ') : '') +
         'Shooting percentages are ranked only with enough attempts.' + (S.gt === 'x' ? ` Garbage time left out: from the moment a game was decided in the 4th quarter (20+ points with 5 minutes or less left, or 25+ with 8 minutes or less, and never back under 12) — ${D.gtNote || ''}` : '');
       // ranks among those shown
