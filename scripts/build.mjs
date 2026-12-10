@@ -2135,7 +2135,7 @@ if (PBP) {
   writeFileSync(join(OUT, 'records.json'), JSON.stringify({ pk: PK, tk: TK, players: pl, teams: tm,
     games: RG.map((g) => [g.gameCode, g.date, g.round || null, gameHref(g.gameCode)]), pg, tg, league: cfg.shortName || cfg.leagueName || 'EuroLeague' }));
   writePage('records.html', 'Records', `<div id="records-app"><p class="muted">Loading the records…</p></div>`, 'records.html',
-    cover({ kicker: esc(roundLine), title: 'Season records', lede: 'The biggest single-game numbers of the season, special games (30-point nights, triple-doubles, perfect shooting…) and streaks — for every player and team. Pick a team or a player to see only their records; filter home or away, wins or losses.' }),
+    cover({ kicker: esc(roundLine), title: 'Season records', lede: 'The biggest single-game numbers of the season, special games (30-point nights, triple-doubles, perfect shooting…) and streaks — for every player and team. Pick a team or a player (or type a name) to see only their records, and pick an opponent to see records against that team; filter home or away, wins or losses.' }),
     { scripts: `<script src="records.js?v=${assetVersion()}" defer></script>` });
   copyFileSync('static/records.js', join(OUT, 'records.js'));
 }

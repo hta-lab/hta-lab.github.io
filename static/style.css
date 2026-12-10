@@ -2900,7 +2900,7 @@ html.dark .lu-g.on { background: rgba(255,255,255,.05); }
 /* records page */
 .rc-controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
 .rc-f { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
-.rc-f select { min-height: 40px; }
+.rc-f select, .rc-f input { min-height: 40px; }
 .rc-sec h2 { margin-bottom: 4px; }
 .rc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
 .rc-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid #e3e5ea; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
@@ -2930,3 +2930,6 @@ html.dark .rc-list li { border-color: #24262b; }
 .report .qbx-q h3 { margin: 12px 0 2px; }
 .report .qbx-q h4 { margin: 8px 0 2px; font-size: 13px; }
 @media print { .report .r-qbx .qbx-q { break-inside: avoid; } }
+.rc-pbox { display: contents; }
+.rc-f input { font: inherit; font-weight: 600; border: 1px solid var(--line, #d8d8de); border-radius: 999px; padding: 0 16px; background: #fff; color: inherit; }
+.rc-f input:focus-visible { outline: 2px solid var(--red, #d3142b); outline-offset: 2px; }

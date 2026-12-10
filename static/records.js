@@ -40,9 +40,10 @@
     const tName = (c) => D.teams[c]?.[0] || c, tFull = (c) => D.teams[c]?.[1] || c;
     const pName = (id) => D.players[id]?.[0] || id;
 
-    const S = { team: '', player: '', loc: '', res: '', top: 10 };
-    const fp = (o) => (!S.team || o.team === S.team) && (!S.player || o.id === S.player) && (!S.loc || (S.loc === 'home') === !!o.home) && (!S.res || (S.res === 'wins') === !!o.win);
-    const ft = (o) => (!S.team || o.team === S.team) && (!S.loc || (S.loc === 'home') === !!o.home) && (!S.res || (S.res === 'wins') === !!o.win);
+    const S = { team: '', player: '', opp: '', loc: '', res: '', top: 10 };
+    const fo = (o) => !S.opp || o.opp === S.opp;
+    const fp = (o) => fo(o) && (!S.team || o.team === S.team) && (!S.player || o.id === S.player) && (!S.loc || (S.loc === 'home') === !!o.home) && (!S.res || (S.res === 'wins') === !!o.win);
+    const ft = (o) => fo(o) && (!S.team || o.team === S.team) && (!S.loc || (S.loc === 'home') === !!o.home) && (!S.res || (S.res === 'wins') === !!o.win);
 
     // ---- definitions ----
     const PLAYER_HIGHS = [['pts', 'Points'], ['reb', 'Rebounds'], ['oreb', 'Offensive rebounds'], ['dreb', 'Defensive rebounds'], ['ast', 'Assists'], ['stl', 'Steals'], ['blk', 'Blocks'],
@@ -83,14 +84,19 @@
     // ---- controls ----
     const teamOpts = [['', 'All teams'], ...Object.entries(D.teams).sort((a, b) => a[1][1].localeCompare(b[1][1])).map(([c, t]) => [c, t[1]])];
     const mkSel = (opts, cur, on, label) => el('label', { class: 'rc-f' }, el('span', { class: 'small muted' }, label), el('select', { onchange: on }, opts.map(([v, l]) => el('option', { value: v, selected: v === cur }, l))));
-    const playerBox = el('span');
+    const playerBox = el('span', { class: 'rc-pbox' });
     const fillPlayers = () => {
       const ids = [...new Set(PG.filter((o) => !S.team || o.team === S.team).map((o) => o.id))].sort((a, b) => pName(a).localeCompare(pName(b)));
       if (S.player && !ids.includes(S.player)) S.player = '';
-      playerBox.replaceChildren(mkSel([['', S.team ? 'All players of the team' : 'All players'], ...ids.map((id) => [id, pName(id) + (S.team ? '' : ` (${tName(PG.find((o) => o.id === id).team)})`)])], S.player, (e) => { S.player = e.target.value; draw(); }, 'Player'));
+      const lab = (id) => pName(id) + (S.team ? '' : ` (${tName(PG.find((o) => o.id === id).team)})`);
+      const dl = el('datalist', { id: 'rc-pl' }, ids.map((id) => el('option', { value: lab(id) })));
+      const find = el('input', { type: 'search', list: 'rc-pl', placeholder: 'Type a name…', value: S.player ? lab(S.player) : '',
+        onchange: (e) => { const v = e.target.value.trim().toLowerCase(); const id = v ? ids.find((i) => lab(i).toLowerCase() === v) || ids.find((i) => pName(i).toLowerCase().includes(v)) : ''; if (id === undefined) return; S.player = id; fillPlayers(); draw(); } });
+      playerBox.replaceChildren(el('label', { class: 'rc-f' }, el('span', { class: 'small muted' }, 'Find a player'), find, dl), mkSel([['', S.team ? 'All players of the team' : 'All players'], ...ids.map((id) => [id, lab(id)])], S.player, (e) => { S.player = e.target.value; fillPlayers(); draw(); }, 'Player'));
     };
     const controls = el('div', { class: 'rc-controls card' },
       mkSel(teamOpts, S.team, (e) => { S.team = e.target.value; S.player = ''; fillPlayers(); draw(); }, 'Team'), playerBox,
+      mkSel([['', 'Any opponent'], ...teamOpts.slice(1)], S.opp, (e) => { S.opp = e.target.value; draw(); }, 'Against'),
       mkSel([['', 'Home and away'], ['home', 'Home'], ['away', 'Away']], S.loc, (e) => { S.loc = e.target.value; draw(); }, 'Where'),
       mkSel([['', 'Wins and losses'], ['wins', 'Wins'], ['losses', 'Losses']], S.res, (e) => { S.res = e.target.value; draw(); }, 'Result'),
       mkSel([['5', 'Top 5'], ['10', 'Top 10'], ['25', 'Top 25']], String(S.top), (e) => { S.top = +e.target.value; draw(); }, 'Show'));
@@ -99,12 +105,13 @@
     fillPlayers();
     const params = new URLSearchParams(location.search);
     if (params.get('team') && D.teams[params.get('team')]) { S.team = params.get('team'); controls.querySelector('select').value = S.team; fillPlayers(); }
+    if (params.get('opp') && D.teams[params.get('opp')]) { S.opp = params.get('opp'); controls.querySelectorAll('select')[2].value = S.opp; }
     if (params.get('player') && D.players[params.get('player')]) { S.player = params.get('player'); if (!S.team) { S.team = ''; } fillPlayers(); }
 
     let openSpecial = null;
     function draw() {
       const P = PG.filter(fp), T = TG.filter(ft);
-      const who = S.player ? pName(S.player) : S.team ? tFull(S.team) : `the ${D.league}`;
+      const who = (S.player ? pName(S.player) : S.team ? tFull(S.team) : `the ${D.league}`) + (S.opp ? ` against ${tFull(S.opp)}` : '');
       const sec = (title, sub, body) => el('section', { class: 'card rc-sec' }, el('h2', {}, title), sub ? el('p', { class: 'muted small' }, sub) : null, body);
       const blocks = [];
       // 1. special games
@@ -132,7 +139,7 @@
           el('span', { class: 'rc-when muted small' }, `${fmtD(x.s.a.g.date)} – ${fmtD(x.s.b.g.date)}${x.s.now === x.s.n ? ' · still going' : x.s.now ? ` · now ${x.s.now}` : ''}`))))) : null;
       };
       const pNameLink = (id) => el('span', {}, el('a', { href: D.players[id]?.[1] || '#' }, pName(id)), S.team ? '' : el('span', { class: 'muted' }, ` ${tName(PG.find((o) => o.id === id)?.team)}`));
-      blocks.push(sec('Streaks', 'Longest runs of consecutive games this season (games the player played; the Where and Result filters do not apply here). "Still going" = the streak is alive.',
+      blocks.push(sec('Streaks', 'Longest runs of consecutive games this season (games the player played; the Against, Where and Result filters do not apply here). "Still going" = the streak is alive.',
         el('div', { class: 'rc-grid' }, S.player ? null : T_STREAKS.map(([l, f]) => streakCard(l, tBy, f, (c) => tFull(c))), P_STREAKS.map(([l, f]) => streakCard(l, pBy, f, pNameLink)))));
       // 5. player season line when one player is picked
       if (S.player && P.length) {
