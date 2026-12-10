@@ -16,9 +16,9 @@
   const K = D.keys, ix = Object.fromEntries(K.map((k, i) => [k, i]));
   const f1 = (v) => (v == null || !Number.isFinite(v) ? '–' : v.toFixed(1));
   const pct = (m, a) => (a > 0 ? 100 * m / a : null);
-  const S = { filter: 'all', mode: 'total', sort: 'min', dir: -1 };
+  const S = { filter: 'all', mode: 'total', sort: 'min', dir: -1, pick: null, open: false };
   const FILTERS = [['all', 'All games'], ['home', 'Home'], ['away', 'Away'], ['wins', 'Wins'], ['losses', 'Losses']];
-  const keep = (g) => S.filter === 'all' || (S.filter === 'home' && g.h) || (S.filter === 'away' && !g.h) || (S.filter === 'wins' && g.w) || (S.filter === 'losses' && !g.w);
+  const keep = (g, i) => S.pick ? S.pick.has(i) : S.filter === 'all' || (S.filter === 'home' && g.h) || (S.filter === 'away' && !g.h) || (S.filter === 'wins' && g.w) || (S.filter === 'losses' && !g.w);
 
   // [key, label, kind]  kind: c = count (per-mode), p = percentage, i = integer, m = minutes, s = signed
   const COLS = [['gp', 'GP', 'i'], ['gs', 'GS', 'i'], ['min', 'MIN', 'm'], ['pts', 'PTS', 'c'],
@@ -28,7 +28,7 @@
     ['blk', 'BLK', 'c'], ['blka', 'BLKA', 'c'], ['pf', 'PF', 'c'], ['fd', 'FD', 'c'], ['pm', '+/-', 's'], ['pir', 'PIR', 'c']];
 
   function aggregate() {
-    const by = new Map(), games = D.games.filter(keep);
+    const by = new Map(), games = D.games.filter((g, i) => keep(g, i));
     const team = { gp: games.length, gs: 0, min: 0, pm: 0, s: new Array(K.length).fill(0) };
     for (const g of games) {
       team.min += g.min; team.pm += g.pm; g.team.forEach((v, i) => { team.s[i] += v; });
@@ -68,9 +68,33 @@
     return g;
   };
   const body = el('div');
+  // choose specific games
+  const order = D.games.map((g, i) => i).sort((a, b) => String(D.games[b].d).localeCompare(String(D.games[a].d)));
+  const fmtD = (d) => { const t = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(t) ? String(d || '') : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  const pickBox = el('div', { class: 'lu-games' });
+  let filterPills;
+  const setPick = (list) => { S.pick = list === null ? null : new Set(list); if (S.pick) filterPills.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); fillPick(); draw(); };
+  function fillPick() {
+    const n = S.pick ? S.pick.size : D.games.filter((g, i) => keep(g, i)).length;
+    pickBox.replaceChildren(
+      el('div', { class: 'lu-sub' }, el('strong', {}, 'Choose games'), el('span', { class: 'muted small' }, ` ${n} of ${D.games.length} games`),
+        el('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.open = !S.open; fillPick(); } }, S.open ? 'Hide games' : 'Pick games')),
+      S.open ? el('div', {},
+        el('div', { class: 'lu-quick' }, [['All', () => setPick(order)], ['None', () => setPick([])], ['Last 3', () => setPick(order.slice(0, 3))], ['Last 5', () => setPick(order.slice(0, 5))], ['Last 10', () => setPick(order.slice(0, 10))],
+          ['Wins', () => setPick(order.filter((i) => D.games[i].w))], ['Losses', () => setPick(order.filter((i) => !D.games[i].w))], ['Home', () => setPick(order.filter((i) => D.games[i].h))], ['Away', () => setPick(order.filter((i) => !D.games[i].h))]]
+          .map(([l, f]) => el('button', { type: 'button', class: 'btn ghost small', onclick: f }, l))),
+        el('div', { class: 'lu-glist' }, order.map((i) => {
+          const g = D.games[i], on = keep(g, i), sc = g.f != null ? `${g.f}–${g.a}` : (g.pm > 0 ? '+' : '') + g.pm;
+          return el('label', { class: 'lu-g' + (on ? ' on' : '') }, el('input', { type: 'checkbox', checked: on, onchange: (e) => {
+            const cur = S.pick ? new Set(S.pick) : new Set(order.filter((j) => keep(D.games[j], j))); if (e.target.checked) cur.add(i); else cur.delete(i); setPick([...cur]);
+          } }), el('span', { class: 'lu-gd' }, fmtD(g.d)), el('span', {}, `${g.h ? 'vs' : 'at'} ${g.on || g.o}`), el('span', { class: g.w ? 'pos' : 'neg' }, `${g.w ? 'W' : 'L'} ${sc}`));
+        }))) : '');
+  }
+  filterPills = pill(FILTERS, S.filter, (k) => { S.filter = k; S.pick = null; fillPick(); }, 'Games');
   root.replaceChildren(el('div', { class: 'tb-controls' },
-    pill(FILTERS, S.filter, (k) => { S.filter = k; }, 'Games'),
-    pill([['total', 'Totals'], ['game', 'Per game']], S.mode, (k) => { S.mode = k; }, 'Per mode')), body);
+    filterPills,
+    pill([['total', 'Totals'], ['game', 'Per game']], S.mode, (k) => { S.mode = k; }, 'Per mode')), pickBox, body);
+  fillPick();
 
   function draw() {
     const { rows, team, games } = aggregate();

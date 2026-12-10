@@ -1479,7 +1479,7 @@ ${R.map(({ q, oo, imp }) => `<tr><td><a href="${playerHref(q.id)}">${esc(q.name)
     players: Object.fromEntries(players.filter((q) => list.some((g) => (g.isHome ? games.find((x) => x.gameCode === g.gameCode).home : games.find((x) => x.gameCode === g.gameCode).away).players.some((pl) => pl.id === q.id))).map((q) => [q.id, [q.name, playerHref(q.id)]])),
     games: list.map((g) => {
       const gm = games.find((x) => x.gameCode === g.gameCode), me = g.isHome ? gm.home : gm.away;
-      return { h: g.isHome ? 1 : 0, w: g.win ? 1 : 0, d: g.date, o: g.opp.tv,
+      return { h: g.isHome ? 1 : 0, w: g.win ? 1 : 0, d: g.date, o: g.opp.tv, on: titleCase(g.opp.name || '') || g.opp.tv, f: g.for, a: g.against,
         team: BOXK.map((k) => me.totals[k]), min: me.teamMinutes || 200, pm: g.for - g.against,
         p: me.players.filter((pl) => pl.min > 0).map((pl) => [pl.id, pl.starter ? 1 : 0, +pl.min.toFixed(2), pl.pm, ...BOXK.map((k) => pl[k])]) };
     })
