@@ -471,11 +471,11 @@ function quarterBoxHtml(qbJson, mySide) {
     const rows = D.players.filter((p) => p[2] === side).map((p) => ({ p, a: D.box[p[0]]?.[q] })).filter((r) => r.a && (r.a[X.secs] > 0 || r.a.some((v) => v))).map((r) => ({ ...r, l: lineOf(r.a) })).sort((x, y) => y.l.secs - x.l.secs);
     const t = D.team[side]?.[q]; const tl = t ? lineOf(t) : null;
     return `<h4>${esc(D[side][1])} — ${lab(q)}</h4><div class="scroll"><table class="rtab boxfull qbx"><thead><tr><th>Player</th>${BOXH.map((h) => `<th class="num">${h}</th>`).join('')}</tr></thead><tbody>
-${rows.map(({ p, l }) => `<tr><td>${esc(p[1])}</td>${rboxCells(l, mm(l.secs)).map((c) => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</tbody>${tl ? `<tfoot><tr><th>Team</th>${rboxCells({ ...tl, pm: tl.pm }, mm(tl.secs)).map((c) => `<td class="num">${c}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
+${rows.map(({ p, l }) => `<tr><td>${esc(p[1])}</td>${rboxCells(l, mm(l.secs)).map((c) => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</tbody>${tl ? `<tfoot><tr><th>Team</th>${rboxCells({ ...tl, pm: tl.pm }, mm(tl.secs * 5)).map((c) => `<td class="num">${c}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
   };
   const o = mySide === 'H' ? 'A' : 'H';
   return Array.from({ length: D.periods }, (_, i) => i + 1).map((q) => `<div class="qbx-q"><h3>${lab(q)}</h3>${table(mySide, q)}${table(o, q)}</div>`).join('') +
-    `<p class="muted small">From the official play-by-play; every player's quarters add up to his line in the final box score${D.ok ? '' : ' (small differences remain in this game)'}. Team minutes = time on the clock × 5.</p>`;
+    `<p class="muted small">From the official play-by-play; every player's quarters add up to his line in the final box score${D.ok ? '' : ' (small differences remain in this game)'}. Team minutes = the quarter's clock time × 5 players.</p>`;
 }
 function recordNotesHtml(g, me, op) {
   const tn = teamNotes(g, me.code, games), pn = playerNotes(g, me.code, games), on = playerNotes(g, op.code, games).filter((x) => x.good && x.w >= 3).slice(0, 5);
