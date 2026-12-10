@@ -2896,3 +2896,37 @@ html.dark .rk-table tbody tr.rk-hap:hover td{background:#26272c}
 .lu-gd { color: var(--muted); }
 html.dark .lu-chip { border-color: #2c2e34; background: #17181c; color: #e8e9ec; }
 html.dark .lu-g.on { background: rgba(255,255,255,.05); }
+
+/* records page */
+.rc-controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.rc-f { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
+.rc-f select { min-height: 40px; }
+.rc-sec h2 { margin-bottom: 4px; }
+.rc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.rc-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1px solid #e3e5ea; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.rc-tile b { font: 400 28px/1 var(--display, Anton, sans-serif); color: var(--red, #d7102a); }
+.rc-tile span { font-size: 12.5px; color: var(--muted); }
+.rc-tile[disabled] { opacity: .45; cursor: default; }
+.rc-tile.on { border-color: var(--red, #d7102a); box-shadow: 0 0 0 2px rgba(215,16,42,.15); }
+.rc-tiles.static .rc-tile { cursor: default; }
+.rc-open { margin-top: 14px; }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 10px; }
+.rc-card { border: 1px solid #eceef2; border-radius: 12px; padding: 10px 12px; }
+.rc-card h3 { font-size: 14px; margin: 0 0 6px; }
+.rc-list { list-style: none; margin: 0; padding: 0; }
+.rc-list li { display: grid; grid-template-columns: 20px auto 1fr; grid-template-areas: 'n v who' 'n v when'; column-gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid #f1f2f5; font-size: 13.5px; }
+.rc-list li:first-child { border-top: 0; }
+.rc-n { grid-area: n; color: var(--muted); font-size: 12px; }
+.rc-v { grid-area: v; min-width: 34px; font-variant-numeric: tabular-nums; }
+.rc-who { grid-area: who; }
+.rc-when { grid-area: when; }
+html.dark .rc-tile { background: #17181c; border-color: #2c2e34; }
+html.dark .rc-card { border-color: #2c2e34; }
+html.dark .rc-list li { border-color: #24262b; }
+/* game report: full box scores */
+.report .boxfull { font-size: 12px; }
+.report .boxfull td, .report .boxfull th { padding: 3px 5px; white-space: nowrap; }
+.report .qbx-q { break-inside: avoid; margin-bottom: 10px; }
+.report .qbx-q h3 { margin: 12px 0 2px; }
+.report .qbx-q h4 { margin: 8px 0 2px; font-size: 13px; }
+@media print { .report .r-qbx .qbx-q { break-inside: avoid; } }

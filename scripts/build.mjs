@@ -14,6 +14,7 @@ import { indexPeople, findPerson, ageOn } from '../lib/people.mjs';
 import { buildStints, checkStints, aggregate, rapm, rapmOD, BOX_KEYS, repairPlusMinus } from '../lib/pbp.mjs';
 const APM_LAMBDA = Number(process.env.APM_LAMBDA || 100);
 import { GLOSSARY } from '../lib/glossary.mjs';
+import { teamNotes, playerNotes, playerGames, teamLine, longestStreak } from '../lib/records.mjs';
 import { teamSplits } from '../lib/teamsplits.mjs';
 import { poolRows, poolFromDir } from '../lib/pool.mjs';
 import { playerRates } from '../lib/advanced.mjs';
@@ -447,6 +448,47 @@ function hapSeason() {
 }
 const per4 = (plays) => Math.max(4, ...plays.map((p) => p[0]));
 const zAggG = (L) => { const o = Object.fromEntries(ZONES.map(([k]) => [k, { a: 0, m: 0, pts: 0 }])); for (const s of L) { const k = groupOf(s.z); if (!o[k]) continue; o[k].a++; if (s.made) { o[k].m++; o[k].pts += s.is3 ? 3 : 2; } } return o; };
+// Full box score table for one side (every stat), and the per-quarter version from the quarter box-score data.
+const BOXH = ['MIN', 'PTS', '2P', '3P', 'FG', 'FG%', 'FT', 'OR', 'DR', 'REB', 'AST', 'STL', 'TOV', 'BLK', 'PF', 'FD', '+/-', 'PIR'];
+const rboxCells = (x, mins) => { const fgm = x.fgm2 + x.fgm3, fga = x.fga2 + x.fga3; return [mins, `<strong>${x.pts}</strong>`, `${x.fgm2}/${x.fga2}`, `${x.fgm3}/${x.fga3}`, `${fgm}/${fga}`, fga ? Math.round(100 * fgm / fga) + '%' : '–', `${x.ftm}/${x.fta}`, x.oreb, x.dreb, x.oreb + x.dreb, x.ast, x.stl, x.tov, x.blk, x.pf, x.fd, x.pm == null ? '' : (x.pm > 0 ? '+' : '') + x.pm, x.pir]; };
+const mmssB = (m) => { const s = Math.round(m * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function fullBoxTable(sideObj, title) {
+  const P = sideObj.players.filter((p) => p.min > 0).sort((a, b) => (b.starter - a.starter) || b.min - a.min), dnp = sideObj.players.filter((p) => !(p.min > 0));
+  const t = { ...sideObj.totals, pm: null };
+  return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab boxfull"><thead><tr><th>Player</th>${BOXH.map((h) => `<th class="num">${h}</th>`).join('')}</tr></thead><tbody>
+${P.map((p) => `<tr><td>${p.starter ? '● ' : ''}${esc(p.name)}</td>${rboxCells(p, mmssB(p.min)).map((c) => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}
+</tbody><tfoot><tr><th>Team</th>${rboxCells(t, Math.round(sideObj.teamMinutes || 200)).map((c) => `<td class="num">${c}</td>`).join('')}</tr></tfoot></table></div>${dnp.length ? `<p class="muted small">Did not play: ${dnp.map((p) => esc(p.name)).join(', ')}.</p>` : ''}`;
+}
+function quarterBoxHtml(qbJson, mySide) {
+  if (!qbJson) return '';
+  const D = JSON.parse(qbJson), X = Object.fromEntries(D.k.map((k, i) => [k, i]));
+  const lab = (q) => (q <= 4 ? 'Q' + q : D.periods > 5 ? 'OT' + (q - 4) : 'OT');
+  const lineOf = (a) => { const v = (k) => a[X[k]]; const fga = v('fga2') + v('fga3'), fgm = v('fgm2') + v('fgm3'), reb = v('oreb') + v('dreb');
+    const pir = v('pts') + reb + v('ast') + v('stl') + v('blk') + v('fd') - (fga - fgm) - (v('fta') - v('ftm')) - v('tov') - v('blka') - v('fl');
+    return { pts: v('pts'), fgm2: v('fgm2'), fga2: v('fga2'), fgm3: v('fgm3'), fga3: v('fga3'), ftm: v('ftm'), fta: v('fta'), oreb: v('oreb'), dreb: v('dreb'), ast: v('ast'), stl: v('stl'), tov: v('tov'), blk: v('blk'), pf: v('fl'), fd: v('fd'), pm: v('pm'), pir, secs: v('secs') }; };
+  const mm = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+  const table = (side, q) => {
+    const rows = D.players.filter((p) => p[2] === side).map((p) => ({ p, a: D.box[p[0]]?.[q] })).filter((r) => r.a && (r.a[X.secs] > 0 || r.a.some((v) => v))).map((r) => ({ ...r, l: lineOf(r.a) })).sort((x, y) => y.l.secs - x.l.secs);
+    const t = D.team[side]?.[q]; const tl = t ? lineOf(t) : null;
+    return `<h4>${esc(D[side][1])} — ${lab(q)}</h4><div class="scroll"><table class="rtab boxfull qbx"><thead><tr><th>Player</th>${BOXH.map((h) => `<th class="num">${h}</th>`).join('')}</tr></thead><tbody>
+${rows.map(({ p, l }) => `<tr><td>${esc(p[1])}</td>${rboxCells(l, mm(l.secs)).map((c) => `<td class="num">${c}</td>`).join('')}</tr>`).join('')}</tbody>${tl ? `<tfoot><tr><th>Team</th>${rboxCells({ ...tl, pm: tl.pm }, mm(tl.secs)).map((c) => `<td class="num">${c}</td>`).join('')}</tr></tfoot>` : ''}</table></div>`;
+  };
+  const o = mySide === 'H' ? 'A' : 'H';
+  return Array.from({ length: D.periods }, (_, i) => i + 1).map((q) => `<div class="qbx-q"><h3>${lab(q)}</h3>${table(mySide, q)}${table(o, q)}</div>`).join('') +
+    `<p class="muted small">From the official play-by-play; every player's quarters add up to his line in the final box score${D.ok ? '' : ' (small differences remain in this game)'}. Team minutes = time on the clock × 5.</p>`;
+}
+function recordNotesHtml(g, me, op) {
+  const tn = teamNotes(g, me.code, games), pn = playerNotes(g, me.code, games), on = playerNotes(g, op.code, games).filter((x) => x.good && x.w >= 3).slice(0, 5);
+  const li = (L) => L.map((x) => `<li>${x.name ? `<strong>${esc(x.name)}</strong>: ` : ''}${esc(x.text)}</li>`).join('');
+  const gt = tn.filter((x) => x.good), bt = tn.filter((x) => !x.good), gp = pn.filter((x) => x.good), bp = pn.filter((x) => !x.good);
+  if (!tn.length && !pn.length && !on.length) return '<p class="muted">Nothing in this game ranked among the top 3 or bottom 3 of the season.</p>';
+  return `<div class="r-two"><div><h3 class="pos">Team — among our best this season</h3>${gt.length ? `<ul class="ud">${li(gt)}</ul>` : '<p class="muted">Nothing in our top 3.</p>'}
+<h3 class="neg">Team — among our worst this season</h3>${bt.length ? `<ul class="ud">${li(bt)}</ul>` : '<p class="muted">Nothing in our bottom 3.</p>'}</div>
+<div><h3 class="pos">Players — highs</h3>${gp.length ? `<ul class="ud">${li(gp)}</ul>` : '<p class="muted">No season highs.</p>'}
+${bp.length ? `<h3 class="neg">Players — lows</h3><ul class="ud">${li(bp)}</ul>` : ''}
+${on.length ? `<h3>${esc(op.tv)} players — highs against us</h3><ul class="ud">${li(on)}</ul>` : ''}</div></div>
+<p class="muted small">Ranked against every game this season in this competition up to and including this one: our games for the team lines, every game of the player for "his season high", every player-game of our team for "team", and every team or player in the league for "in the league". Lows are shown for regulars only (5+ games, 15+ minutes a game).</p>`;
+}
 function hapoelGameReport(g, { log, stints, qbJson }) {
   const side = g.home.code === HAP_GAME_CODE ? 'H' : 'A', me = side === 'H' ? g.home : g.away, op = side === 'H' ? g.away : g.home;
   const won = me.score > op.score, S = hapSeason(), plays = log?.plays || null;
@@ -653,10 +695,13 @@ ${(() => {
   const hit = ks.filter((x) => { const v = om[x.k]; return x.dir === 'under' ? v <= x.thr : v > x.thr; }).length;
   return `<section class="r-sec">${sec('Keys to the game: did we hit them?')}<p>Hapoel hit <strong>${hit} of ${ks.length}</strong> keys. The keys are the numbers that best separate ${esc(opT)}’s wins from its losses in its other games this season.</p><ul class="ud">${items.join('')}</ul></section>`;
 })()}
-${EXT.filter(([t]) => t === 'In 3 lines').map(([t, h]) => `<section class="r-sec r-three">${sec(t)}${h}</section>`).join('')}<section class="r-sec">${sec('How the points came')}${scoreTable}</section>
+${EXT.filter(([t]) => t === 'In 3 lines').map(([t, h]) => `<section class="r-sec r-three">${sec(t)}${h}</section>`).join('')}<section class="r-sec">${sec('Records and rankings: where this game stands this season')}${recordNotesHtml(g, me, op)}</section>
+<section class="r-sec">${sec('How the points came')}${scoreTable}</section>
 <section class="r-sec">${sec('Quarter by quarter')}${quarters || '<p class="muted">No play-by-play for this game.</p>'}</section>
 <section class="r-sec">${sec('Lineups')}${lineups}</section>
 <section class="r-sec">${sec('Hapoel players')}${plTable}<p class="muted small">● = starter. "vs avg" = PIR in this game minus his average PIR this season.</p></section>
+<section class="r-sec">${sec('Final box score')}${fullBoxTable(me, 'Hapoel Tel Aviv')}${fullBoxTable(op, opT)}<p class="muted small">● = starter. FD = fouls drawn. Team line = the official team totals (they include team rebounds).</p></section>
+${qbJson ? `<section class="r-sec r-qbx">${sec('Box score by quarter')}${quarterBoxHtml(qbJson, side)}</section>` : ''}
 ${EXT.filter(([t]) => t !== 'In 3 lines').map(([t, h]) => `<section class="r-sec">${sec(t)}${h}</section>`).join('\n')}
 <footer class="r-foot">Hapoel Tel Aviv · Official box score and play-by-play (${esc(cfg.leagueName || 'EuroLeague')}), checked before publishing</footer>
 </article>`;
@@ -1302,7 +1347,7 @@ const splitHref = (s) => `team-${safe(s.team)}-split-${s.from}.html`;
 // Hapoel: wins against losses (EuroLeague and Winner League), on the same comparison page.
 const WL_SPECS = HAP_GAME_CODE ? [{ team: HAP_GAME_CODE, wl: true, title: 'Wins vs losses', href: `team-${safe(HAP_GAME_CODE)}-wins-losses.html` }] : [];
 for (const S of [...SPLITS.map((x) => ({ ...x, href: splitHref(x) })), ...WL_SPECS]) {
-  const t = teams.find((x) => x.code === S.team), TN = titleCase(t.name);
+  const t = teams.find((x) => x.code === S.team); if (!t) continue; const TN = titleCase(t.name);
   const all = games.filter((g) => g.home.code === S.team || g.away.code === S.team).sort((a, b) => a.date.localeCompare(b.date) || a.gameCode - b.gameCode);
   const isWin = (g) => (g.home.code === S.team ? g.home.score > g.away.score : g.away.score > g.home.score);
   const A = S.wl ? all.filter(isWin) : all.slice(0, S.from - 1), B = S.wl ? all.filter((g) => !isWin(g)) : all.slice(S.from - 1);
@@ -2068,6 +2113,31 @@ if (PBP) {
   };
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'lineups.json'), JSON.stringify(out));
+}
+// ---- Records: single-game highs, special numbers and streaks for players and teams (filter by team / player) ----
+{
+  const RG = [...games].sort((a, b) => a.date.localeCompare(b.date) || a.gameCode - b.gameCode);
+  const PK = ['min', 'pts', 'reb', 'oreb', 'dreb', 'ast', 'stl', 'blk', 'tov', 'pf', 'fd', 'fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'pir', 'pm'];
+  const TK = ['fgm2', 'fga2', 'fgm3', 'fga3', 'ftm', 'fta', 'oreb', 'dreb', 'ast', 'stl', 'blk', 'tov', 'pf', 'pir'];
+  const pl = {}, tm = {};
+  const pg = [], tg = [];
+  RG.forEach((g, gi) => {
+    for (const [me, op, home] of [[g.home, g.away, 1], [g.away, g.home, 0]]) {
+      tm[me.code] ||= [me.tv, titleCase(me.name)];
+      tg.push([gi, me.code, op.code, home, me.score, op.score, ...TK.map((k) => me.totals[k] ?? 0), me.quarters || null, Math.round(me.teamMinutes || 200)]);
+      for (const p of me.players) {
+        if (!(p.min > 0)) continue;
+        pl[p.id] ||= [p.name, playerHref(p.id)];
+        pg.push([gi, p.id, me.code, p.starter ? 1 : 0, ...PK.map((k) => (k === 'min' ? Math.round(p.min * 10) / 10 : p[k] ?? 0))]);
+      }
+    }
+  });
+  writeFileSync(join(OUT, 'records.json'), JSON.stringify({ pk: PK, tk: TK, players: pl, teams: tm,
+    games: RG.map((g) => [g.gameCode, g.date, g.round || null, gameHref(g.gameCode)]), pg, tg, league: cfg.shortName || cfg.leagueName || 'EuroLeague' }));
+  writePage('records.html', 'Records', `<div id="records-app"><p class="muted">Loading the records…</p></div>`, 'records.html',
+    cover({ kicker: esc(roundLine), title: 'Season records', lede: 'The biggest single-game numbers of the season, special games (30-point nights, triple-doubles, perfect shooting…) and streaks — for every player and team. Pick a team or a player to see only their records; filter home or away, wins or losses.' }),
+    { scripts: `<script src="records.js?v=${assetVersion()}" defer></script>` });
+  copyFileSync('static/records.js', join(OUT, 'records.js'));
 }
 writePage('lineups.html', 'Lineups', `<div id="lineups-app"><p class="muted">Loading…</p></div>`, 'lineups.html',
   cover({ kicker: esc(roundLine), title: 'Lineups', lede: 'Every five-man unit, and every 2-, 3- and 4-man combination, built from the official play-by-play. Pick a team, then choose the players (a pair, three, four or five) and the games you want. Sort any column, and switch between totals, per game, per 40 minutes and per 100 possessions.' }),
