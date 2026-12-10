@@ -152,7 +152,7 @@
               const cur = S.games ? new Set(S.games) : new Set(G.map((y) => y.g)); if (e.target.checked) cur.add(x.g); else cur.delete(x.g);
               S.games = cur.size === G.length ? null : cur; S.page = 0; fillGames(); draw();
             } }), el('span', { class: 'lu-gd' }, fmtD(x.date)), el('span', {}, `${x.home ? 'vs' : 'at'} ${o?.[1] || x.opp}`), el('span', { class: x.won ? 'pos' : 'neg' }, `${x.won ? 'W' : 'L'} ${x.us}–${x.them}`));
-          }))) : null);
+          }))) : '');
     };
     const setSize = (n) => { S.size = n; sizeTabs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', [5, 4, 3, 2][i] === n ? 'true' : 'false')); };
     const sizeTabs = el('div', { class: 'tabs', role: 'group', 'aria-label': 'Lineup size' }, [5, 4, 3, 2].map((n) => el('button', { type: 'button', 'aria-pressed': n === S.size ? 'true' : 'false', onclick: (e) => {
