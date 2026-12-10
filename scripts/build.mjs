@@ -2062,7 +2062,7 @@ if (PBP) {
     keys: K,
     players: Object.fromEntries(players.filter((q) => usedIds.has(q.id)).map((q) => [q.id, [q.name, q.tv, playerHref(q.id)]])),
     teams: Object.fromEntries(teams.map((t) => [t.code, [t.tv, titleCase(t.name), crests.get(t.code) || null, teamHref(t.code)]])),
-    games: Object.fromEntries(pbpOk.map(({ game }) => [game.gameCode, [game.date, game.round]])),
+    games: Object.fromEntries(pbpOk.map(({ game }) => [game.gameCode, [game.date, game.round, game.home.code, game.away.code, game.home.score, game.away.score]])),
     rows: [...rows.values()].map((r) => [r.code, r.ids.join(','), r.g, r.isHome, r.won, r.secs, ...K.map((k) => r.me[k]), ...K.map((k) => r.op[k])]),
     note: `${pbpOk.length} of ${rawPbp.size} games`
   };
@@ -2070,7 +2070,7 @@ if (PBP) {
   writeFileSync(join(OUT, 'lineups.json'), JSON.stringify(out));
 }
 writePage('lineups.html', 'Lineups', `<div id="lineups-app"><p class="muted">Loading…</p></div>`, 'lineups.html',
-  cover({ kicker: esc(roundLine), title: 'Lineups', lede: 'Every five-man unit, and every 2-, 3- and 4-man combination, built from the official play-by-play. Filter, sort any column, and switch between totals, per game, per 40 minutes and per 100 possessions.' }),
+  cover({ kicker: esc(roundLine), title: 'Lineups', lede: 'Every five-man unit, and every 2-, 3- and 4-man combination, built from the official play-by-play. Pick a team, then choose the players (a pair, three, four or five) and the games you want. Sort any column, and switch between totals, per game, per 40 minutes and per 100 possessions.' }),
   { scripts: `<script src="lineups.js?v=${assetVersion()}" defer></script>` });
 
 // Hapoel's next game in the other competition, so "Live — our game" always opens the right one.

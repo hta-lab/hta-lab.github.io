@@ -2880,3 +2880,19 @@ html.dark .rk-table tbody tr.rk-hap:hover td{background:#26272c}
 
 .bs-watch{font-size:22px;font-weight:900;text-align:center;background:#ffcf4a;color:#111;border-radius:14px;padding:6px 10px;margin:8px 0}.bs-five{white-space:nowrap;flex:none;font:700 13px Inter,sans-serif;text-transform:none;margin-left:6px;padding:2px 8px;border-radius:999px;background:#1d1d21}
 @media (min-width:900px) and (orientation:landscape){.bench-screen{font-size:19px}.bs-on td{font-size:24px}}
+
+/* lineups: choose players and games */
+.lu-picks:empty, .lu-games:empty { display: none; }
+.lu-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.lu-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lu-chip { font: 600 13px var(--body); border: 1px solid #d5d8de; background: #fff; color: var(--ink); border-radius: 999px; padding: 7px 12px; min-height: 36px; cursor: pointer; }
+.lu-chip small { color: var(--muted); font-weight: 500; }
+.lu-chip[aria-pressed="true"] { background: var(--red, #d7102a); border-color: var(--red, #d7102a); color: #fff; }
+.lu-chip[aria-pressed="true"] small { color: rgba(255,255,255,.8); }
+.lu-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.lu-glist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; max-height: 320px; overflow: auto; }
+.lu-g { display: grid; grid-template-columns: 20px 56px 1fr auto; align-items: center; gap: 6px; font: 500 13px var(--body); padding: 4px 6px; border-radius: 8px; cursor: pointer; opacity: .55; }
+.lu-g.on { opacity: 1; background: rgba(0,0,0,.03); }
+.lu-gd { color: var(--muted); }
+html.dark .lu-chip { border-color: #2c2e34; background: #17181c; color: #e8e9ec; }
+html.dark .lu-g.on { background: rgba(255,255,255,.05); }

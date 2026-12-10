@@ -27,7 +27,7 @@
     const params = new URLSearchParams(location.search);
     const preset = root.dataset.team && D.teams[root.dataset.team] ? root.dataset.team : (D.teams[params.get('team')] ? params.get('team') : '');
     const locked = root.dataset.lock === '1' && !!preset;
-    const S = { team: preset, player: '', size: 5, outcome: '', loc: '', from: '', to: '', minMin: 0, minPoss: root.dataset.minPoss != null ? Number(root.dataset.minPoss) || 0 : 15, mode: 'total', sort: 'min', dir: -1, page: 0 };
+    const S = { team: preset, player: '', picks: new Set(), games: null, gamesOpen: false, size: 5, outcome: '', loc: '', from: '', to: '', minMin: 0, minPoss: root.dataset.minPoss != null ? Number(root.dataset.minPoss) || 0 : 15, mode: 'total', sort: 'min', dir: -1, page: 0 };
     const PER = 50;
 
     // Columns: [key, label, kind]  kind: c = count (scaled by per mode), p = percentage / rating, s = signed count, i = integer, r = rating
@@ -49,10 +49,13 @@
         if (S.loc === 'H' && !isHome) continue; if (S.loc === 'A' && isHome) continue;
         const date = D.games[g]?.[0] || '';
         if (S.from && date < S.from) continue; if (S.to && date > S.to) continue;
+        if (S.team && S.games && !S.games.has(g)) continue;
         const ids = idsStr.split(',');
         if (S.player && !ids.includes(S.player)) continue;
+        if (S.picks.size && ![...S.picks].every((id) => ids.includes(id))) continue;
         for (const c of combos(ids, S.size)) {
           if (S.player && !c.includes(S.player)) continue;
+          if (S.picks.size && ![...S.picks].every((id) => c.includes(id))) continue;
           const key = code + '|' + c.join(',');
           let G = groups.get(key);
           if (!G) { G = { code, ids: c, games: new Set(), wins: new Set(), secs: 0, me: new Array(NK).fill(0), op: new Array(NK).fill(0) }; groups.set(key, G); }
@@ -107,8 +110,53 @@
       if (S.player && !list.some(([id]) => id === S.player)) S.player = '';
       playerSel.value = S.player;
     };
+
+    // ---- choose players (team chosen): lineups must include every ticked player ----
+    const secsOf = new Map(); for (const r of D.rows) for (const id of r[1].split(',')) { const k = r[0] + '|' + id; secsOf.set(k, (secsOf.get(k) || 0) + r[5]); }
+    const pickBox = el('div', { class: 'lu-picks' });
+    const fillPicks = () => {
+      if (!S.team) { pickBox.replaceChildren(); return; }
+      const list = Object.entries(D.players).filter(([id, p]) => p[1] === D.teams[S.team][0] && secsOf.has(S.team + '|' + id)).sort((a, b) => (secsOf.get(S.team + '|' + b[0]) || 0) - (secsOf.get(S.team + '|' + a[0]) || 0));
+      for (const id of [...S.picks]) if (!list.some(([x]) => x === id)) S.picks.delete(id);
+      pickBox.replaceChildren(
+        el('div', { class: 'lu-sub' }, el('strong', {}, 'Choose players'), el('span', { class: 'muted small' }, S.picks.size ? ` Only ${S.size === 2 ? 'pairs' : S.size + '-man units'} with ${[...S.picks].map((id) => (D.players[id]?.[0] || id).split(' ').slice(-1)[0]).join(' + ')}` : ' Tick up to 5 players: you get only the units that include all of them.'),
+          S.picks.size ? el('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.picks.clear(); S.page = 0; fillPicks(); draw(); } }, 'Clear players') : null),
+        el('div', { class: 'lu-chips' }, list.map(([id, p]) => el('button', { type: 'button', class: 'lu-chip', 'aria-pressed': S.picks.has(id) ? 'true' : 'false', onclick: () => {
+          if (S.picks.has(id)) S.picks.delete(id); else if (S.picks.size < 5) S.picks.add(id);
+          if (S.picks.size > S.size) setSize(S.picks.size);
+          S.page = 0; fillPicks(); draw();
+        } }, p[0], el('small', {}, ` ${Math.round((secsOf.get(S.team + '|' + id) || 0) / 60)} min`)))));
+    };
+
+    // ---- choose games (team chosen) ----
+    const gameBox = el('div', { class: 'lu-games' });
+    const teamGames = () => {
+      const tv = D.teams[S.team]?.[0];
+      return Object.entries(D.games).filter(([, x]) => x[2] === S.team || x[3] === S.team).sort((a, b) => String(b[1][0]).localeCompare(String(a[1][0])))
+        .map(([g, x]) => { const home = x[2] === S.team, opp = home ? x[3] : x[2], us = home ? x[4] : x[5], them = home ? x[5] : x[4]; return { g, date: x[0], round: x[1], home, opp, us, them, won: us > them, tv }; });
+    };
+    const fmtD = (d) => { const t = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(t) ? String(d || '') : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+    const fillGames = () => {
+      if (!S.team) { gameBox.replaceChildren(); return; }
+      const G = teamGames(), n = S.games ? G.filter((x) => S.games.has(x.g)).length : G.length;
+      const setG = (list) => { S.games = list === null ? null : new Set(list.map((x) => x.g)); S.page = 0; fillGames(); draw(); };
+      gameBox.replaceChildren(
+        el('div', { class: 'lu-sub' }, el('strong', {}, 'Choose games'), el('span', { class: 'muted small' }, ` ${S.games ? `${n} of ${G.length} games` : `All ${G.length} games`}`),
+          el('button', { type: 'button', class: 'btn ghost small', onclick: () => { S.gamesOpen = !S.gamesOpen; fillGames(); } }, S.gamesOpen ? 'Hide games' : 'Pick games')),
+        S.gamesOpen ? el('div', {},
+          el('div', { class: 'lu-quick' }, [['All', () => setG(null)], ['None', () => setG([])], ['Last 3', () => setG(G.slice(0, 3))], ['Last 5', () => setG(G.slice(0, 5))], ['Last 10', () => setG(G.slice(0, 10))], ['Wins', () => setG(G.filter((x) => x.won))], ['Losses', () => setG(G.filter((x) => !x.won))], ['Home', () => setG(G.filter((x) => x.home))], ['Away', () => setG(G.filter((x) => !x.home))]]
+            .map(([l, f]) => el('button', { type: 'button', class: 'btn ghost small', onclick: f }, l))),
+          el('div', { class: 'lu-glist' }, G.map((x) => {
+            const on = !S.games || S.games.has(x.g), o = D.teams[x.opp];
+            return el('label', { class: 'lu-g' + (on ? ' on' : '') }, el('input', { type: 'checkbox', checked: on, onchange: (e) => {
+              const cur = S.games ? new Set(S.games) : new Set(G.map((y) => y.g)); if (e.target.checked) cur.add(x.g); else cur.delete(x.g);
+              S.games = cur.size === G.length ? null : cur; S.page = 0; fillGames(); draw();
+            } }), el('span', { class: 'lu-gd' }, fmtD(x.date)), el('span', {}, `${x.home ? 'vs' : 'at'} ${o?.[1] || x.opp}`), el('span', { class: x.won ? 'pos' : 'neg' }, `${x.won ? 'W' : 'L'} ${x.us}–${x.them}`));
+          }))) : null);
+    };
+    const setSize = (n) => { S.size = n; sizeTabs.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', [5, 4, 3, 2][i] === n ? 'true' : 'false')); };
     const sizeTabs = el('div', { class: 'tabs', role: 'group', 'aria-label': 'Lineup size' }, [5, 4, 3, 2].map((n) => el('button', { type: 'button', 'aria-pressed': n === S.size ? 'true' : 'false', onclick: (e) => {
-      S.size = n; S.page = 0; sizeTabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget)); draw();
+      if (n < S.picks.size) return; S.size = n; S.page = 0; sizeTabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget)); fillPicks(); draw();
     } }, n === 5 ? '5-man' : `${n}-man`)));
     const modeTabs = el('div', { class: 'tabs', role: 'group', 'aria-label': 'Per mode' }, [['total', 'Totals'], ['game', 'Per game'], ['40', 'Per 40 min'], ['100', 'Per 100 poss']].map(([m, l]) => el('button', { type: 'button', 'aria-pressed': m === S.mode ? 'true' : 'false', onclick: (e) => {
       S.mode = m; modeTabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.currentTarget)); draw();
@@ -118,7 +166,7 @@
     const filters = el('div', { class: 'card lu-filters' },
       el('div', { class: 'lu-row' }, sizeTabs, modeTabs),
       el('div', { class: 'lu-grid' },
-        locked ? null : mkSel(teamOpts, S.team, (e) => { S.team = e.target.value; S.page = 0; fillPlayers(); draw(); }, 'Team'),
+        locked ? null : mkSel(teamOpts, S.team, (e) => { S.team = e.target.value; S.page = 0; S.picks.clear(); S.games = null; fillPlayers(); fillPicks(); fillGames(); playerSel.hidden = !!S.team; draw(); }, 'Team'),
         playerSel,
         mkSel([['', 'Wins and losses'], ['W', 'Wins only'], ['L', 'Losses only']], '', (e) => { S.outcome = e.target.value; S.page = 0; draw(); }, 'Outcome'),
         mkSel([['', 'Home and away'], ['H', 'Home only'], ['A', 'Away only']], '', (e) => { S.loc = e.target.value; S.page = 0; draw(); }, 'Location'),
@@ -126,8 +174,9 @@
         date((e) => { S.to = e.target.value; S.page = 0; draw(); }, 'To'),
         num(S.minMin, (e) => { S.minMin = Number(e.target.value) || 0; S.page = 0; draw(); }, 'Min. minutes'),
         num(S.minPoss, (e) => { S.minPoss = Number(e.target.value) || 0; S.page = 0; draw(); }, 'Min. possessions')),
+      pickBox, gameBox,
       el('p', { class: 'muted small' }, `Built from ${D.note} whose play-by-play matches the official box score exactly.`));
-    fillPlayers();
+    fillPlayers(); fillPicks(); fillGames(); playerSel.hidden = !!S.team;
     const results = el('div', { class: 'card' });
     root.replaceChildren(filters, results);
 
