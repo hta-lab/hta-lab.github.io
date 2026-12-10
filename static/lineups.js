@@ -49,7 +49,7 @@
         if (S.loc === 'H' && !isHome) continue; if (S.loc === 'A' && isHome) continue;
         const date = D.games[g]?.[0] || '';
         if (S.from && date < S.from) continue; if (S.to && date > S.to) continue;
-        if (S.team && S.games && !S.games.has(g)) continue;
+        if (S.team && S.games && !S.games.has(String(g))) continue;
         const ids = idsStr.split(',');
         if (S.player && !ids.includes(S.player)) continue;
         if (S.picks.size && ![...S.picks].every((id) => ids.includes(id))) continue;
