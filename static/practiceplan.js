@@ -9,9 +9,12 @@
   const STATUS = [['A', 'Active'], ['NT', 'National team'], ['ISR', 'With Israel / other duty'], ['R', 'Rehab'], ['O', 'Out']];
   const CATS = ['Set plays', 'Vs X / zone', 'Attack the 4 man', 'Vs switches', 'Spanish', 'Transition', 'BOB (baseline out)', 'SOB (sideline out)', 'Defense rules', 'Other'];
   const TEMPL = [['Warm-up', 10], ['Transition', 15], ['Defense: rules', 15], ['Offense vs coverages', 15], ['5 on 5', 20], ['Their systems', 15], ['BOB / SOB', 10], ['Shooting', 10], ['Free throws', 5], ['Video', 15]];
-  let S = null, ST = null, SEED = { el: null, il: null }, P = null, msg = '', dirty = false, view = 'edit';
-  const roster = () => { const m = new Map(); for (const r of [...(SEED.el?.roster || []), ...(SEED.il?.roster || [])]) m.set(r[0], r); for (const x of set().extra || []) m.set(x, [x]); return [...m.keys()]; };
-  const set = () => ST?.ppset?.main || { id: 'main', nick: {}, extra: [], calls: {} };
+  let S = null, ST = null, SEED = { el: null, il: null }, P = null, msg = '', dirty = false, view = 'edit', rEdit = false;
+  const allNames = () => { const m = new Map(); for (const r of [...(SEED.el?.roster || []), ...(SEED.il?.roster || [])]) m.set(r[0], r); for (const x of set().extra || []) m.set(x, [x]); return [...m.keys()]; };
+  // players the staff removed from the list (left the club, not with the team) stay hidden for every plan until brought back
+  const removed = () => allNames().filter((n) => (set().hide || []).includes(n));
+  const roster = () => allNames().filter((n) => !(set().hide || []).includes(n));
+  const set = () => ST?.ppset?.main || { id: 'main', nick: {}, extra: [], hide: [], calls: {} };
   const nick = (n) => set().nick?.[n] || n.split(' ').slice(-1)[0];
   const games = () => [...(SEED.el?.games || []).map((g) => ({ ...g, comp: 'EuroLeague', k: 'el:' + g.c })), ...(SEED.il?.games || []).map((g) => ({ ...g, comp: 'Winner League', k: 'il:' + g.c }))].sort((a, b) => a.date.localeCompare(b.date));
   const blank = () => { const g = games()[0]; return { id: uid('P'), date: today(), start: '10:30', subject: '', opp: g?.k || '', teaching: '', roster: Object.fromEntries(roster().map((n) => [n, 'A'])), blocks: [{ id: uid('b'), title: 'Warm-up', min: 10, notes: '', calls: [], tm: null }], sections: [], use: {}, match: [], notes: '' }; };
@@ -25,9 +28,9 @@
   const tChip = (b, k, extra = '') => { const c = tcOf(b, k); return `<span class="pp-tchip" style="background:${c[2]};color:${c[3]}${c[0] === 'white' ? ';box-shadow:inset 0 0 0 1.5px #15171C' : ''}"${extra}>${c[1]}</span>`; };
   const hasTeams = (b) => teamsOf(b).some((t) => t.p.length || t.s.length);
   const mins = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }, hhmm = (x) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
-  async function persist(mut, m) { msg = 'Saving…'; paint(); try { ST = await S.save(mut, m); msg = '✓ Saved for the whole staff'; dirty = false; } catch (e) { msg = 'Not saved: ' + e.message; } paint(); }
+  async function persist(mut, m, keep) { const was = dirty; msg = 'Saving…'; paint(); try { ST = await S.save(mut, m); if (keep && was) { dirty = true; msg = '✓ ' + m + ' saved for the whole staff — the practice itself is not saved yet'; } else { msg = '✓ Saved for the whole staff'; dirty = false; } } catch (e) { msg = 'Not saved: ' + e.message; dirty = was; } paint(); }
   const savePlan = () => { const x = { ...P, match: P.match.map((m) => { const y = { ...M(m) }; delete y.open; return y; }), by: WHO || 'Staff', updatedAt: nowIso() }; return persist((pl) => { pl.practice ||= {}; pl.practice[x.id] = x; }, 'Practice plan'); };
-  const saveSet = (fn) => { const x = structuredClone(set()); fn(x); x.updatedAt = nowIso(); return persist((pl) => { pl.ppset ||= {}; pl.ppset.main = x; }, 'Practice settings'); };
+  const saveSet = (fn) => { const x = structuredClone(set()); fn(x); x.updatedAt = nowIso(); return persist((pl) => { pl.ppset ||= {}; pl.ppset.main = x; }, 'Practice settings', true); };
   const touch = () => { dirty = true; msg = 'Unsaved changes'; };
 
   // ---------- the editable "paper" ----------
@@ -47,7 +50,8 @@
 <div class="pp-meta"><label>Practice date <input type="date" data-f="date" value="${esc(P.date)}"></label><label>Start <input type="time" data-f="start" value="${esc(P.start)}"></label><label class="grow">Subject <input type="text" data-f="subject" value="${esc(P.subject)}" placeholder="e.g. First practice after the break"></label>
 <label>Preparing for <select data-f="opp"><option value="">—</option>${games().map((x) => `<option value="${esc(x.k)}"${x.k === P.opp ? ' selected' : ''}>${esc(x.date)} ${x.home ? 'vs' : '@'} ${esc(x.opp)}</option>`).join('')}</select></label></div>
 <div class="pp-body">
-<section class="pp-sec"><h2>Players <small>tap to change status</small></h2><div class="pp-roster">${roster().map((n) => { const k = P.roster[n] || 'A'; return `<button type="button" class="pp-pl st-${k}" data-cycle="${esc(n)}" data-photo-name="${esc(n)}" title="${esc(n)}"><b>${esc(nick(n))}</b><small>${esc(STATUS.find((s) => s[0] === k)[1])}</small></button>`; }).join('')}<button type="button" class="pp-pl add" data-addpl="1">＋ Player</button></div>
+<section class="pp-sec"><h2>Players <small>${rEdit ? 'tap × to remove a player · add new ones below' : 'tap to change status'}</small><button type="button" class="pp-t no-print pp-redit${rEdit ? ' on' : ''}" data-rosteredit="1">${rEdit ? 'Done ✓' : '✎ Add / remove players'}</button></h2><div class="pp-roster${rEdit ? ' editing' : ''}">${roster().map((n) => { const k = P.roster[n] || 'A'; return rEdit ? `<span class="pp-pl st-${k} ed" data-photo-name="${esc(n)}" title="${esc(n)}"><b>${esc(nick(n))}</b><small>${esc(STATUS.find((s) => s[0] === k)[1])}</small><button type="button" class="pp-plx" data-rmpl="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>` : `<button type="button" class="pp-pl st-${k}" data-cycle="${esc(n)}" data-photo-name="${esc(n)}" title="${esc(n)}"><b>${esc(nick(n))}</b><small>${esc(STATUS.find((s) => s[0] === k)[1])}</small></button>`; }).join('')}${rEdit ? '' : '<button type="button" class="pp-pl add no-print" data-rosteredit="1">＋ Player</button>'}</div>
+${rEdit ? `<div class="pp-radd no-print"><input type="text" data-addplin="1" placeholder="New player’s name (e.g. a young player or a guest) + Enter"><button type="button" class="pp-t" data-addplbtn="1">＋ Add</button></div>${removed().length ? `<p class="pp-line no-print"><strong>Removed:</strong> ${removed().map((n) => `<button type="button" class="pp-mini" data-restorepl="${esc(n)}" title="Bring ${esc(n)} back">↺ ${esc(nick(n))}</button>`).join(' ')}</p>` : ''}<p class="muted small no-print">Removing or adding a player changes the list for every practice plan and for the whole staff. Removed players can be brought back with ↺.</p>` : ''}
 <p class="pp-line nav"><strong>Active (${active.length}):</strong> ${active.map((n) => esc(nick(n))).join(', ') || '–'}${groups.map(([l, L]) => ` · <strong>${esc(l)}:</strong> ${L.map((n) => esc(nick(n))).join(', ')}`).join('')}</p></section>
 <section class="pp-sec"><h2>Teaching focus</h2><textarea data-f="teaching" rows="2" class="pp-red" placeholder="e.g. 2 Side 4, 4 Down (from nose — screen the screener)">${esc(P.teaching)}</textarea></section>
 ${(P.sections || []).map((x, i) => `<section class="pp-sec pp-free"><input class="pp-h" data-sec="${i}" data-sf="h" value="${esc(x.h)}" placeholder="Headline (e.g. Rules W5 man)"><textarea rows="2" class="pp-red" data-sec="${i}" data-sf="t" placeholder="Write anything…">${esc(x.t)}</textarea><div class="pp-tools no-print"><button type="button" class="pp-t" data-secup="${i}">↑</button><button type="button" class="pp-t" data-secdown="${i}">↓</button><button type="button" class="pp-t del" data-secdel="${i}">Delete</button></div></section>`).join('')}
@@ -67,7 +71,7 @@ ${b.pick ? `<div class="pp-pick no-print">${CATS.filter((c) => (lib[c] || []).le
   const chips = (L, side) => L.map((x, k) => `<span class="pp-mc ${side}">${esc(side === 'us' ? nick(x) : x)}<button type="button" class="no-print" data-mrm="${j}:${side}:${k}">×</button></span>`).join('');
   return `<div class="pp-mrow"><div class="pp-mline"><div class="pp-mside">${chips(m.us, 'us') || '<span class="muted small no-print">our player(s)</span>'}</div><b class="pp-vs">vs</b><div class="pp-mside">${chips(m.them, 'them') || '<span class="muted small no-print">their player(s)</span>'}</div>${m.cov.length ? `<div class="pp-mcov">${m.cov.map((c, k) => `<span class="pp-cv">${esc(c)}<button type="button" class="no-print" data-mrm="${j}:cov:${k}">×</button></span>`).join('')}</div>` : ''}<span class="pp-mtools no-print"><button type="button" class="pp-t" data-medit="${j}">${m.open ? 'Done ✓' : 'Edit'}</button><button type="button" class="pp-t del" data-rmmatch="${j}">×</button></span></div>
 ${m.note || m.open ? `<input class="pp-mnote" data-mnote="${j}" value="${esc(m.note)}" placeholder="Note (e.g. no middle drive, show early)">` : ''}
-${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().filter((n) => (P.roster[n] || 'A') === 'A').map((n) => `<button type="button" class="pp-mini${m.us.includes(n) ? ' on' : ''}" data-mtog="${j}:us" data-v="${esc(n)}">${esc(nick(n))}</button>`).join('')}</div>
+${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players <small class="muted">all players, active or not</small></h5>${[...roster().filter((n) => (P.roster[n] || 'A') === 'A'), ...roster().filter((n) => (P.roster[n] || 'A') !== 'A'), ...m.us.filter((n) => !roster().includes(n))].map((n) => { const k = roster().includes(n) ? P.roster[n] || 'A' : null; return `<button type="button" class="pp-mini${m.us.includes(n) ? ' on' : ''}${k && k !== 'A' ? ' na' : ''}" data-mtog="${j}:us" data-v="${esc(n)}"${k && k !== 'A' ? ` title="${esc(STATUS.find((s) => s[0] === k)[1])} at practice"` : ''}>${esc(nick(n))}${k && k !== 'A' ? ` <small>${esc(k)}</small>` : ''}</button>`; }).join('')}<input type="text" placeholder="Other name + Enter" data-mtype="${j}:us"></div>
 <div><h5>Their players</h5>${opp.map((n) => `<button type="button" class="pp-mini${m.them.includes(n) ? ' on' : ''}" data-mtog="${j}:them" data-v="${esc(n)}">${esc(n)}</button>`).join('')}<input type="text" placeholder="Other name + Enter" data-mtype="${j}:them"></div>
 <div><h5>Defensive coverage</h5>${covs().map((c) => `<button type="button" class="pp-mini cv${m.cov.includes(c) ? ' on' : ''}" data-mtog="${j}:cov" data-v="${esc(c)}">${esc(c)}</button>`).join('')}<input type="text" placeholder="Write a coverage + Enter (saved for next time)" data-mtype="${j}:cov"></div></div>` : ''}</div>`; }).join('')}
 <button type="button" class="pp-t no-print" data-addmatch="1">＋ Matchup</button>${g && !P.match.length ? ` <button type="button" class="pp-t no-print" data-fillmatch="1">Start from their main players</button>` : ''}</section>
@@ -93,6 +97,12 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().f
     window.scrollTo(0, y);
   }
   const B = (i) => P.blocks[+i];
+  function addPlayer(v) { const n = String(v || '').trim().replace(/\s+/g, ' '); if (!n) return; const have = allNames().find((x) => x.toLowerCase() === n.toLowerCase()), name = have || n;
+    if (roster().includes(name)) { msg = `${name} is already on the list`; paint(); return; }
+    P.roster[name] = 'A'; touch(); saveSet((x) => { x.hide = (x.hide || []).filter((y) => y !== name); if (!have) x.extra = [...new Set([...(x.extra || []), name])]; }); }
+  function removePlayer(n) { if (!confirm(`Remove ${n} from the players list? (You can bring him back later.)`)) return;
+    delete P.roster[n]; for (const b of P.blocks) if (b.tm) for (const t of b.tm) { t.p = t.p.filter((y) => y !== n); t.s = t.s.filter((y) => y !== n); }
+    touch(); saveSet((x) => { if ((x.extra || []).includes(n)) x.extra = x.extra.filter((y) => y !== n); else x.hide = [...new Set([...(x.hide || []), n])]; }); }
   app.addEventListener('input', (e) => { const d = e.target.dataset; if (!P) return;
     if (d.f) { P[d.f] = e.target.value; touch(); if (d.f === 'start') paintSoon(); }
     else if (d.bf) { B(d.b)[d.bf] = d.bf === 'min' ? Math.max(0, +e.target.value || 0) : e.target.value; touch(); if (d.bf === 'min') paintSoon(); }
@@ -107,7 +117,8 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().f
     if (d.typecall != null) { e.preventDefault(); B(d.typecall).calls.push(v); touch(); paint(); }
     if (d.mtype) { e.preventDefault(); const [j, side] = d.mtype.split(':'), m = P.match[+j]; if (!m[side].includes(v)) m[side].push(v); touch(); if (side === 'cov' && !covs().includes(v)) saveSet((x) => { x.cov = [...new Set([...(x.cov || []), v])]; }); else paint(); return; }
     if (d.usetype) { e.preventDefault(); (P.use[d.usetype] ||= []).push(v); touch(); paint(); return; }
-    if (d.addlib) { e.preventDefault(); saveSet((x) => { x.calls ||= {}; (x.calls[d.addlib] ||= []).push(v); }); } });
+    if (d.addlib) { e.preventDefault(); saveSet((x) => { x.calls ||= {}; (x.calls[d.addlib] ||= []).push(v); }); }
+    if (d.addplin) { e.preventDefault(); addPlayer(v); } });
   app.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (b.id === 'pp-new') { if (dirty && !confirm('Discard unsaved changes?')) return; P = blank(); dirty = true; msg = 'New practice — not saved yet'; paint(); return; }
@@ -123,7 +134,10 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players</h5>${roster().f
     if (b.id === 'pp-savenick') { const N = Object.fromEntries([...app.querySelectorAll('[data-nick]')].map((x) => [x.dataset.nick, x.value.trim()]).filter(([, v]) => v)); saveSet((x) => { x.nick = N; }); return; }
     if (!P) return;
     if (d.cycle) { const k = P.roster[d.cycle] || 'A', i = STATUS.findIndex((s) => s[0] === k); P.roster[d.cycle] = STATUS[(i + 1) % STATUS.length][0]; touch(); paint(); return; }
-    if (d.addpl) { const n = prompt('Player name (e.g. a young player or a guest)'); if (!n?.trim()) return; P.roster[n.trim()] = 'A'; saveSet((x) => { x.extra = [...new Set([...(x.extra || []), n.trim()])]; }); return; }
+    if (d.rosteredit) { rEdit = !rEdit; paint(); if (rEdit) app.querySelector('[data-addplin]')?.focus(); return; }
+    if (d.addplbtn) { addPlayer(app.querySelector('[data-addplin]')?.value); return; }
+    if (d.rmpl) { removePlayer(d.rmpl); return; }
+    if (d.restorepl) { const n = d.restorepl; P.roster[n] = 'A'; touch(); saveSet((x) => { x.hide = (x.hide || []).filter((y) => y !== n); }); return; }
     if (d.addsec) { (P.sections ||= []).push({ id: uid('s'), h: '', t: '' }); touch(); paint(); app.querySelector(`[data-sec="${P.sections.length - 1}"][data-sf="h"]`)?.focus(); return; }
     if (d.secdel != null) { P.sections.splice(+d.secdel, 1); touch(); paint(); return; }
     if (d.secup != null && +d.secup > 0) { const i = +d.secup; [P.sections[i - 1], P.sections[i]] = [P.sections[i], P.sections[i - 1]]; touch(); paint(); return; }
@@ -175,7 +189,7 @@ ${ms.length ? `<h2 class="mh">Matchups</h2><table>${ms.map((m) => `<tr><td><b>${
   }
   // ---- one card per player: his matchups and coverages, the teaching focus, the calls ----
   function playerCards() {
-    const g = games().find((x) => x.k === P.opp), act = roster().filter((n) => (P.roster[n] || 'A') === 'A'), ms = (P.match || []).map(M);
+    const g = games().find((x) => x.k === P.opp), ms = (P.match || []).map(M), act = [...new Set([...roster().filter((n) => (P.roster[n] || 'A') === 'A'), ...ms.flatMap((m) => m.us)])];
     const calls = Object.entries(P.use || {}).filter(([, L]) => L.length);
     openPrint('Player cards', `<div class="grid">${act.map((n) => { const mine = ms.filter((m) => m.us.includes(n));
       return `<div class="card"><div class="ch"><img src="hapoel-crest.png" alt=""><div><b>${esc(nick(n))}</b><span>${esc(n)}</span></div><em>${g ? (g.home ? 'vs ' : '@ ') + esc(g.opp) : esc(P.date || '')}</em></div>
