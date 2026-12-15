@@ -1,0 +1,187 @@
+// HTA LAB — Efficiency tagging. Tag every possession of our games live (offense and defense): the play type,
+// our set (offense), the quarter and the result (miss / points / turnover). Shows points per possession by type,
+// play and quarter. Each tap is kept on this device at once; "Save to the database" adds the game to the staff
+// store (scouting/plan.enc, encrypted with the team password) so every game builds one season database.
+(() => {
+  'use strict';
+  const app = document.getElementById('et-app'); if (!app) return;
+  const S = window.HTAStaff;
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const now = () => new Date().toISOString();
+  const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
+  const BASE = ['Transition points', 'Transition plays', 'P&R Dives', 'P&R Drives', '1 on 1 Drives', 'Isolation pull ups', 'Post up', 'Spot ups', 'After time outs', '2nd chance points', 'Turnovers'];
+  const RES = [['0', 'Miss', 0], ['1', '+1', 1], ['2', '+2', 2], ['3', '+3', 3], ['4', '+4', 4], ['TO', 'Turnover', 0]];
+  const QS = [1, 2, 3, 4, 5], qn = (q) => (q <= 4 ? 'Q' + q : 'OT');
+  const SIDE = { O: 'Offense (our ball)', D: 'Defense (their ball)' };
+
+  let D = { games: [], upcoming: [] }, PLAN = null;
+  let view = get('hta-et-view', 'tag'), gk = get('hta-et-game', ''), side = 'O', q = 1, cat = '', play = '', editCats = false, msg = '', busy = false;
+  let F = { comp: '', side: 'O' };
+  const settings = () => { const st = PLAN?.etag?._settings; const loc = get('hta-et-settings', null); const s = st && (!loc || (st.updatedAt || '') >= (loc.updatedAt || '')) ? st : loc; return { O: s?.O?.length ? s.O : BASE.slice(), D: s?.D?.length ? s.D : BASE.slice(), plays: s?.plays || [], updatedAt: s?.updatedAt || '' }; };
+  const saveSettings = (s) => { s.updatedAt = now(); put('hta-et-settings', s); queueSync(); };
+
+  // ---- games ----
+  const gameList = () => {
+    const out = [];
+    for (const x of D.upcoming || []) out.push({ k: `${x.c}:${x.gc}`, comp: x.comp, date: (x.utc || '').slice(0, 10), opp: x.opp, home: x.home, res: '', up: true });
+    for (const g of (D.games || []).slice().reverse()) out.push({ k: `${g.c}:${g.code}`, comp: g.comp, date: g.date, opp: g.opp, home: g.home, res: g.res, href: g.href });
+    for (const r of Object.values(PLAN?.etag || {})) if (r && r.game && !r.deleted && !out.some((o) => o.k === r.id)) out.push({ ...r.game, k: r.id });
+    for (const r of Object.values(get('hta-et-custom', {}))) if (!out.some((o) => o.k === r.k)) out.push(r);
+    return out;
+  };
+  const gameOf = (k) => gameList().find((g) => g.k === k);
+  const gname = (g) => g ? `${g.date || ''} · ${g.comp || ''} · ${g.home === false ? '@' : 'vs'} ${g.opp}${g.res ? ' · ' + g.res : ''}` : '';
+
+  // ---- tags (local first, merged with the staff database) ----
+  const LK = (k) => 'hta-et-tags:' + k;
+  const local = (k) => get(LK(k), { tags: {}, removed: [] });
+  const merged = (k) => { const a = local(k), b = PLAN?.etag?.[k] || { tags: {}, removed: [] }; const rm = new Set([...(a.removed || []), ...(b.removed || [])]); const t = { ...(b.tags || {}), ...(a.tags || {}) }; for (const id of rm) delete t[id]; return Object.values(t).sort((x, y) => x.at.localeCompare(y.at)); };
+  const dirty = () => get('hta-et-dirty', {});
+  function addTag(r) {
+    if (!gk) { msg = 'Pick the game first.'; return paint(); }
+    if (!cat) { msg = 'Pick the type first.'; return paint(); }
+    const L = local(gk), id = uid();
+    L.tags[id] = { id, at: now(), side, q, cat, play: side === 'O' ? play : '', r: r[0], p: r[2] };
+    put(LK(gk), L); const d = dirty(); d[gk] = 1; put('hta-et-dirty', d);
+    play = ''; msg = ''; paint(); queueSync();
+  }
+  function removeTag(id) { const L = local(gk); delete L.tags[id]; L.removed = [...new Set([...(L.removed || []), id])]; put(LK(gk), L); const d = dirty(); d[gk] = 1; put('hta-et-dirty', d); paint(); queueSync(); }
+
+  // ---- sync to the staff database ----
+  let timer = null, lastSync = '';
+  function queueSync() { clearTimeout(timer); timer = setTimeout(() => sync(false), 60000); }
+  async function sync(manual) {
+    clearTimeout(timer);
+    if (!S) { if (manual) { msg = 'The staff database is not available on this page.'; paint(); } return; }
+    const st = await S.ready().catch(() => null);
+    if (!st || !S.canSave()) { if (manual) { msg = !st ? 'Unlock with the team password below to save to the database.' : 'This device is not connected to save. Connect it once on the Scouting page (Connect this device).'; paint(); } return; }
+    const d = dirty(), keys = Object.keys(d), s = get('hta-et-settings', null);
+    if (!keys.length && !(s && s.updatedAt > (PLAN?.etag?._settings?.updatedAt || ''))) { if (manual) { msg = 'Everything is already saved.'; paint(); } return; }
+    if (busy) return; busy = true; paint();
+    try {
+      await S.save((pl) => {
+        pl.etag ||= {};
+        for (const k of keys) {
+          const L = local(k), old = pl.etag[k] || { id: k, tags: {}, removed: [] }, rm = new Set([...(old.removed || []), ...(L.removed || [])]);
+          const tags = { ...(old.tags || {}), ...(L.tags || {}) }; for (const id of rm) delete tags[id];
+          const g = gameOf(k); pl.etag[k] = { id: k, game: g ? { comp: g.comp, date: g.date, opp: g.opp, home: g.home, res: g.res || '', href: g.href || '' } : old.game, tags, removed: [...rm], updatedAt: now() };
+        }
+        if (s && s.updatedAt > (pl.etag._settings?.updatedAt || '')) pl.etag._settings = s;
+      }, 'Efficiency tags');
+      for (const k of keys) { const L = local(k); L.removed = []; put(LK(k), L); }
+      put('hta-et-dirty', {}); lastSync = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); msg = manual ? 'Saved to the database.' : '';
+    } catch (e) { msg = 'Not saved: ' + e.message + ' — the tags are kept on this device.'; }
+    busy = false; paint();
+  }
+
+  // ---- numbers ----
+  const agg = (tags) => { const n = tags.length, pts = tags.reduce((a, t) => a + (t.p || 0), 0), sc = tags.filter((t) => t.p > 0).length, to = tags.filter((t) => t.r === 'TO').length; return { n, pts, sc, to, ppp: n ? pts / n : null, sp: n ? 100 * sc / n : null }; };
+  const f2 = (v) => (v == null ? '–' : v.toFixed(2)), f0 = (v) => (v == null ? '–' : Math.round(v) + '%');
+  const pppCls = (v) => (v == null ? '' : v >= 1.1 ? 'pos' : v < 0.9 ? 'neg' : '');
+  function catTable(tags, cats, title) {
+    const all = [...new Set([...cats, ...tags.map((t) => t.cat)])];
+    const rows = all.map((c) => { const T = tags.filter((t) => t.cat === c); if (!T.length && !cats.includes(c)) return ''; const a = agg(T);
+      return `<tr><td><strong>${esc(c)}</strong></td>${QS.slice(0, 4).map((qq) => { const x = agg(T.filter((t) => t.q === qq)); return `<td class="num">${x.n ? `${x.pts}<span class="muted">/${x.n}</span>` : '<span class="muted">–</span>'}</td>`; }).join('')}<td class="num">${a.n ? `${a.pts}/${a.n}` : '–'}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td></tr>`; }).join('');
+    const t = agg(tags);
+    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th class="num">Q1</th><th class="num">Q2</th><th class="num">Q3</th><th class="num">Q4</th><th class="num">Pts/Poss</th><th class="num">PPP</th><th class="num">Scored</th></tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td>${QS.slice(0, 4).map((qq) => { const x = agg(tags.filter((tt) => tt.q === qq)); return `<td class="num">${x.n ? `${x.pts}/${x.n}` : '–'}</td>`; }).join('')}<td class="num">${t.pts}/${t.n}</td><td class="num"><strong class="${pppCls(t.ppp)}">${f2(t.ppp)}</strong></td><td class="num">${f0(t.sp)}</td></tr></tbody></table></div><p class="muted small">Each cell is points / possessions. PPP = points per possession.${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
+  }
+  function playTable(tags) {
+    const P = [...new Set(tags.filter((t) => t.play).map((t) => t.play))]; if (!P.length) return '';
+    const rows = P.map((p) => { const a = agg(tags.filter((t) => t.play === p)); return [p, a]; }).sort((x, y) => y[1].n - x[1].n);
+    return `<h3>Our plays</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Play</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">TO</th></tr></thead><tbody>${rows.map(([p, a]) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${a.to}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO</em></div>`;
+
+  // ---- views ----
+  function tagView() {
+    const G = gameList(), g = gameOf(gk), T = gk ? merged(gk) : [], st = settings(), cats = st[side];
+    const O = T.filter((t) => t.side === 'O'), Dd = T.filter((t) => t.side === 'D');
+    const pend = Object.keys(dirty()).length;
+    const sel = `<label class="et-game"><b>Game</b> <select data-game="1"><option value="">Pick the game…</option>${G.map((x) => `<option value="${esc(x.k)}"${x.k === gk ? ' selected' : ''}>${esc((x.up ? '▶ ' : '') + gname(x))}</option>`).join('')}</select></label> <button type="button" class="btn ghost small" data-newgame="1">＋ Other game</button>`;
+    if (!g) return `<section class="card">${sel}<p class="muted">Pick one of our games (the next games are at the top), or add another game (friendly, cup).</p></section>`;
+    const log = T.slice(-12).reverse().map((t) => `<li><span class="et-q">${qn(t.q)}</span> <span class="et-s et-s${t.side}">${t.side === 'O' ? 'OFF' : 'DEF'}</span> ${esc(t.cat)}${t.play ? ` · <em>${esc(t.play)}</em>` : ''} → <strong>${esc(RES.find((r) => r[0] === t.r)?.[1] || t.r)}</strong> <button type="button" class="et-x" data-del="${esc(t.id)}" title="Remove">✕</button></li>`).join('');
+    return `<section class="card et-live">${sel}
+<div class="et-row"><div class="et-seg">${['O', 'D'].map((s) => `<button type="button" class="${s === side ? 'on' : ''} et-side${s}" data-side="${s}">${s === 'O' ? 'OFFENSE' : 'DEFENSE'}</button>`).join('')}</div>
+<div class="et-seg">${QS.map((n) => `<button type="button" class="${n === q ? 'on' : ''}" data-q="${n}">${qn(n)}</button>`).join('')}</div></div>
+<h3>1 · ${side === 'O' ? 'How we attacked' : 'How they attacked'} <button type="button" class="btn ghost small" data-editcats="1">${editCats ? '✓ Done' : '✎ Edit types'}</button></h3>
+<div class="et-cats">${cats.map((c, i) => `<button type="button" class="et-cat${c === cat ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}${editCats ? ` <span class="et-rm" data-rmcat="${i}">✕</span>` : ''}</button>`).join('')}${editCats ? `<form class="et-add" data-addcat="1"><input name="c" placeholder="New type" maxlength="40"><button class="btn small">Add</button></form>` : ''}</div>
+${side === 'O' ? `<h3>Our play <span class="muted small">(optional)</span></h3><div class="et-cats et-plays">${st.plays.map((p, i) => `<button type="button" class="et-cat${p === play ? ' on' : ''}" data-play="${esc(p)}">${esc(p)}${editCats ? ` <span class="et-rm" data-rmplay="${i}">✕</span>` : ''}</button>`).join('')}<form class="et-add" data-addplay="1"><input name="p" placeholder="Add a play (e.g. Horns Flare)" maxlength="40"><button class="btn small">Add</button></form></div>` : ''}
+<h3>2 · Result</h3><div class="et-res">${RES.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div>
+<p class="muted small">Tag the whole possession: an and-one is +3, two free throws made is +2, a missed shot is Miss. Selected: <strong>${esc(cat || '— pick a type')}</strong>${play ? ' · ' + esc(play) : ''} · ${qn(q)}</p>
+${msg ? `<p class="im-msg">${esc(msg)}</p>` : ''}
+<div class="et-kpis">${box('Our offense — PPP', agg(O))}${box('Our defense — their PPP', agg(Dd))}</div>
+<div class="et-sync"><button type="button" class="btn small" data-sync="1"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : '💾 Save to the database'}</button> <span class="muted small">${pend ? `${pend} game(s) with changes not in the database yet — kept on this device` : 'All saved'}${lastSync ? ' · last save ' + lastSync : ''}. Saves by itself a minute after the last tag when this device is connected.</span></div>
+${log ? `<h3>Last tags</h3><ul class="et-log">${log}</ul>` : ''}</section>
+<section class="card"><h2>${esc(gname(g))}</h2>${catTable(O, st.O, 'Offense — how we scored')}${playTable(O)}${catTable(Dd, st.D, 'Defense — how they scored on us')}
+<p class="no-print"><button type="button" class="btn ghost small" data-csv="game">⬇ Download this game (CSV)</button> <button type="button" class="btn ghost small" onclick="window.print()">🖨 Print</button></p></section>`;
+  }
+  function dbView() {
+    const st = settings(), rows = [];
+    const keys = new Set([...Object.keys(PLAN?.etag || {}).filter((k) => k !== '_settings'), ...Object.keys(dirty())]);
+    for (const k of keys) { const r = PLAN?.etag?.[k]; if (r?.deleted) continue; const g = gameOf(k) || r?.game || { opp: k }; const T = merged(k); if (!T.length) continue; rows.push({ k, g, T }); }
+    rows.sort((a, b) => String(b.g.date || '').localeCompare(String(a.g.date || '')));
+    const comps = [...new Set(rows.map((r) => r.g.comp).filter(Boolean))];
+    const R = rows.filter((r) => !F.comp || r.g.comp === F.comp), all = R.flatMap((r) => r.T.map((t) => ({ ...t, g: r.k })));
+    const T = all.filter((t) => t.side === F.side);
+    const games = R.map((r) => { const o = agg(r.T.filter((t) => t.side === 'O')), d = agg(r.T.filter((t) => t.side === 'D')); return `<tr><td>${esc(r.g.date || '')}</td><td>${esc(r.g.comp || '')}</td><td><a href="#" data-open="${esc(r.k)}">${r.g.home === false ? '@' : 'vs'} ${esc(r.g.opp || '')}</a></td><td>${esc(r.g.res || '')}</td><td class="num">${o.n}</td><td class="num"><strong class="${pppCls(o.ppp)}">${f2(o.ppp)}</strong></td><td class="num">${d.n}</td><td class="num"><strong class="${pppCls(d.ppp == null ? null : 2 - d.ppp)}">${f2(d.ppp)}</strong></td></tr>`; }).join('');
+    return `<section class="card"><h2>Season database</h2><p class="muted small">Every tagged game together. ${rows.length} game(s) tagged.</p>
+<div class="et-row"><label>Competition <select data-fcomp="1"><option value="">All</option>${comps.map((c) => `<option${c === F.comp ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+<div class="et-seg">${['O', 'D'].map((s) => `<button type="button" class="${s === F.side ? 'on' : ''} et-side${s}" data-fside="${s}">${s === 'O' ? 'OFFENSE' : 'DEFENSE'}</button>`).join('')}</div>
+<button type="button" class="btn ghost small" data-csv="all">⬇ Download everything (CSV)</button></div>
+<div class="et-kpis">${box('Our offense — PPP', agg(all.filter((t) => t.side === 'O')))}${box('Our defense — their PPP', agg(all.filter((t) => t.side === 'D')))}</div>
+${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'Defense by type — all games')}${F.side === 'O' ? playTable(T) : ''}
+<h3>Game by game</h3>${games ? `<div class="scroll"><table class="rtab"><thead><tr><th>Date</th><th>Comp</th><th>Game</th><th>Result</th><th class="num">Off poss</th><th class="num">Off PPP</th><th class="num">Def poss</th><th class="num">Their PPP</th></tr></thead><tbody>${games}</tbody></table></div>` : '<p class="muted">No tagged games yet.</p>'}</section>`;
+  }
+  function csv(which) {
+    const keys = which === 'game' ? [gk] : [...new Set([...Object.keys(PLAN?.etag || {}).filter((k) => k !== '_settings'), ...Object.keys(dirty())])];
+    const lines = [['date', 'competition', 'opponent', 'home', 'result', 'side', 'quarter', 'type', 'play', 'outcome', 'points', 'tagged_at'].join(',')];
+    const q2 = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    for (const k of keys) { const g = gameOf(k) || PLAN?.etag?.[k]?.game || {}; for (const t of merged(k)) lines.push([g.date, g.comp, g.opp, g.home === false ? 'away' : 'home', g.res, t.side === 'O' ? 'offense' : 'defense', qn(t.q), t.cat, t.play, RES.find((r) => r[0] === t.r)?.[1] || t.r, t.p, t.at].map(q2).join(',')); }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = which === 'game' ? `efficiency-${(gameOf(gk)?.date || 'game')}-${(gameOf(gk)?.opp || '').replace(/[^A-Za-z0-9]+/g, '-')}.csv` : 'efficiency-database.csv'; a.click();
+  }
+  function paint() {
+    const tabs = `<div class="et-tabs no-print">${[['tag', 'Tag a game'], ['db', 'Season database']].map(([k, l]) => `<button type="button" class="${k === view ? 'on' : ''}" data-view="${k}">${l}</button>`).join('')}</div>`;
+    const lock = S && !PLAN ? '<div id="et-lock"></div>' : '';
+    app.innerHTML = tabs + lock + (view === 'db' ? dbView() : tagView());
+    const lk = document.getElementById('et-lock'); if (lk && S) lk.replaceChildren(S.unlockForm(() => {}, 'Tagging works on this device now. To save to the database and see every game, enter the team password:'));
+  }
+  app.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-res],[data-cat],[data-play],[data-side],[data-q],[data-del],[data-sync],[data-view],[data-editcats],[data-rmcat],[data-rmplay],[data-newgame],[data-csv],[data-fside],[data-open]'); if (!b) return;
+    const d = b.dataset;
+    if (d.rmcat != null) { e.stopPropagation(); const s = settings(); s[side] = s[side].filter((_, i) => i !== +d.rmcat); saveSettings(s); return paint(); }
+    if (d.rmplay != null) { e.stopPropagation(); const s = settings(); s.plays = s.plays.filter((_, i) => i !== +d.rmplay); saveSettings(s); return paint(); }
+    if (d.res) { const r = RES.find((x) => x[0] === d.res); return addTag(r); }
+    if (d.cat != null) { if (editCats) return; cat = d.cat; return paint(); }
+    if (d.play != null) { if (editCats) return; play = play === d.play ? '' : d.play; return paint(); }
+    if (d.side) { side = d.side; cat = ''; play = ''; return paint(); }
+    if (d.q) { q = +d.q; return paint(); }
+    if (d.del) return removeTag(d.del);
+    if (d.sync) return sync(true);
+    if (d.view) { view = d.view; put('hta-et-view', view); return paint(); }
+    if (d.editcats) { editCats = !editCats; return paint(); }
+    if (d.fside) { F.side = d.fside; return paint(); }
+    if (d.csv) return csv(d.csv);
+    if (d.open) { e.preventDefault(); gk = d.open; put('hta-et-game', gk); view = 'tag'; put('hta-et-view', view); return paint(); }
+    if (d.newgame) { const opp = (prompt('Opponent?') || '').trim(); if (!opp) return; const date = (prompt('Date (YYYY-MM-DD)?', new Date().toISOString().slice(0, 10)) || '').trim(); const comp = (prompt('Competition?', 'Friendly') || '').trim(); const k = 'X:' + uid(); const c = get('hta-et-custom', {}); c[k] = { k, comp, date, opp, home: true, res: '' }; put('hta-et-custom', c); gk = k; put('hta-et-game', gk); return paint(); }
+  });
+  app.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.game != null) { gk = t.value; put('hta-et-game', gk); cat = ''; play = ''; msg = ''; paint(); }
+    if (t.dataset.fcomp != null) { F.comp = t.value; paint(); }
+  });
+  app.addEventListener('submit', (e) => {
+    e.preventDefault(); const f = e.target, s = settings();
+    if (f.dataset.addcat != null) { const v = f.c.value.trim(); if (v && !s[side].includes(v)) { s[side] = [...s[side], v]; saveSettings(s); } }
+    if (f.dataset.addplay != null) { const v = f.p.value.trim(); if (v && !s.plays.includes(v)) { s.plays = [...s.plays, v]; saveSettings(s); play = v; } }
+    paint();
+  });
+  window.addEventListener('pagehide', () => { if (Object.keys(dirty()).length) sync(false); });
+
+  fetch('hapoel-games.json', { cache: 'no-store' }).then((r) => r.json()).then((d) => { D = d || D; }).catch(() => {}).finally(() => {
+    if (!gk) { const n = (D.upcoming || [])[0]; if (n) gk = `${n.c}:${n.gc}`; }
+    paint();
+    if (S) { S.onChange((p) => { PLAN = p; paint(); }); S.ready().then(() => { if (Object.keys(dirty()).length) queueSync(); }); }
+  });
+})();
