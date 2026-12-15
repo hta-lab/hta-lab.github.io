@@ -58,7 +58,7 @@
     cols3.forEach(([k, v], i) => { const x = 740 + 300 * i; c.textAlign = 'center'; c.fillStyle = INK; c.font = `700 36px ${F}`; c.fillText(k, x + 150, 610); c.font = `700 54px ${F}`; c.fillText(v, x + 150, 662); if (i < 2) c.fillRect(x + 298, 572, 3, 100); });
     // stat bar
     c.fillStyle = '#0E0E0E'; c.fillRect(740, 690, 900, 150);
-    const cw = 150, stats = [['PTS', p.pts], ['AST', p.ast], ['REB', p.reb], ['2PT', p.p2, p.p2sub], ['3PT', p.p3, p.p3sub], ['MIN', p.min]];
+    const cw = 150, stats = [['PTS', p.pts], ['AST', p.ast], ['REB', p.reb], ['2PT', p.p2, p.p2sub], (p.no3 && p.ft != null ? ['FT', p.ft, p.ftsub] : ['3PT', p.p3, p.p3sub]), ['MIN', p.min]];
     stats.forEach(([k, v, sub], i) => {
       const x = 740 + cw * i + cw / 2; c.textAlign = 'center';
       if (i < 5) { c.fillStyle = '#3A3A3A'; c.fillRect(740 + cw * (i + 1) - 1, 690, 2, 150); }
