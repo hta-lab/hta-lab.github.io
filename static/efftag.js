@@ -12,7 +12,11 @@
   const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v ?? d; } catch { return d; } };
   const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full */ } };
   const BASE = ['Transition points', 'Transition plays', 'P&R Dives', 'P&R Drives', '1 on 1 Drives', 'Isolation pull ups', 'Post up', 'Spot ups', 'After time outs', '2nd chance points', 'Turnovers'];
-  const RES = [['0', 'Miss', 0], ['1', '+1', 1], ['2', '+2', 2], ['3', '+3', 3], ['4', '+4', 4], ['TO', 'Turnover', 0]];
+  // [code, label, points, shot (2/3), shot made]
+  const RES = [['2', '2PT made', 2, '2', 1], ['3', '3PT made', 3, '3', 1], ['M2', '2PT miss', 0, '2', 0], ['M3', '3PT miss', 0, '3', 0], ['A2', 'And-1 · 2+1', 3, '2', 1], ['A3', 'And-1 · 3+1', 4, '3', 1],
+    ['F2', 'FT 2/2', 2, '', 0], ['F1', 'FT 1/2', 1, '', 0], ['F0', 'FT 0/2', 0, '', 0], ['TO', 'Turnover', 0, '', 0]];
+  const OLD = [['0', 'Miss'], ['1', '+1'], ['4', '+4']];
+  const rlabel = (c) => (RES.find((r) => r[0] === c) || OLD.find((r) => r[0] === c))?.[1] || c;
   const QS = [1, 2, 3, 4, 5], qn = (q) => (q <= 4 ? 'Q' + q : 'OT');
   const SIDE = { O: 'Offense (our ball)', D: 'Defense (their ball)' };
 
@@ -43,7 +47,7 @@
     if (!gk) { msg = 'Pick the game first.'; return paint(); }
     if (!cat) { msg = 'Pick the type first.'; return paint(); }
     const L = local(gk), id = uid();
-    L.tags[id] = { id, at: now(), side, q, cat, play: side === 'O' ? play : '', r: r[0], p: r[2] };
+    L.tags[id] = { id, at: now(), side, q, cat, play: side === 'O' ? play : '', r: r[0], p: r[2], s: r[3], m: r[4] };
     put(LK(gk), L); const d = dirty(); d[gk] = 1; put('hta-et-dirty', d);
     play = ''; msg = ''; paint(); queueSync();
   }
@@ -77,22 +81,24 @@
   }
 
   // ---- numbers ----
-  const agg = (tags) => { const n = tags.length, pts = tags.reduce((a, t) => a + (t.p || 0), 0), sc = tags.filter((t) => t.p > 0).length, to = tags.filter((t) => t.r === 'TO').length; return { n, pts, sc, to, ppp: n ? pts / n : null, sp: n ? 100 * sc / n : null }; };
+  const agg = (tags) => { const n = tags.length, pts = tags.reduce((a, t) => a + (t.p || 0), 0), sc = tags.filter((t) => t.p > 0).length, to = tags.filter((t) => t.r === 'TO').length; const c = (sh, mm) => tags.filter((t) => t.s === sh && (mm == null || t.m === mm)).length;
+    return { n, pts, sc, to, ppp: n ? pts / n : null, sp: n ? 100 * sc / n : null, m2: c('2', 1), a2: c('2'), m3: c('3', 1), a3: c('3') }; };
+  const shot = (m, a) => (a ? `${m}/${a} <span class="muted">${Math.round(100 * m / a)}%</span>` : '<span class="muted">–</span>');
   const f2 = (v) => (v == null ? '–' : v.toFixed(2)), f0 = (v) => (v == null ? '–' : Math.round(v) + '%');
   const pppCls = (v) => (v == null ? '' : v >= 1.1 ? 'pos' : v < 0.9 ? 'neg' : '');
   function catTable(tags, cats, title) {
     const all = [...new Set([...cats, ...tags.map((t) => t.cat)])];
     const rows = all.map((c) => { const T = tags.filter((t) => t.cat === c); if (!T.length && !cats.includes(c)) return ''; const a = agg(T);
-      return `<tr><td><strong>${esc(c)}</strong></td>${QS.slice(0, 4).map((qq) => { const x = agg(T.filter((t) => t.q === qq)); return `<td class="num">${x.n ? `${x.pts}<span class="muted">/${x.n}</span>` : '<span class="muted">–</span>'}</td>`; }).join('')}<td class="num">${a.n ? `${a.pts}/${a.n}` : '–'}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td></tr>`; }).join('');
+      return `<tr><td><strong>${esc(c)}</strong></td>${QS.slice(0, 4).map((qq) => { const x = agg(T.filter((t) => t.q === qq)); return `<td class="num">${x.n ? `${x.pts}<span class="muted">/${x.n}</span>` : '<span class="muted">–</span>'}</td>`; }).join('')}<td class="num">${a.n ? `${a.pts}/${a.n}` : '–'}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td></tr>`; }).join('');
     const t = agg(tags);
-    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th class="num">Q1</th><th class="num">Q2</th><th class="num">Q3</th><th class="num">Q4</th><th class="num">Pts/Poss</th><th class="num">PPP</th><th class="num">Scored</th></tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td>${QS.slice(0, 4).map((qq) => { const x = agg(tags.filter((tt) => tt.q === qq)); return `<td class="num">${x.n ? `${x.pts}/${x.n}` : '–'}</td>`; }).join('')}<td class="num">${t.pts}/${t.n}</td><td class="num"><strong class="${pppCls(t.ppp)}">${f2(t.ppp)}</strong></td><td class="num">${f0(t.sp)}</td></tr></tbody></table></div><p class="muted small">Each cell is points / possessions. PPP = points per possession.${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
+    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th class="num">Q1</th><th class="num">Q2</th><th class="num">Q3</th><th class="num">Q4</th><th class="num">Pts/Poss</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th></tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td>${QS.slice(0, 4).map((qq) => { const x = agg(tags.filter((tt) => tt.q === qq)); return `<td class="num">${x.n ? `${x.pts}/${x.n}` : '–'}</td>`; }).join('')}<td class="num">${t.pts}/${t.n}</td><td class="num"><strong class="${pppCls(t.ppp)}">${f2(t.ppp)}</strong></td><td class="num">${f0(t.sp)}</td><td class="num">${shot(t.m2, t.a2)}</td><td class="num">${shot(t.m3, t.a3)}</td></tr></tbody></table></div><p class="muted small">Each quarter cell is points / possessions. PPP = points per possession. 2PT / 3PT = shots made / taken (and-ones count as made).${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
   }
   function playTable(tags) {
     const P = [...new Set(tags.filter((t) => t.play).map((t) => t.play))]; if (!P.length) return '';
     const rows = P.map((p) => { const a = agg(tags.filter((t) => t.play === p)); return [p, a]; }).sort((x, y) => y[1].n - x[1].n);
-    return `<h3>Our plays</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Play</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">TO</th></tr></thead><tbody>${rows.map(([p, a]) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${a.to}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<h3>Our plays</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Play</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">TO</th></tr></thead><tbody>${rows.map(([p, a]) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.to}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO</em></div>`;
+  const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO</em><em>2PT ${a.a2 ? `${a.m2}/${a.a2} (${Math.round(100 * a.m2 / a.a2)}%)` : '–'} · 3PT ${a.a3 ? `${a.m3}/${a.a3} (${Math.round(100 * a.m3 / a.a3)}%)` : '–'}</em></div>`;
 
   // ---- views ----
   function tagView() {
@@ -101,19 +107,21 @@
     const pend = Object.keys(dirty()).length;
     const sel = `<label class="et-game"><b>Game</b> <select data-game="1"><option value="">Pick the game…</option>${G.map((x) => `<option value="${esc(x.k)}"${x.k === gk ? ' selected' : ''}>${esc((x.up ? '▶ ' : '') + gname(x))}</option>`).join('')}</select></label> <button type="button" class="btn ghost small" data-newgame="1">＋ Other game</button>`;
     if (!g) return `<section class="card">${sel}<p class="muted">Pick one of our games (the next games are at the top), or add another game (friendly, cup).</p></section>`;
-    const log = T.slice(-12).reverse().map((t) => `<li><span class="et-q">${qn(t.q)}</span> <span class="et-s et-s${t.side}">${t.side === 'O' ? 'OFF' : 'DEF'}</span> ${esc(t.cat)}${t.play ? ` · <em>${esc(t.play)}</em>` : ''} → <strong>${esc(RES.find((r) => r[0] === t.r)?.[1] || t.r)}</strong> <button type="button" class="et-x" data-del="${esc(t.id)}" title="Remove">✕</button></li>`).join('');
+    const log = T.slice(-12).reverse().map((t) => `<li><span class="et-q">${qn(t.q)}</span> <span class="et-s et-s${t.side}">${t.side === 'O' ? 'OFF' : 'DEF'}</span> ${esc(t.cat)}${t.play ? ` · <em>${esc(t.play)}</em>` : ''} → <strong>${esc(rlabel(t.r))}</strong> <button type="button" class="et-x" data-del="${esc(t.id)}" title="Remove">✕</button></li>`).join('');
     return `<section class="card et-live">${sel}
+<div class="et-grid"><div class="et-left">
 <div class="et-row"><div class="et-seg">${['O', 'D'].map((s) => `<button type="button" class="${s === side ? 'on' : ''} et-side${s}" data-side="${s}">${s === 'O' ? 'OFFENSE' : 'DEFENSE'}</button>`).join('')}</div>
 <div class="et-seg">${QS.map((n) => `<button type="button" class="${n === q ? 'on' : ''}" data-q="${n}">${qn(n)}</button>`).join('')}</div></div>
 <h3>1 · ${side === 'O' ? 'How we attacked' : 'How they attacked'} <button type="button" class="btn ghost small" data-editcats="1">${editCats ? '✓ Done' : '✎ Edit types'}</button></h3>
 <div class="et-cats">${cats.map((c, i) => `<button type="button" class="et-cat${c === cat ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}${editCats ? ` <span class="et-rm" data-rmcat="${i}">✕</span>` : ''}</button>`).join('')}${editCats ? `<form class="et-add" data-addcat="1"><input name="c" placeholder="New type" maxlength="40"><button class="btn small">Add</button></form>` : ''}</div>
 ${side === 'O' ? `<h3>Our play <span class="muted small">(optional)</span></h3><div class="et-cats et-plays">${st.plays.map((p, i) => `<button type="button" class="et-cat${p === play ? ' on' : ''}" data-play="${esc(p)}">${esc(p)}${editCats ? ` <span class="et-rm" data-rmplay="${i}">✕</span>` : ''}</button>`).join('')}<form class="et-add" data-addplay="1"><input name="p" placeholder="Add a play (e.g. Horns Flare)" maxlength="40"><button class="btn small">Add</button></form></div>` : ''}
+</div><div class="et-right">
 <h3>2 · Result</h3><div class="et-res">${RES.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div>
-<p class="muted small">Tag the whole possession: an and-one is +3, two free throws made is +2, a missed shot is Miss. Selected: <strong>${esc(cat || '— pick a type')}</strong>${play ? ' · ' + esc(play) : ''} · ${qn(q)}</p>
+<p class="muted small">One tap = one possession. Fouled on a shot with no basket: use the FT buttons. Selected: <strong>${esc(cat || '— pick a type')}</strong>${play ? ' · ' + esc(play) : ''} · ${qn(q)}</p>
 ${msg ? `<p class="im-msg">${esc(msg)}</p>` : ''}
 <div class="et-kpis">${box('Our offense — PPP', agg(O))}${box('Our defense — their PPP', agg(Dd))}</div>
 <div class="et-sync"><button type="button" class="btn small" data-sync="1"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : '💾 Save to the database'}</button> <span class="muted small">${pend ? `${pend} game(s) with changes not in the database yet — kept on this device` : 'All saved'}${lastSync ? ' · last save ' + lastSync : ''}. Saves by itself a minute after the last tag when this device is connected.</span></div>
-${log ? `<h3>Last tags</h3><ul class="et-log">${log}</ul>` : ''}</section>
+${log ? `<h3>Last tags</h3><ul class="et-log">${log}</ul>` : ''}</div></div></section>
 <section class="card"><h2>${esc(gname(g))}</h2>${catTable(O, st.O, 'Offense — how we scored')}${playTable(O)}${catTable(Dd, st.D, 'Defense — how they scored on us')}
 <p class="no-print"><button type="button" class="btn ghost small" data-csv="game">⬇ Download this game (CSV)</button> <button type="button" class="btn ghost small" onclick="window.print()">🖨 Print</button></p></section>`;
   }
@@ -136,9 +144,9 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
   }
   function csv(which) {
     const keys = which === 'game' ? [gk] : [...new Set([...Object.keys(PLAN?.etag || {}).filter((k) => k !== '_settings'), ...Object.keys(dirty())])];
-    const lines = [['date', 'competition', 'opponent', 'home', 'result', 'side', 'quarter', 'type', 'play', 'outcome', 'points', 'tagged_at'].join(',')];
+    const lines = [['date', 'competition', 'opponent', 'home', 'result', 'side', 'quarter', 'type', 'play', 'outcome', 'points', 'shot', 'shot_made', 'tagged_at'].join(',')];
     const q2 = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    for (const k of keys) { const g = gameOf(k) || PLAN?.etag?.[k]?.game || {}; for (const t of merged(k)) lines.push([g.date, g.comp, g.opp, g.home === false ? 'away' : 'home', g.res, t.side === 'O' ? 'offense' : 'defense', qn(t.q), t.cat, t.play, RES.find((r) => r[0] === t.r)?.[1] || t.r, t.p, t.at].map(q2).join(',')); }
+    for (const k of keys) { const g = gameOf(k) || PLAN?.etag?.[k]?.game || {}; for (const t of merged(k)) lines.push([g.date, g.comp, g.opp, g.home === false ? 'away' : 'home', g.res, t.side === 'O' ? 'offense' : 'defense', qn(t.q), t.cat, t.play, rlabel(t.r), t.p, t.s ? t.s + 'PT' : '', t.s ? (t.m ? 'yes' : 'no') : '', t.at].map(q2).join(',')); }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' })); a.download = which === 'game' ? `efficiency-${(gameOf(gk)?.date || 'game')}-${(gameOf(gk)?.opp || '').replace(/[^A-Za-z0-9]+/g, '-')}.csv` : 'efficiency-database.csv'; a.click();
   }
   function paint() {
