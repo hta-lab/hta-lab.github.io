@@ -2955,3 +2955,7 @@ html.dark .rc-list li { border-color: #24262b; }
 .et-log{list-style:none;padding:0;margin:0}.et-log li{padding:6px 0;border-bottom:1px solid #eee}.et-q{font-weight:800}.et-s{font-size:11px;font-weight:800;color:#fff;border-radius:5px;padding:1px 5px}.et-sO{background:#d0021b}.et-sD{background:#111}
 .et-x{border:0;background:none;color:#999;cursor:pointer;font-size:14px;margin-left:6px}.et-tab .et-tot td{border-top:2px solid #111}.et-sync{margin:8px 0}
 @media (max-width:640px){.et-kpis{grid-template-columns:1fr}.et-r{font-size:17px}}
+
+/* league name on every league menu item */
+.nav-lg{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:rgba(200,16,46,.12);color:#c8102e;font-size:11px;font-weight:700;letter-spacing:.2px;vertical-align:1px;white-space:nowrap}
+html.dark .nav-lg{background:rgba(255,255,255,.12);color:#ff8a9a}
