@@ -189,15 +189,15 @@ document.querySelectorAll('.nav-more').forEach((d) => {
     const out = [];
     for (const [t, h] of STAFF) if (!k || norm(t).includes(k)) out.push({ t, s: 'Staff', h: ROOT + h });
     if (k) {
-      for (const p of IDX?.players || []) if (norm(p[0]).includes(k)) out.push({ t: p[0], s: `Player · ${p[1]} · ${lgName[p[4]] || ''}`, h: ROOT + (pfx[p[4]] || '') + p[3] });
-      for (const t of IDX?.teams || []) if (norm(t[1]).includes(k)) out.push({ t: t[1], s: `Team · ${lgName[t[4]] || ''}`, h: ROOT + (pfx[t[4]] || '') + t[3] });
-      for (const p of IDX?.pages || []) { const hit = norm(p[0]).includes(k) ? null : (p[2] || []).find((x) => norm(x).includes(k)); if (norm(p[0]).includes(k) || hit) out.push({ t: p[0], s: hit ? 'Section: ' + hit : 'Page', h: ROOT + p[1] }); }
+      for (const p of IDX?.players || []) if (norm(p[0]).includes(k)) out.push({ t: p[0], lg: lgName[p[4]] || '', s: `Player · ${p[1]}`, h: ROOT + (pfx[p[4]] || '') + p[3] });
+      for (const t of IDX?.teams || []) if (norm(t[1]).includes(k)) out.push({ t: t[1], lg: lgName[t[4]] || '', s: 'Team', h: ROOT + (pfx[t[4]] || '') + t[3] });
+      for (const p of IDX?.pages || []) { const lgN = p[3] === 'hub' ? 'both leagues hapoel staff' : (lgName[p[3]] || ''); const full = norm(p[0] + ' ' + lgN); const ks = k.split(/\s+/).filter(Boolean); const all = ks.every((w) => full.includes(w)); const hit = all ? null : (p[2] || []).find((x) => norm(x).includes(k)); if (all || hit) out.push({ t: p[0], lg: p[3] === 'hub' ? 'Both leagues' : lgName[p[3]] || '', s: hit ? 'Section: ' + hit : 'Page', h: ROOT + p[1] }); }
     }
     return out.slice(0, 40);
   }
   function paint(q) {
     items = results(q); sel = Math.min(sel, Math.max(0, items.length - 1));
-    box.querySelector('.cmdk-list').innerHTML = items.map((r, i) => `<a href="${esc(r.h)}" class="${i === sel ? 'on' : ''}"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></a>`).join('') || '<p class="cmdk-none">Nothing found.</p>';
+    box.querySelector('.cmdk-list').innerHTML = items.map((r, i) => `<a href="${esc(r.h)}" class="${i === sel ? 'on' : ''}"><b>${esc(r.t)}${r.lg ? ` <em class="cmdk-lg">${esc(r.lg)}</em>` : ''}</b><span>${esc(r.s)}</span></a>`).join('') || '<p class="cmdk-none">Nothing found.</p>';
   }
   async function open() {
     if (!box) { box = document.createElement('div'); box.className = 'cmdk'; box.innerHTML = '<div class="cmdk-dlg" role="dialog" aria-label="Search everything"><input type="search" placeholder="Search players, teams, pages, staff tools…" aria-label="Search"><div class="cmdk-list"></div><p class="cmdk-help">↑ ↓ to move · Enter to open · Esc to close</p></div>'; document.body.append(box);

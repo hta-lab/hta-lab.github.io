@@ -318,7 +318,7 @@
     parts.push(el('div', { class: 'sr-cols' },
       list('Players', T.players, (p) => el('li', {}, el('a', { href: p[3] }, p[0]), el('span', { class: 'muted small' }, ` ${p[1]} · ${lgName(p[4])}`))),
       list('Teams', T.teams, (t) => el('li', {}, el('a', { href: t[3] }, t[1]), el('span', { class: 'muted small' }, ' · ' + lgName(t[4])))),
-      list('Pages', T.pages, (p) => el('li', {}, el('a', { href: p[1] }, p[0]), p[3] !== 'el' ? el('span', { class: 'muted small' }, ' · ' + lgName(p[3])) : null, p[2].length ? el('div', { class: 'muted small sr-sub' }, p[2].slice(0, 4).join(' · ')) : null))));
+      list('Pages', T.pages, (p) => el('li', {}, el('a', { href: p[1] }, p[0]), el('span', { class: 'sr-lg' }, p[3] === 'hub' ? 'Both leagues' : lgName(p[3])), p[2].length ? el('div', { class: 'muted small sr-sub' }, p[2].slice(0, 4).join(' · ')) : null))));
     if (!P.found && !T.pages.length && !T.players.length && !T.teams.length) parts.push(el('p', { class: 'muted' }, 'Nothing found. Try a stat (points, 3P%, rebounds, assists, turnovers, defensive rating…), a team, a player or a page name.'));
     out.replaceChildren(...parts.filter(Boolean));
   }

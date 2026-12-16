@@ -30,10 +30,11 @@ for (const [k, name] of LEAGUES) {
     const t = html.match(/<title>([^<]*)<\/title>/); if (!t) continue;
     const title = strip(t[1]).replace(/\s*·.*$/, '');
     const heads = [...html.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/g)].map((m) => strip(m[1])).filter((h) => h && h.length < 80);
-    idx.pages.push([k === 'el' ? title : `${title}`, pre(k) + f, [...new Set(heads)].slice(0, 25), k]);
+    const own = (html.match(/<meta name="hta-league" content="([^"]+)"/) || [])[1];
+    idx.pages.push([title, pre(k) + f, [...new Set(heads)].slice(0, 25), own === 'hub' ? 'hub' : k]);
   }
 }
-// the Hapoel / staff pages at the site root are already in 'el'
+// the Hapoel / staff pages at the site root are in the 'el' folder; they carry league 'hub'
 writeFileSync(join(SITE, 'search-index.json'), JSON.stringify(idx));
 const cfg = { ...base, LEAGUE: 'el', root: '' };
 writeFileSync(join(SITE, 'search.html'), page({ title: 'Search', cfg, info: { games: 0, lastDate: null, lastRound: null }, active: 'search.html', sample: false,

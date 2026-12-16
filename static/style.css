@@ -2959,3 +2959,6 @@ html.dark .rc-list li { border-color: #24262b; }
 /* league name on every league menu item */
 .nav-lg{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:rgba(200,16,46,.12);color:#c8102e;font-size:11px;font-weight:700;letter-spacing:.2px;vertical-align:1px;white-space:nowrap}
 html.dark .nav-lg{background:rgba(255,255,255,.12);color:#ff8a9a}
+
+.cmdk-lg,.sr-lg{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;background:rgba(200,16,46,.12);color:#c8102e;font-style:normal;font-size:12px;font-weight:700;vertical-align:2px;white-space:nowrap}
+html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a9a}
