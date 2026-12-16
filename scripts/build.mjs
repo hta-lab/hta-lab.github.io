@@ -54,6 +54,7 @@ if (cfg.dropInvalid) {
 
 // Official club crests (optional). Only https image links are used.
 const crests = new Map();
+const safeCode = (c) => String(c).replace(/[^A-Za-z0-9_-]/g, '_');
 try {
   for (const c of JSON.parse(readFileSync(join(dataDir, '_clubs.json')))) {
     if (c.code && typeof c.crest === 'string' && /^https:\/\/[^\s"'<>]+$/.test(c.crest)) crests.set(c.code, c.crest);
@@ -63,6 +64,22 @@ try {
 for (const f of (() => { try { return readdirSync('static/crests'); } catch { return []; } })()) {
   const code = f.replace(/\.png$/i, '');
   if (!crests.has(code)) crests.set(code, `https://hta-lab.github.io/crests/${f}`);
+}
+// Other leagues: keep our own copy of each club crest next to the pages. The league's image server sends no
+// cross-origin headers, so a crest loaded from there cannot be drawn into a downloaded picture (rankings, cards).
+if (!IS_EL) {
+  mkdirSync(join(OUT, 'crests'), { recursive: true });
+  await Promise.all([...crests].filter(([, u]) => !u.startsWith('https://hta-lab.github.io/')).map(async ([code, u]) => {
+    try {
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+      const type = r.headers.get('content-type') || '';
+      if (!r.ok || !/^image\//.test(type)) return;
+      const buf = Buffer.from(await r.arrayBuffer()); if (!buf.length || buf.length > 3e6) return;
+      const ext = /png/.test(type) ? 'png' : /jpe?g/.test(type) ? 'jpg' : /webp/.test(type) ? 'webp' : /svg/.test(type) ? 'svg' : 'png';
+      const f = `${safeCode(code)}.${ext}`; writeFileSync(join(OUT, 'crests', f), buf);
+      crests.set(code, `https://hta-lab.github.io/${LEAGUE}/crests/${f}`);
+    } catch { /* keep the league's link */ }
+  }));
 }
 if (IS_EL) { try { mkdirSync(join(OUT, 'crests'), { recursive: true }); for (const f of readdirSync('static/crests')) copyFileSync(join('static/crests', f), join(OUT, 'crests', f)); } catch { /* no own crests */ } }
 // Season schedule (optional): upcoming games with date, time and venue.
