@@ -1319,7 +1319,7 @@ if ((IS_EL || LEAGUE === 'il') && HAP_GAME_CODE) {
     return out.slice(0, 8);
   };
   const boxOf = (g, c) => { const me = side(g, c), op = other(g, c); return { c: g.gameCode, date: g.date, home: g.home.code === c, opp: titleCase(op.name), oppCode: op.code, oppCrest: crests.get(op.code) || null, us: me.score, them: op.score, q: [me.quarters, op.quarters],
-    pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0, x.id]),
+    pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0, x.id, x.pir ?? null, x.dreb ?? null]),
     tot: [me.totals.pts, me.totals.fgm2, me.totals.fga2, me.totals.fgm3, me.totals.fga3, me.totals.ftm, me.totals.fta, me.totals.ast, me.totals.tov, me.totals.oreb, me.totals.reb, me.totals.stl, me.totals.blk, me.totals.pf],
     otot: [op.totals.pts, op.totals.fgm2, op.totals.fga2, op.totals.fgm3, op.totals.fga3, op.totals.ftm, op.totals.fta, op.totals.ast, op.totals.tov, op.totals.oreb, op.totals.reb, op.totals.stl, op.totals.blk, op.totals.pf] }; };
   const hapSplit = splitOf(HAP_GAME_CODE), hapRoster = players.filter((q) => q.team === HAP_GAME_CODE).sort((a, b) => b.totalMin - a.totalMin).map(lineOf);
@@ -4363,6 +4363,10 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Scouting · every opponent', title: 'Pre-game scouting report', lede: 'The full printed report for any opponent: depth chart, leaders, team stats, players with your descriptions, box scores, shot charts and their last games. The numbers fill in by themselves — you add the scouting.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="pregame.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/pregame.js', join(OUT, 'pregame.js'));
+    if (IS_EL) writePage('individual-characteristics.html', 'Individual characteristics', `<div id="is-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Scouting · every opponent', title: 'Individual characteristics', lede: 'One card per opponent player, like the staff sheet: number, position, threat, photo, height, age, club, role and scouting keys — with the stats of the games you choose next to his whole season. Edit, save for the staff, print.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="oppsheet.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/oppsheet.js', join(OUT, 'oppsheet.js'));
     // ---- Our team: roster report (names, ages, positions, nationality) — EuroLeague + Winner League rosters ----
     if (IS_EL) {
       const nice = (n) => { const [l, f] = String(n || '').split(/,\s*/); return titleCase(f ? `${f} ${l}` : l); };
