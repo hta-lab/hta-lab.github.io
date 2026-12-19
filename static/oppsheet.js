@@ -78,25 +78,20 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
   // ---------- the printed / downloaded sheet: two players per A4 landscape page, big numbers ----------
   const bullet = (line) => { const t = line.replace(/^[-•·*]\s*/, ''), m = t.match(/^(.{2,40}?)\s+[-–—:]\s+(.+)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
   function printCard(p, codes) {
-    const id = p.id, sel = statsOf(id, codes), all = statsOf(id, allCodes()), two = twoLines(), th = pf(id, 'threat') || '';
+    const id = p.id, sel = statsOf(id, codes), all = statsOf(id, allCodes()), th = pf(id, 'threat') || '';
     const keys = String(pf(id, 'keys') ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
     const info = [['HEIGHT', pf(id, 'ht') ?? (p.ht ? p.ht + ' cm' : '')], ['AGE', pf(id, 'age') ?? (p.age ?? '')], ['CLUB', pf(id, 'club') ?? D.name], ['ROLE', pf(id, 'role') ?? '']];
-    const A = (t, k) => (t.gp ? t[k] / t.gp : null);
-    const P = (t, m, a) => (t[a] ? Math.round(100 * t[m] / t[a]) + '%' : '–');
-    const tiles = [['PTS', (t) => f1(A(t, 'pts'))], ['REB', (t) => f1(t.gp ? (t.or + t.dr) / t.gp : null)], ['AST', (t) => f1(A(t, 'ast'))], ['MIN', (t) => f1(A(t, 'min'))], ['2PT', (t) => P(t, 'm2', 'a2'), (t) => `${f1(A(t, 'm2'))}/${f1(A(t, 'a2'))}`], ['3PT', (t) => P(t, 'm3', 'a3'), (t) => `${f1(A(t, 'm3'))}/${f1(A(t, 'a3'))}`], ['FT', (t) => P(t, 'mf', 'af'), (t) => `${f1(A(t, 'mf'))}/${f1(A(t, 'af'))}`], ['STL', (t) => f1(A(t, 'stl'))], ['TO', (t) => f1(A(t, 'to'))], ['EFF', (t) => (t.effOk ? f1(A(t, 'eff')) : '–')]];
-    const tileRow = (t, label, cls) => `<div class="isp-row ${cls}"><div class="isp-rl"><b>${esc(label)}</b><span>${t.gp} game${t.gp === 1 ? '' : 's'}</span></div>${tiles.map(([k, f, sub]) => `<div class="isp-t"><b>${t.gp ? f(t) : '–'}</b>${sub && t.gp ? `<small>${sub(t)}</small>` : ''}<span>${k}</span></div>`).join('')}</div>`;
-    return `<div class="isp-card">
-<div class="isp-h"><span class="isp-no">${esc(p.no || '')}</span><span class="isp-nm">${esc(p.n)}</span><span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span>${th ? `<span class="isp-th isp-th-${th.toLowerCase()}">THREAT · ${esc(th)}</span>` : ''}</div>
-<div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"><span>${esc(p.no || '')}</span></div>
+    return `<div class="isp-card"><div class="isp-h"><span class="isp-no">${esc(p.no || '')}</span><span class="isp-nm">${esc(p.n)}</span><span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span><span class="isp-thl">THREAT</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
+<div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"><span>PHOTO</span></div>
 <dl class="isp-info">${info.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v) || '–'}</dd>`).join('')}</dl>
-<div class="isp-keys"><div class="isp-kh">SCOUTING KEYS</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : '<p class="isp-empty">—</p>'}</div></div>
-<div class="isp-stats">${tileRow(sel, L1(), 'a')}${two ? tileRow(all, L2(), 'b') : ''}</div></div>`;
+<div class="isp-keys"><div class="isp-kh">SCOUTING KEYS</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : ''}</div></div>
+<table class="isp-st">${HEAD}<tbody>${statRow(L1(), sel, 'is-sel')}${twoLines() ? statRow(L2(), all, 'is-all') : ''}</tbody></table></div>`;
   }
   function printView(list, codes) {
-    const pages = []; for (let i = 0; i < list.length; i += 2) pages.push(list.slice(i, i + 2));
-    const N = codes.length, sub = N === allCodes().length ? `${D.comp} · all ${N} games` : `${D.comp} · ${esc(L1())}: ${N} game${N === 1 ? '' : 's'}`;
-    return `<div class="isp">${pages.map((pg, i) => `<section class="isp-page"><div class="isp-top">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div class="isp-tt"><span>HAPOEL TEL AVIV · SCOUTING</span><h2>INDIVIDUAL CHARACTERISTICS</h2></div><div class="isp-opp"><h3>${esc(D.name)}</h3><span>${sub}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div>
-${pg.map((p) => printCard(p, codes)).join('')}
+    const per = 6, pages = []; for (let i = 0; i < list.length; i += per) pages.push(list.slice(i, i + per));
+    const N = codes.length, sub = N === allCodes().length ? `${D.comp} · all ${N} games` : `${D.comp} · ${esc(L1())} (${N} game${N === 1 ? '' : 's'})`;
+    return `<div class="isp">${pages.map((pg, i) => `<section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>HAPOEL TEL AVIV · SCOUTING</span><h2>INDIVIDUAL CHARACTERISTICS</h2></div></div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${sub}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
+<div class="isp-grid">${pg.map((p) => printCard(p, codes)).join('')}</div>
 <div class="isp-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span>${i + 1} / ${pages.length}</span></div></section>`).join('')}</div>`;
   }
 
