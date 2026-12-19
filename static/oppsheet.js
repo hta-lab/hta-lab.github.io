@@ -85,7 +85,13 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
 <div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"><span>PHOTO</span></div>
 <dl class="isp-info">${info.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v) || '–'}</dd>`).join('')}</dl>
 <div class="isp-keys"><div class="isp-kh">SCOUTING KEYS</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : ''}</div></div>
-<table class="isp-st">${HEAD}<tbody>${statRow(L1(), sel, 'is-sel')}${twoLines() ? statRow(L2(), all, 'is-all') : ''}</tbody></table></div>`;
+<table class="isp-st"><thead><tr><th class="l">STATS</th><th>GP</th><th>MIN</th><th>PTS</th><th>2PT</th><th>3PT</th><th>FT</th><th>REB</th><th>AST</th><th>STL</th><th>TO</th><th>BLK</th><th>EFF</th></tr></thead><tbody>${pRow(L1(), sel, 'a')}${twoLines() ? pRow(L2(), all, 'b') : ''}</tbody></table></div>`;
+  }
+  // printed stats line: fewer, wider columns — the % big, made/attempted per game small under it
+  function pRow(label, t, cls) {
+    if (!t.gp) return `<tr class="${cls}"><th class="l">${esc(label)}</th><td>0</td><td colspan="11" class="none">Did not play in these games</td></tr>`;
+    const A = (k) => t[k] / t.gp, sh = (m, a) => `<td class="sh"><b>${t[a] ? Math.round(100 * t[m] / t[a]) + '%' : '–'}</b><small>${f1(A(m))}/${f1(A(a))}</small></td>`;
+    return `<tr class="${cls}"><th class="l">${esc(label)}</th><td>${t.gp}</td><td>${f1(A('min'))}</td><td class="k">${f1(A('pts'))}</td>${sh('m2', 'a2')}${sh('m3', 'a3')}${sh('mf', 'af')}<td class="sh"><b>${f1(A('or') + A('dr'))}</b><small>${f1(A('or'))} off</small></td><td>${f1(A('ast'))}</td><td>${f1(A('stl'))}</td><td>${f1(A('to'))}</td><td>${f1(A('blk'))}</td><td class="k">${t.effOk ? f1(A('eff')) : '–'}</td></tr>`;
   }
   function printView(list, codes) {
     const per = 6, pages = []; for (let i = 0; i < list.length; i += per) pages.push(list.slice(i, i + per));
