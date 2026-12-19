@@ -21,7 +21,7 @@
   const COLS = [['gp', 'GP', ['gp']], ['min', 'MIN', ['min']], ['pts', 'PTS', ['pts']], ['p2', '2PT', ['m2', 'a2', 'p2']], ['p3', '3PT', ['m3', 'a3', 'p3']], ['pf', 'FT', ['mf', 'af', 'pf']],
     ['reb', 'REB', ['or', 'dr', 'tr']], ['ast', 'AST', ['ast']], ['stl', 'STL', ['stl']], ['to', 'TO', ['to']], ['blk', 'BLK', ['blk']], ['eff', 'EFF', ['eff']]];
   const SUBN = { m2: 'M', a2: 'A', p2: '%', m3: 'M', a3: 'A', p3: '%', mf: 'M', af: 'A', pf: '%', or: 'OFF', dr: 'DEF', tr: 'TOT' };
-  const LABELS = [['title', 'INDIVIDUAL CHARACTERISTICS', 'Sheet title'], ['kicker', 'HAPOEL TEL AVIV · SCOUTING', 'Line above the title'], ['ht', 'HEIGHT', 'Height'], ['age', 'AGE', 'Age'], ['club', 'CLUB', 'Club'], ['role', 'ROLE', 'Role'], ['keys', 'SCOUTING KEYS', 'Scouting keys box'], ['threat', 'THREAT', 'Threat'], ['stats', 'STATS', 'Stats table corner']];
+  const LABELS = [['title', 'INDIVIDUAL CHARACTERISTICS', 'Sheet title'], ['kicker', 'HAPOEL TEL AVIV · SCOUTING', 'Line above the title'], ['ht', 'HEIGHT', 'Height'], ['age', 'AGE', 'Age'], ['club', 'CLUB', 'Club'], ['role', 'ROLE', 'Role'], ['keys', 'SCOUTING KEYS', 'Scouting keys box'], ['threat', 'THREAT', 'Threat'], ['stats', 'STATS', 'Stats table corner'], ['u1', 'FIRST UNIT', 'First section'], ['u2', 'SECOND UNIT', 'Second section'], ['u3', 'REST OF THE ROTATION', 'Third section']];
   const lab = (k) => { const v = cur().lab?.[k]; return v != null && String(v).trim() !== '' ? String(v) : (LABELS.find((x) => x[0] === k)?.[1] ?? COLS.find((c) => 'c_' + c[0] === k)?.[1] ?? ''); };
   const colOn = (k) => !cur().hideCols?.[k];
   const shownCols = () => COLS.filter((c) => colOn(c[0]));
@@ -98,7 +98,7 @@
   const nm = (p) => pf(p.id, 'name') ?? p.n, no = (p) => pf(p.id, 'no') ?? (p.no || '');
   const infoOf = (p) => [['ht', pf(p.id, 'ht') ?? (p.ht ? p.ht + ' cm' : '')], ['age', pf(p.id, 'age') ?? (p.age ?? '')], ['club', pf(p.id, 'club') ?? D.name], ['role', pf(p.id, 'role') ?? '']];
   function card(p) {
-    const id = p.id, hidden = !!pf(id, 'hide'), th = pf(id, 'threat') || '', ed = editing.has(id), hasOv = Object.values(pf(id, 'ov') || {}).some((o) => Object.keys(o || {}).length);
+    const id = p.id, hidden = unitOf(p) === 0, th = pf(id, 'threat') || '', ed = editing.has(id), hasOv = Object.values(pf(id, 'ov') || {}).some((o) => Object.keys(o || {}).length);
     const field = (k, v, ph) => `<div class="is-f"><label>${esc(lab(k))}</label><input data-pf="${esc(id)}|${k}" value="${esc(v)}" placeholder="${esc(ph || '')}"></div>`;
     return `<article class="is-card${hidden ? ' is-hid' : ''}" data-pid="${esc(id)}" data-drop="1">
 <header class="is-h"><span class="is-mv no-print"><span class="is-grip" draggable="true" title="Drag to move">⠿</span><button type="button" data-mv="${esc(id)}|-1" title="Move up">▲</button><button type="button" data-mv="${esc(id)}|1" title="Move down">▼</button></span>
@@ -110,7 +110,7 @@
 ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(id)}" hidden>📷 ${photoState[id] || 'Add photo'}</label>` : ''}</div>
 <div class="is-keys"><label>${esc(lab('keys'))}</label><textarea data-pf="${esc(id)}|keys" rows="5" placeholder="Strengths, weaknesses, how to guard him…">${esc(pf(id, 'keys') ?? '')}</textarea></div></div>
 <div class="is-tw"><table class="is-st${ed ? ' is-ed' : ''}">${HEAD()}<tbody>${activeLines().map((ln) => statRow(p, ln, ed)).join('')}</tbody></table></div>
-<footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><button type="button" class="btn ghost small" data-hide="${esc(id)}">${hidden ? 'Show on the sheet' : 'Hide from the sheet'}</button></span></footer></article>`;
+<footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><label class="is-us">Section <select data-unit="${esc(id)}">${[...UNITS, [0, 'NOT ON THE SHEET']].map(([u, l]) => `<option value="${u}"${unitOf(p) === u ? ' selected' : ''}>${u ? esc(lab('u' + u)) : l}</option>`).join('')}</select></label></span></footer></article>`;
   }
 
   // ---------- printed / downloaded sheet: the website design, six players per A4 landscape page ----------
@@ -134,13 +134,15 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
 <div class="isp-keys"><div class="isp-kh">${esc(lab('keys'))}</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : ''}</div></div>
 <table class="isp-st"><thead><tr><th class="l">${esc(lab('stats'))}</th>${shownCols().map(([k]) => `<th>${esc(lab('c_' + k))}</th>`).join('')}</tr></thead><tbody>${activeLines().map((ln) => pRow(p, ln)).join('')}</tbody></table></div>`;
   }
-  function printView(list) {
-    const per = 6, pages = []; for (let i = 0; i < list.length; i += per) pages.push(list.slice(i, i + per));
+  function printView() {
+    const pages = [];
+    for (const [u] of UNITS) { const L = inUnit(u); for (let i = 0; i < L.length; i += 6) pages.push([u, L.slice(i, i + 6)]); }
     const sub = `${D.comp} · ${activeLines().map((ln) => `${nameOf(ln)} (${codesOf(ln).length} game${codesOf(ln).length === 1 ? '' : 's'})`).join(' · ')}`;
-    return `<div class="isp">${pages.map((pg, i) => `<section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
+    return `<div class="isp">${pages.map(([u, pg], i) => `<section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="isp-unit">${esc(lab('u' + u))}</div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
 <div class="isp-grid">${pg.map(printCard).join('')}</div>
 <div class="isp-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span>${i + 1} / ${pages.length}</span></div></section>`).join('')}</div>`;
   }
+
 
   // ---------- panel: the two stats lines ----------
   const QUICK = [['all', 'All games'], ['l3', 'Last 3'], ['l5', 'Last 5'], ['l10', 'Last 10'], ['h', 'Home'], ['a', 'Away'], ['w', 'Wins'], ['lo', 'Losses']];
@@ -162,37 +164,58 @@ ${pickOpen === i + 1 ? `<div class="is-glist">${D.games.map(chip).join('')}</div
   }
 
   // ---------- the page ----------
+  // ---------- units: first unit, second unit, rest of the rotation (11th and 12th man) ----------
+  const UNITS = [[1, 'FIRST UNIT'], [2, 'SECOND UNIT'], [3, 'REST OF THE ROTATION']];
+  let DEFU = null;
+  function defaultUnits() {
+    if (DEFU) return DEFU;
+    const starts = {}, mins = {};
+    for (const g of D.games) for (const r of g.pl) { if (!(r[2] > 0)) continue; starts[r[19]] = (starts[r[19]] || 0) + (r[18] ? 1 : 0); mins[r[19]] = (mins[r[19]] || 0) + r[2]; }
+    const P = D.players.filter((p) => (mins[p.id] || 0) > 0 || p.min > 0);
+    const byMin = (a, b) => (mins[b.id] || b.min || 0) - (mins[a.id] || a.min || 0);
+    let first = (D.pf5?.ids || []).filter((id) => P.some((p) => p.id === id));
+    if (first.length !== 5) first = P.slice().sort((a, b) => (starts[b.id] || 0) - (starts[a.id] || 0) || byMin(a, b)).slice(0, 5).map((p) => p.id);
+    const rest = P.filter((p) => !first.includes(p.id)).sort(byMin);
+    DEFU = {}; for (const p of D.players) DEFU[p.id] = 0;
+    first.forEach((id) => { DEFU[id] = 1; }); rest.slice(0, 5).forEach((p) => { DEFU[p.id] = 2; }); rest.slice(5, 7).forEach((p) => { DEFU[p.id] = 3; });
+    return DEFU;
+  }
+  const unitOf = (p) => { const u = pf(p.id, 'unit'); if (u != null && u !== '') return Number(u); if (pf(p.id, 'hide')) return 0; return defaultUnits()[p.id] ?? 0; };
+  const POSR = [[/^(pg|point)/, 1], [/^(sg|shoot)/, 2], [/^(g|guard)/, 1.5], [/^(sf|small)/, 3], [/^(pf|power)/, 4], [/^(f|forward)/, 3.5], [/^(c|center|centre)/, 5]];
+  const posRank = (p) => { const t = String(pf(p.id, 'pos') ?? p.pos ?? '').trim().toLowerCase(); for (const [re, r] of POSR) if (re.test(t)) return r; return 9; };
   function ordered() {
-    const base = D.players.slice().sort((a, b) => (b.min || 0) - (a.min || 0)), ord = cur().order || [];
+    const base = D.players.slice().sort((a, b) => posRank(a) - posRank(b) || (b.min || 0) - (a.min || 0)), ord = cur().order || [];
     const ix = (id) => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; };
     return base.map((p, i) => [p, ix(p.id), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]);
   }
+  const inUnit = (u) => ordered().filter((p) => unitOf(p) === u);
   function moveTo(id, beforeId, dir) {
     const L = ordered().map((p) => p.id), i = L.indexOf(id); if (i < 0) return;
     L.splice(i, 1);
     if (beforeId) { const j = L.indexOf(beforeId); L.splice(j < 0 ? L.length : j, 0, id); }
-    else { const vis = ordered().filter((p) => !pf(p.id, 'hide')).map((p) => p.id), k = vis.indexOf(id), nb = vis[k + dir]; if (!nb) return; const j = L.indexOf(nb); L.splice(dir < 0 ? j : j + 1, 0, id); }
+    else { const me = D.players.find((p) => p.id === id), vis = inUnit(unitOf(me)).map((p) => p.id), k = vis.indexOf(id), nb = vis[k + dir]; if (!nb) return; const j = L.indexOf(nb); L.splice(dir < 0 ? j : j + 1, 0, id); }
     setTop('order', L); msg = ''; render();
     app.querySelector(`.is-card[data-pid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
   function render() {
-    const list = ordered(), vis = list.filter((p) => !pf(p.id, 'hide')), hid = list.filter((p) => pf(p.id, 'hide'));
+    const hid = inUnit(0);
+    const unitBlock = ([u, def]) => { const L = inUnit(u); return `<section class="is-unit" data-unit-sec="${u}"><div class="is-uh"><div class="ce-u" contenteditable="true" data-labu="u${u}">${esc(lab('u' + u))}</div><span>${L.length} player${L.length === 1 ? '' : 's'}</span></div>${L.length ? `<div class="is-grid">${L.map(card).join('')}</div>` : '<p class="is-uempty">No players here — choose a unit at the bottom of any player card.</p>'}</section>`; };
     const lgBtn = (k, l) => `<button type="button" class="btn small${LG === k ? '' : ' ghost'}" data-lg="${k}">${l}</button>`;
     const sub = `${D.comp} · ${activeLines().map((ln) => `${nameOf(ln)} (${codesOf(ln).length})`).join(' · ')}`;
     const saveBtn = !ST ? `<button type="button" class="btn ghost" data-needunlock="1">🔒 Unlock to save</button>` : !S?.canSave?.() ? `<a class="btn ghost" href="scouting.html">🔗 Connect this device to save</a>` : `<button type="button" class="btn${dirty() ? '' : ' ghost'}" data-save="1"${dirty() ? '' : ' disabled'}>${dirty() ? '💾 Save for the staff' : '✓ Nothing new to save'}</button>${dirty() ? '<button type="button" class="btn ghost small" data-discard="1">Discard changes</button>' : ''}`;
     app.innerHTML = `<div class="is-bar no-print"><div class="is-lg">${lgBtn('el', 'EuroLeague')}${lgBtn('il', 'Winner League')}</div>
 <label>Opponent <select data-team="1">${IDX.teams.map(([c, n]) => `<option value="${esc(c)}"${c === code ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
-<button type="button" class="btn" data-print="1">⬇ Download / print PDF</button><button type="button" class="btn ghost small" data-resetorder="1"${cur().order ? '' : ' hidden'}>Order by minutes</button>
+<button type="button" class="btn" data-print="1">⬇ Download / print PDF</button><button type="button" class="btn ghost small" data-resetorder="1"${cur().order ? '' : ' hidden'}>Order by position</button>
 ${saveBtn}<span class="is-msg ${dirty() ? 'warn' : ''}">${esc(msg || (dirty() ? 'Unsaved changes' : ''))}</span></div>
 ${ST ? '' : `<div class="card no-print is-lock"></div>`}
 <section class="card is-games no-print"><div class="is-gtop"><div><strong>Stats lines</strong><span class="muted small"> — choose the games and the name of each line. The first line is on top of every card.</span></div><button type="button" class="btn ghost small" data-swap="1">⇅ Swap the two lines</button></div>
 ${lines().map(linePanel).join('')}</section>
 ${custPanel()}
 <div class="is-sheet"><header class="is-ph"><div class="is-phl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="is-phr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}<div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div></div></header>
-<div class="is-grid">${vis.map(card).join('')}</div>
+${UNITS.map(unitBlock).join('')}
 <p class="is-foottxt">Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</p></div>
-${hid.length ? `<section class="card no-print"><button type="button" class="btn ghost small" data-showhid="1">${showHidden ? 'Hide' : 'Show'} the ${hid.length} hidden player${hid.length === 1 ? '' : 's'}</button>${showHidden ? `<div class="is-grid">${hid.map(card).join('')}</div>` : ''}</section>` : ''}
-${printView(vis)}`;
+${hid.length ? `<section class="card no-print"><button type="button" class="btn ghost small" data-showhid="1">${showHidden ? 'Hide' : 'Show'} the ${hid.length} player${hid.length === 1 ? '' : 's'} not on the sheet</button>${showHidden ? `<div class="is-grid">${hid.map(card).join('')}</div>` : ''}</section>` : ''}
+${printView()}`;
     if (!ST && S?.unlockForm) app.querySelector('.is-lock').append(S.unlockForm(async () => { ST = S.plan; render(); }, 'The stats are open to everyone. Unlock with the team password to write, edit and save for the staff.'));
     loadPhotos();
   }
@@ -264,12 +287,14 @@ ${printView(vis)}`;
     if (d.ov) { const [id, ln, k] = d.ov.split('|'); setOv(id, Number(ln), k, v.trim()); markDirty(); return; }
     if (d.lname) { setLine(Number(d.lname), { n: v }); markDirty(); const i = Number(d.lname), L = { ...lines()[i], i }; app.querySelectorAll(`.is-st tr.${i ? 'is-all' : 'is-sel'} th`).forEach((th) => { th.textContent = nameOf(L); }); return; }
     if (d.lab) { const L = { ...(cur().lab || {}) }; L[d.lab] = v; setTop('lab', L); markDirty(); return; }
+    if (d.labu) { const L = { ...(cur().lab || {}) }; L[d.labu] = e.target.innerText.trim(); setTop('lab', L); markDirty(); return; }
   });
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
     if (d.team) { if (dirty() && !confirm('You have unsaved changes on this team. Leave without saving?')) { e.target.value = code; return; } load(e.target.value); return; }
     if (d.pf && e.target.tagName === 'SELECT') { const [id, k] = splitLast(d.pf); setP(id, k, e.target.value); msg = ''; render(); return; }
     if (d.lab || d.lname) { msg = ''; render(); return; }
+    if (d.unit) { setP(d.unit, 'unit', Number(e.target.value)); setP(d.unit, 'hide', false); msg = ''; render(); app.querySelector(`.is-card[data-pid="${CSS.escape(d.unit)}"]`)?.scrollIntoView({ block: 'center' }); return; }
     if (d.loff) { setLine(1, { off: !e.target.checked }); render(); return; }
     if (d.col) { const h = { ...(cur().hideCols || {}) }; if (e.target.checked) delete h[d.col]; else h[d.col] = true; setTop('hideCols', h); render(); return; }
     if (d.g) { const [i, c] = d.g.split('|').map(Number), h = new Set(codesOf(lines()[i])); if (e.target.checked) h.add(c); else h.delete(c); const L = allCodes().filter((x) => h.has(x)); setLine(i, { g: L.length === allCodes().length ? null : L, k: L.length === allCodes().length ? 'all' : 'pick' }); render(); return; }
@@ -306,7 +331,7 @@ ${printView(vis)}`;
   app.addEventListener('drop', (e) => { if (!dragId) return; const c = e.target.closest('.is-card[data-drop]'); const id = dragId; dragId = null; if (!c || c.dataset.pid === id) return; e.preventDefault(); moveTo(id, c.dataset.pid); });
 
   async function load(c) {
-    code = c; draft = null; msg = ''; pickOpen = 0; showHidden = false; editing.clear();
+    code = c; draft = null; msg = ''; DEFU = null; pickOpen = 0; showHidden = false; editing.clear();
     try { D = await (await fetch(`${BASE()}${encodeURIComponent(c)}.json`, { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load this team.</p>'; return; }
     try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(c)}`); } catch { /* */ }
     render();

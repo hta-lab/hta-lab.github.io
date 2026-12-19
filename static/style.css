@@ -3189,3 +3189,11 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
   #rt-app .rt-obj{min-height:560px}#rt-app .rt-huge{min-height:440px}
   .rt-ck:not(.on){color:transparent}
 }
+/* individual characteristics: units */
+.is-unit{margin-bottom:14px}
+.is-uh{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:8px;padding:6px 12px;margin-bottom:8px;border-left:8px solid #1C1D24}
+.ce-u{font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:.03em;color:#D7102A;outline:none;min-width:80px}.ce-u:focus{box-shadow:0 0 0 2px #FFC000;border-radius:3px}
+.is-uh span{font-weight:700;font-size:12px;color:#555863}
+.is-uempty{color:#fff;font-weight:600;margin:0 0 8px}
+.is-us{display:flex;gap:5px;align-items:center;font-weight:700;font-size:12px}.is-us select{font-size:12px;padding:4px;font-weight:700}
+@media print{ .isp-unit{font-family:Anton,Impact,sans-serif;font-size:18pt;color:#fff;background:#D7102A;padding:1mm 5mm;border-radius:1.2mm;letter-spacing:.03em} }
