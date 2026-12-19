@@ -132,7 +132,7 @@ ${gamesOpen ? `<div class="is-glist">${D.games.map((g) => gameChip(g, codes.incl
     app.innerHTML = `<div class="is-bar no-print"><div class="is-lg">${lgBtn('el', 'EuroLeague')}${lgBtn('il', 'Winner League')}</div>
 <label>Opponent <select data-team="1">${IDX.teams.map(([c, n]) => `<option value="${esc(c)}"${c === code ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
 <button type="button" class="btn" data-print="1">⬇ Download / print PDF</button><button type="button" class="btn ghost small" data-resetorder="1"${cur().order ? '' : ' hidden'}>Order by minutes</button>
-${ST ? `<button type="button" class="btn${dirty() ? '' : ' ghost'}" data-save="1"${dirty() ? '' : ' disabled'}>💾 Save for the staff</button>${dirty() ? '<button type="button" class="btn ghost small" data-discard="1">Discard changes</button>' : ''}` : ''}
+${!ST ? `<button type="button" class="btn ghost" data-needunlock="1">🔒 Unlock to save</button>` : !S?.canSave?.() ? `<a class="btn ghost" href="scouting.html">🔗 Connect this device to save</a>` : `<button type="button" class="btn${dirty() ? '' : ' ghost'}" data-save="1"${dirty() ? '' : ' disabled'}>${dirty() ? '💾 Save for the staff' : '✓ Nothing new to save'}</button>${dirty() ? '<button type="button" class="btn ghost small" data-discard="1">Discard changes</button>' : ''}`}
 <span class="is-msg ${dirty() ? 'warn' : ''}">${esc(msg || (dirty() ? 'Unsaved changes' : ''))}</span></div>
 ${ST ? '' : `<div class="card no-print is-lock"></div>`}
 ${gamesPanel(codes)}
@@ -206,8 +206,8 @@ ${hid.length ? `<section class="card no-print"><button type="button" class="btn 
   // ---------- events ----------
   app.addEventListener('input', (e) => {
     const d = e.target.dataset;
-    if (d.top) { setTop(d.top, e.target.value); const was = true; app.querySelectorAll('.is-st tr.' + (d.top === 'l1' ? 'is-sel' : 'is-all') + ' th').forEach((th) => { th.textContent = (e.target.value.trim() || (d.top === 'l1' ? autoL1() : 'SEASON')); }); const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); } const m = app.querySelector('.is-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } return; }
-    if (d.pf) { const [id, k] = [d.pf.slice(0, d.pf.lastIndexOf('|')), d.pf.slice(d.pf.lastIndexOf('|') + 1)]; const was = dirty(); setP(id, k, e.target.value); if (!was) { const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); } const m = app.querySelector('.is-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } } }
+    if (d.top) { setTop(d.top, e.target.value); const was = true; app.querySelectorAll('.is-st tr.' + (d.top === 'l1' ? 'is-sel' : 'is-all') + ' th').forEach((th) => { th.textContent = (e.target.value.trim() || (d.top === 'l1' ? autoL1() : 'SEASON')); }); const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.is-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } return; }
+    if (d.pf) { const [id, k] = [d.pf.slice(0, d.pf.lastIndexOf('|')), d.pf.slice(d.pf.lastIndexOf('|') + 1)]; const was = dirty(); setP(id, k, e.target.value); if (!was) { const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.is-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } } }
   });
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;
@@ -224,6 +224,7 @@ ${hid.length ? `<section class="card no-print"><button type="button" class="btn 
     if (d.mv) { const i = d.mv.lastIndexOf('|'); moveTo(d.mv.slice(0, i), null, Number(d.mv.slice(i + 1))); return; }
     if (d.resetorder) { setTop('order', null); render(); return; }
     if (d.save) { save(); return; }
+    if (d.needunlock) { const f = app.querySelector('.is-lock'); f?.scrollIntoView({ block: 'center' }); f?.querySelector('input[type=password]')?.focus(); msg = 'Type the team password below and press Unlock, then Save.'; const m = app.querySelector('.is-msg'); if (m) m.textContent = msg; return; }
     if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; msg = ''; render(); } return; }
     if (d.gopen) { gamesOpen = !gamesOpen; render(); return; }
     if (d.showhid) { showHidden = !showHidden; render(); return; }
