@@ -113,7 +113,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
 <footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><label class="is-us">Section <select data-unit="${esc(id)}">${[...UNITS, [0, 'NOT ON THE SHEET']].map(([u, l]) => `<option value="${u}"${unitOf(p) === u ? ' selected' : ''}>${u ? esc(lab('u' + u)) : l}</option>`).join('')}</select></label></span></footer></article>`;
   }
 
-  // ---------- printed / downloaded sheet: the website design, six players per A4 landscape page ----------
+  // ---------- printed / downloaded sheet: the website design, one unit (max 5 players) per A4 portrait page ----------
   const bullet = (line) => { const t = line.replace(/^[-•·*]\s*/, ''), m = t.match(/^(.{2,40}?)\s+[-–—:]\s+(.+)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
   function pRow(p, ln) {
     const v = lineVals(p, ln), cols = shownCols();
@@ -128,15 +128,16 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
   function printCard(p) {
     const id = p.id, th = pf(id, 'threat') || '';
     const keys = String(pf(id, 'keys') ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-    return `<div class="isp-card"><div class="isp-h"><span class="isp-no">${esc(no(p))}</span><span class="isp-nm">${esc(nm(p))}</span><span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span><span class="isp-thl">${esc(lab('threat'))}</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
-<div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"><span>PHOTO</span></div>
-<dl class="isp-info">${infoOf(p).map(([k, v]) => `<dt>${esc(lab(k))}</dt><dd>${esc(v) || '–'}</dd>`).join('')}</dl>
-<div class="isp-keys"><div class="isp-kh">${esc(lab('keys'))}</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : ''}</div></div>
+    const load = keys.join(' ').length * (activeLines().length > 1 ? 1.35 : 1) + keys.length * 25, dense = load > 620 ? ' dense2' : load > 380 ? ' dense' : '';
+    const meta = infoOf(p).filter(([k, v]) => k !== 'club' && String(v ?? '').trim() !== '').map(([k, v]) => (k === 'age' ? `${v} yrs` : v)).join(' · ');
+    return `<div class="isp-card"><div class="isp-h"><span class="isp-no">${esc(no(p))}</span><span class="isp-nm">${esc(nm(p))}</span>${meta ? `<span class="isp-meta">${esc(meta)}</span>` : ''}<span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span><span class="isp-thl">${esc(lab('threat'))}</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
+<div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"></div>
+<div class="isp-keys${dense}"><div class="isp-kh">${esc(lab('keys'))}</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : '<div class="isp-empty">–</div>'}</div></div>
 <table class="isp-st"><thead><tr><th class="l">${esc(lab('stats'))}</th>${shownCols().map(([k]) => `<th>${esc(lab('c_' + k))}</th>`).join('')}</tr></thead><tbody>${activeLines().map((ln) => pRow(p, ln)).join('')}</tbody></table></div>`;
   }
   function printView() {
     const pages = [];
-    for (const [u] of UNITS) { const L = inUnit(u); for (let i = 0; i < L.length; i += 6) pages.push([u, L.slice(i, i + 6)]); }
+    for (const [u] of UNITS) { const L = inUnit(u); for (let i = 0; i < L.length; i += 5) pages.push([u, L.slice(i, i + 5)]); }
     const sub = `${D.comp} · ${activeLines().map((ln) => `${nameOf(ln)} (${codesOf(ln).length} game${codesOf(ln).length === 1 ? '' : 's'})`).join(' · ')}`;
     return `<div class="isp">${pages.map(([u, pg], i) => `<section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="isp-unit">${esc(lab('u' + u))}</div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
 <div class="isp-grid">${pg.map(printCard).join('')}</div>
@@ -304,7 +305,10 @@ ${printView()}`;
     const sm = e.target.closest('summary[data-cust]'); if (sm) { custOpen = !sm.parentElement.open; return; }
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.lg) { if (d.lg !== LG) { if (dirty() && !confirm('Leave without saving your changes?')) return; LG = d.lg; boot(true); } return; }
-    if (d.print) { editing.clear(); render(); setTimeout(() => window.print(), 80); return; }
+    if (d.print) {
+      if (document.documentElement.classList.contains('is-embed')) { const u = new URL(location.href); u.searchParams.delete('embed'); u.searchParams.set('print', '1'); window.open(u.toString(), '_blank'); return; }
+      editing.clear(); render(); setTimeout(() => window.print(), 80); return;
+    }
     if (d.save) { save(); return; }
     if (d.needunlock) { const f = app.querySelector('.is-lock'); f?.scrollIntoView({ block: 'center' }); f?.querySelector('input[type=password]')?.focus(); const m = app.querySelector('.is-msg'); if (m) m.textContent = 'Type the team password below and press Unlock, then Save.'; return; }
     if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; msg = ''; render(); } return; }
@@ -356,6 +360,7 @@ ${printView()}`;
     const want = switching ? null : qs.get('team');
     const now = Date.now(), next = IDX.teams.find((t) => t[3] && new Date(t[3]).getTime() > now - 3 * 3600e3);
     await load(IDX.teams.some((t) => t[0] === want) ? want : (next || IDX.teams[0])[0]);
+    if (!switching && qs.has('print')) { try { history.replaceState(null, '', location.search.replace(/[?&]print=1/, '').replace(/^&/, '?') || location.pathname); } catch { /* */ } setTimeout(() => window.print(), 1500); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot()); else boot();
 })();
