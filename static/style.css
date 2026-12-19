@@ -3058,3 +3058,21 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
   .isp-st td.none{font-size:8pt;font-style:italic;color:#555863}
   .isp-ft{display:flex;justify-content:space-between;font-size:7pt;font-weight:600;color:#FFD6DC}
 }
+/* individual characteristics: editing everything */
+.is-h input.is-no{width:48px;border:0;outline:0;background:var(--is-r);color:#fff;font-family:Anton,Impact,sans-serif;font-size:22px;text-align:center;border-radius:4px;padding:1px 4px}
+.is-h input.is-name{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#fff;font-family:Anton,Impact,sans-serif;font-size:22px;letter-spacing:.02em;text-transform:uppercase;padding:1px 4px;border-radius:4px}
+.is-h input.is-name:focus,.is-h input.is-no:focus{box-shadow:0 0 0 2px #FF8A9A}
+.is-line{border:1px solid var(--line,#e3e4e8);border-radius:10px;padding:10px;margin-top:10px}.is-line.off{opacity:.75}
+.is-lh{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:8px}.is-lh label{display:flex;gap:6px;align-items:center;font-weight:700;font-size:13px}
+.is-lh input[data-lname]{width:210px;text-transform:uppercase;font-weight:700}
+.is-ln{background:var(--is-r,#D7102A);color:#fff;font-weight:800;font-size:11px;letter-spacing:.1em;padding:4px 8px;border-radius:4px}
+.is-line+.is-line .is-ln{background:#1C1D24}
+.is-cust summary{cursor:pointer;padding:4px 0}.is-cg{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:10px}.is-cg h4{margin:0 0 6px}
+.is-cf{display:grid;grid-template-columns:150px 1fr;gap:8px;align-items:center;margin-bottom:5px;font-size:13px;font-weight:600}.is-cf input{min-width:0}
+.is-cc{grid-template-columns:22px 1fr}
+@media (max-width:700px){.is-cg{grid-template-columns:1fr}.is-cf{grid-template-columns:110px 1fr}}
+.is-st td.ov{box-shadow:inset 0 -2px 0 #FFC000}
+.is-st td.ed{padding:1px!important;background:#fff!important}.is-st td.ed input{width:100%;min-width:30px;border:1px solid #DCDDE2;border-radius:3px;text-align:center;font-size:12px;padding:3px 1px;background:#FFFBEA;color:#1C1D24}
+.is-st td.ed input::placeholder{color:#9a9ba3}
+.is-fb{display:flex;gap:6px;flex-wrap:wrap}
+.is-gtop{gap:10px}
