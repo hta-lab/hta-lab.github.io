@@ -1,0 +1,246 @@
+// HTA LAB — Hapoel pre-game routine: every staff document for one opponent in one place.
+// Tabs: Individual characteristics (the existing sheet, embedded), Game plan, Bench plan, Practice plans, Rotations,
+// Game objectives. Every text — titles, labels and the staff's notes — can be typed over; rows can be added and removed
+// where it makes sense. Saved encrypted in the staff store (record type "routine", one record per opponent) and
+// downloaded as PDF pages in the Hapoel red design.
+(() => {
+  const app = document.getElementById('rt-app'); if (!app) return;
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nowIso = () => new Date().toISOString();
+  const uid = () => Math.random().toString(36).slice(2, 8);
+  const qs0 = new URLSearchParams(location.search);
+  let LG = qs0.get('lg') === 'il' ? 'il' : 'el';
+  const BASE = () => (LG === 'il' ? 'il/pregame/' : 'pregame/'), RK = () => (LG === 'il' ? 'il:' + code : code);
+  let IDX = null, D = null, S = null, ST = null, code = '', msg = '', tab = qs0.get('doc') || 'ic', draft = null;
+  const DOCS = [['ic', 'Individual characteristics'], ['gp', 'Game plan'], ['bp', 'Bench plan'], ['pp', 'Practice plans'], ['rot', 'Rotations'], ['obj', 'Game objectives']];
+
+  // ---------- saved record + unsaved changes ----------
+  const saved = () => (ST?.routine?.[RK()] && !ST.routine[RK()].deleted ? ST.routine[RK()] : {});
+  const get = (k) => (draft?.v && k in draft.v ? draft.v[k] : saved().v?.[k]);
+  const getL = (k) => (draft?.L && k in draft.L ? draft.L[k] : saved().L?.[k]);
+  const touch = () => { draft ||= { v: {}, L: {} }; };
+  const set = (k, v) => { touch(); draft.v[k] = v; };
+  const setL = (k, v) => { touch(); draft.L[k] = v; };
+  const dirty = () => !!draft;
+  const markDirty = () => { const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.rt-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } };
+
+  // editable text: every label and every note is one of these
+  const ce = (k, def = '', cls = '', ph = '') => { const v = get(k); return `<div class="ce ${cls}" contenteditable="true" spellcheck="false" data-k="${esc(k)}" data-ph="${esc(ph)}">${esc(v ?? def)}</div>`; };
+  const inp = (k, def = '', list = '', cls = '', ph = '') => { const v = get(k); return `<input class="rt-in ${cls}" data-k="${esc(k)}" value="${esc(v ?? def)}"${list ? ` list="${list}"` : ''} placeholder="${esc(ph)}">`; };
+
+  // ---------- opponent facts ----------
+  const tz = 'Asia/Jerusalem';
+  const nextDate = () => (D?.next?.utc ? new Date(D.next.utc).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz }) : '');
+  const nextTime = () => (D?.next?.utc ? new Date(D.next.utc).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
+  const venue = () => D?.next?.venue || '';
+  const hapNames = () => (D?.hap?.roster || []).map((p) => p.n);
+  const oppNames = () => (D?.players || []).map((p) => p.n);
+  const lists = () => `<datalist id="rt-hap">${hapNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="rt-opp">${(D?.players || []).map((p) => `<option value="${esc(p.n)}">#${esc(p.no || '')}</option>`).join('')}</datalist>`;
+
+  // ---------- page frame (screen and PDF) ----------
+  const page = (doc, titleDef, body, orient = 'l', tag = '', pageKey = '') => `<section class="rt-page rt-${orient}">
+<div class="rt-top">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div class="rt-tt">${ce(doc + '.kicker', 'HAPOEL TEL AVIV', 'rt-kick')}${ce((pageKey || doc) + '.title', titleDef, 'rt-title')}</div>
+${tag}<div class="rt-opp"><b>${esc(D.name)}</b><span>${esc([nextDate(), nextTime(), D.next ? (D.next.home ? 'HOME' : 'AWAY') : ''].filter(Boolean).join(' · '))}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div>
+${body}
+<div class="rt-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span>${esc(D.comp)}</span></div></section>`;
+  const head = (k, def) => `<div class="rt-h">${ce(k, def)}</div>`;
+  const labRow = (lk, ldef, vk, ph = '') => `<div class="rt-lr">${ce(lk, ldef, 'rt-lab')}${ce(vk, '', 'rt-val', ph)}</div>`;
+  const infoRow = (doc) => `<div class="rt-info">${[['opp', 'OPPONENT', D.name], ['date', 'DATE', nextDate()], ['time', 'TIP-OFF', nextTime()], ['venue', 'CITY / VENUE', venue()]].map(([k, l, v]) => `<div>${ce(`${doc}.l.${k}`, l, 'rt-il')}${ce(`${doc}.${k}`, v, 'rt-iv')}</div>`).join('')}</div>`;
+
+  // ---------- GAME PLAN ----------
+  function gamePlan() {
+    const D1 = [['general', 'GENERAL'], ['trans', 'TRANSITION DEFENSE'], ['pr5', 'P&R WITH 5'], ['pr4', 'P&R WITH 4'], ['post', 'LOW POST'], ['pin', 'PIN DOWNS / STAGGER'], ['other', 'OTHER']];
+    const O1 = [['general', 'GENERAL'], ['trans', 'TRANSITION'], ['pr5', 'P&R WITH 5'], ['pr4', 'P&R WITH 4'], ['offs', 'OFF-BALL SCREENS'], ['inside', 'INSIDE PLAY'], ['other', 'OTHER']];
+    const pos = ['PG', 'SG', 'SF', 'PF', 'C'];
+    const body = `${infoRow('gp')}
+<div class="rt-2"><div>${head('gp.l.keys', 'KEYS TO WIN')}${[1, 2, 3, 4].map((i) => `<div class="rt-lr">${ce('gp.l.k' + i, String(i), 'rt-lab rt-num')}${ce('gp.k' + i, '', 'rt-val', 'Key to win…')}</div>`).join('')}</div>
+<div>${head('gp.l.mu', 'STARTING MATCHUPS')}<div class="rt-mu rt-muh">${ce('gp.l.mpos', 'POS', 'rt-lab')}${ce('gp.l.mno', '#', 'rt-lab')}${ce('gp.l.mthem', 'THEIR PLAYER', 'rt-lab')}${ce('gp.l.mus', 'OUR PLAYER', 'rt-lab')}</div>
+${pos.map((p, i) => `<div class="rt-mu">${ce('gp.l.p' + i, p, 'rt-pos')}${inp('gp.mno' + i, '', '', 'c')}${inp('gp.mthem' + i, '', 'rt-opp', '', 'Their player')}${inp('gp.mus' + i, '', 'rt-hap', '', 'Our player')}</div>`).join('')}</div></div>
+<div class="rt-2"><div>${head('gp.l.def', 'DEFENSIVE KEYS')}${D1.map(([k, l]) => labRow('gp.l.d.' + k, l, 'gp.d.' + k)).join('')}</div>
+<div>${head('gp.l.off', 'OFFENSIVE KEYS')}${O1.map(([k, l]) => labRow('gp.l.o.' + k, l, 'gp.o.' + k)).join('')}</div></div>
+${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
+    return page('gp', 'GAME PLAN', body, 'l');
+  }
+
+  // ---------- BENCH PLAN ----------
+  const PLAYS = [['trans', 'TRANSITION'], ['top', 'TOP SERIES'], ['side', 'SIDE SERIES'], ['horns', 'HORNS'], ['zip', 'ZIP SERIES'], ['s40', '40 SERIES'], ['short', 'SHORT PLAYS'], ['post', 'LOW POST'], ['zone', 'VS. ZONE']];
+  function playsBox(doc, title, cats, n = 2) {
+    return `<div>${head(doc + '.l.plays', title)}${cats.map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.pc.${k}`, l, 'rt-lab')}<div class="rt-pll">${Array.from({ length: n }, (_, i) => `<div class="rt-plr"><span class="rt-ck${get(`${doc}.pk.${k}.${i}`) ? ' on' : ''}" data-tog="${doc}.pk.${k}.${i}">✓</span>${ce(`${doc}.p.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
+  }
+  const special = (doc) => `<div>${head(doc + '.l.sp', 'SPECIAL SITUATIONS')}${[['sob', 'SOB'], ['bob', 'BOB'], ['eob', 'EOB']].map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.sp.${k}`, l, 'rt-lab rt-red')}<div class="rt-pll">${[0, 1].map((i) => `<div class="rt-plr">${ce(`${doc}.sp.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
+  function benchPlan() {
+    const DEF = [['mu', 'MATCHUPS'], ['pr', 'P&R COVERAGE'], ['alt', 'ALTERNATIVES'], ['ft', 'FREE THROWS']];
+    const OFF = [['open', 'OPENING SETS'], ['targets', 'TARGETS'], ['drop', 'VS. DROP'], ['switch', 'VS. SWITCHES'], ['show', 'VS. SHOW'], ['rot', 'ROTATION']];
+    const Q = ['1Q', '2Q', '3Q', '4Q', 'OT'];
+    const fouls = `<div>${head('bp.l.fouls', 'FOULS & TIMEOUTS')}<div class="rt-fo rt-foh"><span></span>${ce('bp.l.tf', 'TEAM FOULS', 'rt-lab')}${ce('bp.l.to', 'TIMEOUTS', 'rt-lab')}</div>${Q.map((q) => `<div class="rt-fo"><span class="rt-q">${q}</span><span class="rt-fb">${[1, 2, 3, 4, 5].map((i) => `<span class="rt-ck n${get(`bp.f.${q}.${i}`) ? ' on' : ''}" data-tog="bp.f.${q}.${i}">${i}</span>`).join('')}</span><span class="rt-fb">${[1, 2].map((i) => `<span class="rt-ck n${get(`bp.t.${q}.${i}`) ? ' on' : ''}" data-tog="bp.t.${q}.${i}">T</span>`).join('')}</span></div>`).join('')}</div>`;
+    const lineups = `<div>${head('bp.l.lu', 'LINEUPS BY QUARTER')}${['1Q', '2Q', '3Q', '4Q'].map((q) => `<div class="rt-luq"><span class="rt-q">${q}</span>${[0, 1].map((r) => `<div class="rt-lu">${[0, 1, 2, 3, 4].map((i) => inp(`bp.lu.${q}.${r}.${i}`, '', 'rt-hap', 'c', String(i + 1))).join('')}</div>`).join('')}</div>`).join('')}</div>`;
+    const body = `${infoRow('bp')}<div class="rt-2 rt-bp"><div>${head('bp.l.def', 'DEFENSE')}${DEF.map(([k, l]) => labRow('bp.l.d.' + k, l, 'bp.d.' + k)).join('')}
+${head('bp.l.off', 'OFFENSE')}${OFF.map(([k, l]) => labRow('bp.l.o.' + k, l, 'bp.o.' + k)).join('')}${fouls}</div>
+<div>${lineups}${playsBox('bp', 'PLAYS', PLAYS)}${special('bp')}</div></div>`;
+    return page('bp', 'BENCH PLAN', body, 'p', `<div class="rt-tag">${ce('bp.tag', 'GAME DAY', 'rt-tagt')}</div>`);
+  }
+
+  // ---------- PRACTICE PLANS ----------
+  const SESS = [['TAPED', ['VIDEO', 'WT', 'WARM UP', '5-ON-0', 'D: 1/2', 'O: 1/2', 'O: ½+1', 'WATER BREAK', 'D: 1/2', 'SHOOT']], ['TAPED', ['WT', 'WARM UP', '5-ON-0', 'D: ½+1', 'D: 1/2', 'O: 1/2', 'WATER BREAK', 'HC', 'D: 1/2', 'O: ½+1', 'SHOOT']],
+    ['TAPED', ['WT', 'WARM UP', '5-ON-0', 'D: ½+1', 'D: 1/2', 'O: ½+1', 'WATER BREAK', 'O: 1/2', 'D: 1/2', 'SHOOT']], ['PRE-GAME', ['VID + WT', 'WARM UP', '5-ON-0', 'SHOOT', 'D: 1/2', 'SHOOT']],
+    ['RECOVERY', ['VID + WT', 'WARM UP', '5-ON-0', 'D: 1/2', 'WATER BREAK', '5-ON-0', 'D: 1/2', 'SHOOT']], ['PRE-GAME', ['VIDEO', 'WT', 'WARM UP', '5-ON-0', 'SHOOT', 'D: 1/2', 'SHOOT']],
+    ['UNTAPED', ['MEET', 'OBJECTIVES', 'WT', 'WARM UP', '5-ON-0', 'DEF', 'SHOOT', 'WATER BREAK', 'D: 1/2', 'D: 1/2', 'SHOOT']]];
+  const sessions = () => getL('pp.sessions') || SESS.map((s, i) => ({ id: 's' + (i + 1), tag: s[0], blocks: s[1].map((n, j) => ({ id: `b${j}`, n })) }));
+  const PCATS = PLAYS.filter(([k]) => k !== 's40');
+  function practice(s, si, n) {
+    const B = s.blocks, total = B.reduce((a, b) => a + (Number(get(`pp.${s.id}.${b.id}.min`)) || 0), 0), skip = !!get(`pp.${s.id}.skip`);
+    const rows = B.map((b, j) => {
+      const water = /^WATER/i.test(get(`pp.${s.id}.${b.id}.n`) ?? b.n);
+      const ctl = `<span class="rt-rc no-print"><button type="button" data-bmv="${si}|${j}|-1" title="Up">▲</button><button type="button" data-bmv="${si}|${j}|1" title="Down">▼</button><button type="button" data-bdel="${si}|${j}" title="Remove">✕</button></span>`;
+      return `<div class="rt-sr${water ? ' water' : ''}">${inp(`pp.${s.id}.${b.id}.t`, '', '', 'c', '00:00')}${inp(`pp.${s.id}.${b.id}.min`, '', '', 'c rt-min', 'min')}${ce(`pp.${s.id}.${b.id}.n`, b.n, 'rt-blk')}${ce(`pp.${s.id}.${b.id}.d`, '', 'rt-val', water ? '' : 'Drills & teaching points')}${ctl}</div>`;
+    }).join('');
+    const groups = `<div>${head(`pp.${s.id}.l.gr`, 'GROUPS')}<div class="rt-g3 rt-g3h">${[1, 2, 3].map((i) => ce(`pp.l.team${i}`, 'TEAM ' + i, 'rt-lab')).join('')}</div>${[0, 1, 2, 3, 4, 5].map((r) => `<div class="rt-g3">${[1, 2, 3].map((i) => inp(`pp.${s.id}.g.${i}.${r}`, '', 'rt-hap')).join('')}</div>`).join('')}
+${labRow(`pp.l.out`, 'OUT / LIMITED', `pp.${s.id}.out`)}</div>`;
+    const body = `<div class="rt-info">${[['date', 'DATE'], ['day', 'DAY'], ['session', 'SESSION'], ['start', 'START TIME']].map(([k, l]) => `<div>${ce(`pp.l.${k}`, l, 'rt-il')}${ce(`pp.${s.id}.${k}`, '', 'rt-iv')}</div>`).join('')}</div>
+<div class="rt-pp"><div><div class="rt-sr rt-srh">${ce('pp.l.time', 'TIME', 'rt-lab')}${ce('pp.l.min', 'MIN', 'rt-lab')}${ce('pp.l.block', 'BLOCK', 'rt-lab')}${ce('pp.l.drills', 'DRILLS & TEACHING POINTS', 'rt-lab')}</div>${rows}
+<div class="rt-sr rt-tot"><span>${ce('pp.l.total', 'TOTAL', '')}</span><b>${total || ''}</b><span></span></div>
+<p class="no-print rt-add"><button type="button" class="btn ghost small" data-badd="${si}">+ Add a block</button></p></div>
+<div>${groups}${playsBox(`pp.${s.id}`, 'PLAYS TO RUN', PCATS)}${special(`pp.${s.id}`)}</div></div>
+<div class="no-print rt-sctl"><span class="muted small">Session ${si + 1} of ${n}</span><label class="rt-ckl"><input type="checkbox" data-skip="${s.id}"${skip ? '' : ' checked'}> In the download</label><button type="button" class="btn ghost small" data-smv="${si}|-1">▲ Move up</button><button type="button" class="btn ghost small" data-smv="${si}|1">▼ Move down</button><button type="button" class="btn ghost small" data-sdup="${si}">Copy this session</button><button type="button" class="btn ghost small" data-sdel="${si}">Remove this session</button></div>`;
+    return page('pp', 'PRACTICE PLAN', body, 'p', `<div class="rt-tag">${ce(`pp.${s.id}.tag`, s.tag, 'rt-tagt')}</div>`, 'pp').replace('<section class="rt-page', `<section${skip ? ' data-skip="1"' : ''} class="rt-page`);
+  }
+  const practicePlans = () => { const L = sessions(); return L.map((s, i) => practice(s, i, L.length)).join('') + `<p class="no-print rt-add"><button type="button" class="btn small" data-sadd="1">+ Add a practice session</button></p>`; };
+
+  // ---------- ROTATIONS ----------
+  const rotPlayers = () => Array.from({ length: 15 }, (_, i) => (get(`rot.n.${i}`) ?? hapNames()[i] ?? '').trim());
+  function rotations() {
+    const names = rotPlayers(), Q = ['1Q', '2Q', '3Q', '4Q'];
+    const on = (q, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${q}.${m}.${s}`) || '').filter(Boolean);
+    const mins = (n, q) => Array.from({ length: 10 }, (_, m) => on(q, m).filter((x) => x === n).length).reduce((a, b) => a + b, 0);
+    const hp = D.hap?.roster || [];
+    const top = `<div>${head('rot.l.min', 'MINUTES BY QUARTER (from the grid below)')}<div class="rt-rt rt-rth">${['#', 'PLAYER', 'POS', ...Q, 'TOTAL'].map((l, i) => ce('rot.l.c' + i, l, 'rt-lab')).join('')}</div>
+${names.map((n, i) => { const p = hp.find((x) => x.n === n); const m = Q.map((q) => (n ? mins(n, q) : 0)); const t = m.reduce((a, b) => a + b, 0); return `<div class="rt-rt">${inp(`rot.no.${i}`, p?.no || '', '', 'c')}${inp(`rot.n.${i}`, hapNames()[i] || '', 'rt-hap', '', 'Player')}${inp(`rot.pos.${i}`, p?.pos ? String(p.pos).slice(0, 1).toUpperCase() : '', '', 'c')}${m.map((x) => `<span class="rt-calc">${n && x ? x : ''}</span>`).join('')}<span class="rt-calc b">${n && t ? t : ''}</span></div>`; }).join('')}
+<div class="rt-rt rt-rtt"><span></span><span>TOTAL (50 per quarter)</span><span></span>${Q.map((q) => { const s = Array.from({ length: 10 }, (_, m) => on(q, m).length).reduce((a, b) => a + b, 0); return `<span class="rt-calc${s && s !== 50 ? ' bad' : ''}">${s || ''}</span>`; }).join('')}<span></span></div></div>`;
+    const opts = (v) => `<option value=""></option>${names.filter(Boolean).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}${v && !names.includes(v) ? `<option selected>${esc(v)}</option>` : ''}`;
+    const grid = (q, title) => `<div>${head(`rot.l.q${q}`, title)}<div class="rt-gr rt-grh"><span>MIN</span>${[1, 2, 3, 4, 5].map((i) => `<span>${i}</span>`).join('')}<span>ON</span></div>${Array.from({ length: 10 }, (_, m) => { const c = on(q, m).length; return `<div class="rt-gr"><span class="rt-q">${10 - m}'</span>${[0, 1, 2, 3, 4].map((s) => `<select data-k="rot.g.${q}.${m}.${s}">${opts(get(`rot.g.${q}.${m}.${s}`) || '')}</select>`).join('')}<span class="rt-calc${c && c !== 5 ? ' bad' : ''}">${c || ''}</span></div>`; }).join('')}</div>`;
+    const body = `${top}<div class="rt-2">${grid('1Q', '1ST QUARTER')}${grid('2Q', '2ND QUARTER')}</div><div class="rt-2">${grid('3Q', '3RD QUARTER')}${grid('4Q', '4TH QUARTER')}</div>`;
+    return page('rot', 'ROTATIONS', body, 'p rt-rotp');
+  }
+
+  // ---------- GAME OBJECTIVES ----------
+  const MET = [['drtg', 'DEFENSIVE RATING', 'Points allowed per 100 possessions'], ['fbp', 'FAST BREAK POINTS', 'Points scored in transition'], ['dreb', 'DEFENSIVE REBOUNDS', 'Total defensive rebounds'], ['oreb', 'OFFENSIVE REBOUNDS', 'Total offensive rebounds']];
+  function objectives() {
+    const metric = ([k, n, d]) => { const met = get(`obj.${k}.met`); return page('obj', 'GAME OBJECTIVES', `<div class="rt-obj"><div class="rt-on">${ce(`obj.${k}.name`, n, 'rt-big')}${ce(`obj.${k}.desc`, d, 'rt-desc')}</div>
+<div class="rt-ob"><div class="rt-obh dark">${ce('obj.l.target', 'TARGET', '')}</div>${ce(`obj.${k}.target`, '', 'rt-huge dark')}</div><div class="rt-ob"><div class="rt-obh">${ce('obj.l.game', 'GAME', '')}</div>${ce(`obj.${k}.game`, '', 'rt-huge')}</div></div>
+<div class="rt-met">${ce('obj.l.met', 'OBJECTIVE MET?', 'rt-metl')}<span class="rt-yn${met === 'yes' ? ' on yes' : ''}" data-met="${k}|yes">YES</span><span class="rt-yn${met === 'no' ? ' on no' : ''}" data-met="${k}|no">NO</span></div>`, 'l', '', 'obj.p.' + k); };
+    const num = (k) => { const v = parseFloat(String(get(k) ?? '').replace(',', '.')); return Number.isFinite(v) ? v : null; };
+    const pw = num('obj.pt.with.poss'), po = num('obj.pt.without.poss'), qw = num('obj.pt.with.pts'), qo = num('obj.pt.without.pts');
+    const tp = pw != null || po != null ? (pw || 0) + (po || 0) : null, tq = qw != null || qo != null ? (qw || 0) + (qo || 0) : null;
+    const r = (a, b) => (a != null && b ? (a / b).toFixed(2) : ''), p = (a, b) => (a != null && b ? Math.round(100 * a / b) + '%' : '');
+    const pt = page('obj', 'POSSESSIONS: PAINT TOUCHES', `<div class="rt-tb rt-tb5"><span></span>${['POSS.', '% PAINT TOUCH', 'PTS', 'PTS / POSS.'].map((l, i) => ce('obj.l.pt' + i, l, 'rt-lab')).join('')}
+${ce('obj.l.ptw', 'WITH', 'rt-lab rt-red')}${inp('obj.pt.with.poss', '', '', 'c big')}<span class="rt-calc">${p(pw, tp)}</span>${inp('obj.pt.with.pts', '', '', 'c big')}<span class="rt-calc">${r(qw, pw)}</span>
+${ce('obj.l.pto', 'WITHOUT', 'rt-lab rt-red')}${inp('obj.pt.without.poss', '', '', 'c big')}<span class="rt-calc">${p(po, tp)}</span>${inp('obj.pt.without.pts', '', '', 'c big')}<span class="rt-calc">${r(qo, po)}</span>
+${ce('obj.l.ptt', 'TOTAL', 'rt-lab')}<span class="rt-calc b">${tp ?? ''}</span><span class="rt-calc">${tp ? '100%' : ''}</span><span class="rt-calc b">${tq ?? ''}</span><span class="rt-calc">${r(tq, tp)}</span></div>
+${labRow('obj.l.ptn', 'NOTES', 'obj.pt.notes')}`, 'l', '', 'obj.p.pt');
+    const sum = page('obj', 'GAME OBJECTIVES: SUMMARY', `<div class="rt-tb rt-tb4"><span></span>${['TARGET', 'GAME', 'MET?', 'SEASON AVERAGE'].map((l, i) => ce('obj.l.s' + i, l, 'rt-lab')).join('')}
+${MET.map(([k, n]) => `<div class="rt-lab rt-red">${esc(get(`obj.${k}.name`) ?? n)}</div><span class="rt-calc b">${esc(get(`obj.${k}.target`) ?? '')}</span><span class="rt-calc b">${esc(get(`obj.${k}.game`) ?? '')}</span><span class="rt-calc ${get(`obj.${k}.met`) || ''}">${(get(`obj.${k}.met`) || '').toUpperCase()}</span>${ce(`obj.${k}.avg`, '', 'rt-val c')}`).join('')}
+${ce('obj.l.spt', 'PAINT TOUCHES', 'rt-lab rt-red')}${ce('obj.pt.target', '', 'rt-val c')}<span class="rt-calc b">${p(pw, tp)}</span><span class="rt-calc"></span>${ce('obj.pt.avg', '', 'rt-val c')}</div>`, 'l', '', 'obj.p.sum');
+    return MET.map(metric).join('') + pt + sum;
+  }
+
+  // ---------- page ----------
+  function docHtml(t) { return t === 'gp' ? gamePlan() : t === 'bp' ? benchPlan() : t === 'pp' ? practicePlans() : t === 'rot' ? rotations() : t === 'obj' ? objectives() : ''; }
+  function render() {
+    const keepScroll = window.scrollY;
+    const lgBtn = (k, l) => `<button type="button" class="btn small${LG === k ? '' : ' ghost'}" data-lg="${k}">${l}</button>`;
+    const saveBtn = !ST ? `<button type="button" class="btn ghost" data-needunlock="1">🔒 Unlock to save</button>` : !S?.canSave?.() ? `<a class="btn ghost" href="scouting.html">🔗 Connect this device to save</a>` : `<button type="button" class="btn${dirty() ? '' : ' ghost'}" data-save="1"${dirty() ? '' : ' disabled'}>${dirty() ? '💾 Save for the staff' : '✓ Nothing new to save'}</button>${dirty() ? '<button type="button" class="btn ghost small" data-discard="1">Discard changes</button>' : ''}`;
+    app.innerHTML = `${lists()}<div class="rt-bar no-print"><div class="rt-lg">${lgBtn('el', 'EuroLeague')}${lgBtn('il', 'Winner League')}</div>
+<label>Opponent <select data-team="1">${IDX.teams.map(([c, n, , u]) => `<option value="${esc(c)}"${c === code ? ' selected' : ''}>${esc(n)}${u ? ' · ' + new Date(u).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: tz }) : ''}</option>`).join('')}</select></label>
+${saveBtn}<span class="rt-msg ${dirty() ? 'warn' : ''}">${esc(msg || (dirty() ? 'Unsaved changes' : ''))}</span></div>
+${ST ? '' : '<div class="card no-print rt-lock"></div>'}
+<nav class="rt-tabs no-print">${DOCS.map(([k, l]) => `<button type="button" class="${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</nav>
+${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?embed=1&${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(code)}" title="Individual characteristics"></iframe>`
+    : `<div class="rt-dbar no-print"><button type="button" class="btn" data-print="one">⬇ Download ${esc(DOCS.find((d) => d[0] === tab)[1].toLowerCase())} (PDF)</button><button type="button" class="btn ghost" data-print="all">⬇ Download the whole routine</button><span class="muted small">Tap any text to change it — titles and labels too. Gray text is a hint and is not printed.</span>${tab !== 'pp' ? `<button type="button" class="btn ghost small" data-clear="${tab}">Clear this document</button>` : ''}</div>
+<div class="rt-doc on" data-doc="${tab}">${docHtml(tab)}</div>`}
+<div class="rt-all">${DOCS.filter(([k]) => k !== 'ic' && k !== tab).map(([k]) => `<div class="rt-doc" data-doc="${k}">${docHtml(k)}</div>`).join('')}</div>`;
+    if (!ST && S?.unlockForm) app.querySelector('.rt-lock').append(S.unlockForm(async () => { ST = S.plan; render(); }, 'Unlock with the team password to write, edit and save the pre-game routine for the staff.'));
+    window.scrollTo(0, keepScroll);
+  }
+
+  // re-draw after a change, keeping the cursor in the field the user moved to
+  function rr() { setTimeout(() => { const a = document.activeElement, k = a?.dataset?.k; render(); if (k) { const el = app.querySelector(`.rt-doc.on [data-k="${CSS.escape(k)}"]`); if (el) { el.focus(); if (el.isContentEditable) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } } } }, 0); }
+
+  // ---------- saving ----------
+  async function save() {
+    if (!draft) return;
+    msg = 'Saving…'; render();
+    const d = draft;
+    try {
+      ST = await S.save((pl) => {
+        pl.routine ||= {}; const k = RK(), b = pl.routine[k] && !pl.routine[k].deleted ? pl.routine[k] : {};
+        pl.routine[k] = { ...b, v: { ...(b.v || {}), ...d.v }, L: { ...(b.L || {}), ...d.L }, code, lg: LG, updatedAt: nowIso() };
+      }, `Pre-game routine: ${D.name}`);
+      draft = null; msg = '✓ Saved for the whole staff';
+    } catch (e) { msg = 'Not saved: ' + e.message; }
+    render();
+  }
+
+  // ---------- events ----------
+  const calcDocs = /^(rot\.|obj\.|pp\..*\.min$)/;
+  app.addEventListener('input', (e) => {
+    const t = e.target, k = t.dataset?.k; if (!k) return;
+    set(k, t.isContentEditable ? t.innerText.replace(/\n$/, '') : t.value); markDirty();
+  });
+  app.addEventListener('change', (e) => {
+    const t = e.target, d = t.dataset;
+    if (d.team) { if (dirty() && !confirm('You have unsaved changes for this opponent. Leave without saving?')) { t.value = code; return; } load(t.value); return; }
+    if (d.k && t.tagName === 'SELECT') { set(d.k, t.value); rr(); return; }
+    if (d.k && calcDocs.test(d.k)) { rr(); return; }
+    if (d.skip) { set(`pp.${d.skip}.skip`, !t.checked); render(); return; }
+  });
+  app.addEventListener('focusout', (e) => { const k = e.target.dataset?.k; if (k && e.target.isContentEditable && /^(obj\.(drtg|fbp|dreb|oreb)\.(name|target|game)|pp\..*\.n$)/.test(k)) rr(); });
+  app.addEventListener('keydown', (e) => { if (e.target.isContentEditable && e.target.classList.contains('rt-lab') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  app.addEventListener('paste', (e) => { if (!e.target.isContentEditable) return; e.preventDefault(); const txt = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, txt); });
+  const sMut = (fn) => { const L = structuredClone(sessions()); fn(L); setL('pp.sessions', L); render(); };
+  app.addEventListener('click', (e) => {
+    const tg = e.target.closest('[data-tog]'); if (tg) { set(tg.dataset.tog, !get(tg.dataset.tog)); tg.classList.toggle('on'); markDirty(); return; }
+    const mt = e.target.closest('[data-met]'); if (mt) { const [k, v] = mt.dataset.met.split('|'); set(`obj.${k}.met`, get(`obj.${k}.met`) === v ? '' : v); render(); return; }
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.lg) { if (d.lg !== LG) { if (dirty() && !confirm('Leave without saving your changes?')) return; LG = d.lg; boot(true); } return; }
+    if (d.tab) { tab = d.tab; try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(code)}&doc=${tab}`); } catch { /* */ } render(); return; }
+    if (d.save) { save(); return; }
+    if (d.needunlock) { const f = app.querySelector('.rt-lock'); f?.scrollIntoView({ block: 'center' }); f?.querySelector('input[type=password]')?.focus(); return; }
+    if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; msg = ''; render(); } return; }
+    if (d.print) { document.activeElement?.blur?.(); render(); app.classList.toggle('rt-print-all', d.print === 'all'); setTimeout(() => { window.print(); }, 80); return; }
+    if (d.clear) { if (!confirm('Clear everything written in this document (titles and labels go back to the standard text)?')) return; const pre = d.clear + '.'; const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const k of Object.keys(all)) if (k.startsWith(pre)) set(k, null); render(); return; }
+    if (d.badd) sMut((L) => { L[Number(d.badd)].blocks.push({ id: 'b' + uid(), n: 'NEW BLOCK' }); });
+    else if (d.bdel) { const [si, j] = d.bdel.split('|').map(Number); if (confirm('Remove this block?')) sMut((L) => { L[si].blocks.splice(j, 1); }); }
+    else if (d.bmv) { const [si, j, dir] = d.bmv.split('|').map(Number); sMut((L) => { const B = L[si].blocks, k = j + dir; if (k < 0 || k >= B.length) return; [B[j], B[k]] = [B[k], B[j]]; }); }
+    else if (d.sadd) sMut((L) => { L.push({ id: 's' + uid(), tag: 'TAPED', blocks: SESS[0][1].map((n, j) => ({ id: 'b' + j, n })) }); });
+    else if (d.sdup) { const si = Number(d.sdup); const src = sessions()[si], nid = 's' + uid(); const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const [k, v] of Object.entries(all)) if (k.startsWith(`pp.${src.id}.`) && v != null) set(k.replace(`pp.${src.id}.`, `pp.${nid}.`), v); sMut((L) => { L.splice(si + 1, 0, { ...structuredClone(src), id: nid }); }); }
+    else if (d.sdel) { if (confirm('Remove this practice session?')) sMut((L) => { L.splice(Number(d.sdel), 1); }); }
+    else if (d.smv) { const [si, dir] = d.smv.split('|').map(Number); sMut((L) => { const k = si + dir; if (k < 0 || k >= L.length) return; [L[si], L[k]] = [L[k], L[si]]; }); }
+  });
+  window.addEventListener('afterprint', () => app.classList.remove('rt-print-all'));
+  window.addEventListener('beforeunload', (e) => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('message', (e) => { if (e.data && typeof e.data.isH === 'number') { const f = app.querySelector('.rt-ic'); if (f) f.style.height = Math.max(600, e.data.isH + 20) + 'px'; } });
+
+  async function load(c) {
+    code = c; draft = null; msg = '';
+    try { D = await (await fetch(`${BASE()}${encodeURIComponent(c)}.json`, { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load this opponent.</p>'; return; }
+    try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(c)}&doc=${tab}`); } catch { /* */ }
+    render();
+  }
+  async function boot(switching) {
+    const qs = new URLSearchParams(location.search);
+    if (!switching && !qs.get('lg') && !qs.get('team')) {
+      try {
+        const nx = (ix) => Math.min(...(ix?.teams || []).map((t) => (t[3] ? new Date(t[3]).getTime() : Infinity)).filter((u) => u > Date.now() - 3 * 3600e3), Infinity);
+        const [e, i] = await Promise.all(['pregame/', 'il/pregame/'].map((b) => fetch(b + 'index.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+        if (nx(i) < nx(e)) LG = 'il';
+      } catch { /* keep EuroLeague */ }
+    }
+    try { IDX = await (await fetch(BASE() + 'index.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load the list of opponents.'; return; }
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && qs.has('demo')) { const mem = { routine: {} }; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true, plan: mem }; }
+    if (!switching) { S = window.HTAStaff; ST = S ? await S.ready() : null; S?.onChange?.((pl) => { ST = pl; }); }
+    const want = switching ? null : qs.get('team');
+    const now = Date.now(), next = IDX.teams.find((t) => t[3] && new Date(t[3]).getTime() > now - 3 * 3600e3);
+    await load(IDX.teams.some((t) => t[0] === want) ? want : (next || IDX.teams[0])[0]);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot()); else boot();
+})();

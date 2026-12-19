@@ -4367,6 +4367,10 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
       cover({ kicker: 'Scouting · every opponent', title: 'Individual characteristics', lede: 'One card per opponent player, like the staff sheet: number, position, threat, photo, height, age, club, role and scouting keys — with the stats of the games you choose next to his whole season. Edit, save for the staff, print.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="oppsheet.js?v=${assetVersion()}" defer></script>` });
     if (IS_EL) copyFileSync('static/oppsheet.js', join(OUT, 'oppsheet.js'));
+    if (IS_EL) writePage('pregame-routine.html', 'Hapoel pre-game routine', `<div id="rt-app"><p class="muted">Loading…</p></div>`, HOME,
+      cover({ kicker: 'Hapoel Tel Aviv · staff', title: 'Hapoel pre-game routine', lede: 'Everything for the next opponent in one place: individual characteristics, game plan, bench plan, practice plans, rotations and game objectives. Choose the opponent, write in any document, save for the staff and download as PDF.' }),
+      { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="routine.js?v=${assetVersion()}" defer></script>` });
+    if (IS_EL) copyFileSync('static/routine.js', join(OUT, 'routine.js'));
     // ---- Our team: roster report (names, ages, positions, nationality) — EuroLeague + Winner League rosters ----
     if (IS_EL) {
       const nice = (n) => { const [l, f] = String(n || '').split(/,\s*/); return titleCase(f ? `${f} ${l}` : l); };

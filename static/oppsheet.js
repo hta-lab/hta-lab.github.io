@@ -313,6 +313,11 @@ ${printView(vis)}`;
   }
   async function boot(switching) {
     const qs = new URLSearchParams(location.search);
+    if (qs.has('embed') && !switching) {
+      document.documentElement.classList.add('is-embed');
+      const post = () => { try { parent.postMessage({ isH: document.documentElement.scrollHeight }, '*'); } catch { /* */ } };
+      try { new ResizeObserver(post).observe(document.body); } catch { setInterval(post, 1500); }
+    }
     if (!switching && !qs.get('lg') && !qs.get('team')) {
       try {
         const nx = (ix) => Math.min(...(ix?.teams || []).map((t) => (t[3] ? new Date(t[3]).getTime() : Infinity)).filter((u) => u > Date.now() - 3 * 3600e3), Infinity);
