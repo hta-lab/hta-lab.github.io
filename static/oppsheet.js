@@ -102,7 +102,7 @@
     const field = (k, v, ph) => `<div class="is-f"><label>${esc(lab(k))}</label><input data-pf="${esc(id)}|${k}" value="${esc(v)}" placeholder="${esc(ph || '')}"></div>`;
     return `<article class="is-card${hidden ? ' is-hid' : ''}" data-pid="${esc(id)}" data-drop="1">
 <header class="is-h"><span class="is-mv no-print"><span class="is-grip" draggable="true" title="Drag to move">⠿</span><button type="button" data-mv="${esc(id)}|-1" title="Move up">▲</button><button type="button" data-mv="${esc(id)}|1" title="Move down">▼</button></span>
-<input class="is-no" data-pf="${esc(id)}|no" value="${esc(no(p))}" placeholder="#" aria-label="Number"><input class="is-name" data-pf="${esc(id)}|name" value="${esc(nm(p))}" aria-label="Name">
+<input class="is-no${pf(id, 'mark') ? ' mk-' + esc(pf(id, 'mark')) : ''}" data-pf="${esc(id)}|no" value="${esc(no(p))}" placeholder="#" aria-label="Number"><select class="is-mk no-print" data-pf="${esc(id)}|mark" title="Colour of the number square (warning level)" aria-label="Colour of the number square">${[['', '■ Red'], ['y', '■ Yellow'], ['ry', '◩ Red + yellow']].map(([v, l]) => `<option value="${v}"${(pf(id, 'mark') || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select><input class="is-name" data-pf="${esc(id)}|name" value="${esc(nm(p))}" aria-label="Name">
 <input class="is-pos" data-pf="${esc(id)}|pos" value="${esc(pf(id, 'pos') ?? posLabel(p.pos))}" placeholder="POS">
 <label class="is-thl">${esc(lab('threat'))}</label><select class="is-th is-th-${th.toLowerCase() || 'none'}" data-pf="${esc(id)}|threat"><option value=""${th ? '' : ' selected'}>–</option>${THREATS.map((t) => `<option${t === th ? ' selected' : ''}>${t}</option>`).join('')}</select></header>
 <div class="is-body"><div class="is-photo" data-photo="${esc(id)}"><span>PHOTO</span></div>
@@ -130,7 +130,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
     const keys = String(pf(id, 'keys') ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
     const dense = '';
     const meta = infoOf(p).filter(([k, v]) => k !== 'club' && String(v ?? '').trim() !== '').map(([k, v]) => (k === 'age' ? `${v} yrs` : v)).join(' · ');
-    return `<div class="isp-card"><div class="isp-h"><span class="isp-no">${esc(no(p))}</span><span class="isp-nm">${esc(nm(p))}</span>${meta ? `<span class="isp-meta">${esc(meta)}</span>` : ''}<span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span><span class="isp-thl">${esc(lab('threat'))}</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
+    return `<div class="isp-card"><div class="isp-h"><span class="isp-no${pf(id, 'mark') ? ' mk-' + esc(pf(id, 'mark')) : ''}">${esc(no(p))}</span><span class="isp-nm">${esc(nm(p))}</span>${meta ? `<span class="isp-meta">${esc(meta)}</span>` : ''}<span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span><span class="isp-thl">${esc(lab('threat'))}</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
 <div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"></div>
 <div class="isp-keys${dense}"><div class="isp-kh">${esc(lab('keys'))}</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : '<div class="isp-empty">–</div>'}</div></div>
 <table class="isp-st"><thead><tr><th class="l">${esc(lab('stats'))}</th>${shownCols().map(([k]) => `<th>${esc(lab('c_' + k))}</th>`).join('')}</tr></thead><tbody>${activeLines().map((ln) => pRow(p, ln)).join('')}</tbody></table></div>`;
