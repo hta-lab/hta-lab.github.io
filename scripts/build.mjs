@@ -154,15 +154,19 @@ const FLOW = pbpOk.length ? flowExtras(pbpOk) : null;
 // themselves — made threes must be beyond the 3-point line and twos inside it, for at least 95% of shots.
 const rawShotCheck = (() => {
   if (!rawShots.size) return null;
-  let n3 = 0, out3 = 0, n2 = 0, in2 = 0, far = 0;
-  for (const rows of rawShots.values()) for (const r of rows) {
-    if (!/^[23]FG[AM]$/.test(r[2]) || (r[3] === -1 && r[4] === -1)) continue;
-    const d = Math.hypot(r[3], r[4]); if (r[4] > 1300 || r[4] < -200) far++;
-    if (r[2][0] === '3') { n3++; if (d >= 640) out3++; } else { n2++; if (d < 690) in2++; }
-  }
-  const ok = n3 > 100 && n2 > 100 && out3 / n3 >= 0.95 && in2 / n2 >= 0.95 && far / (n2 + n3) < 0.02;
-  console.log(`Saved shot locations: threes beyond the line ${n3 ? (100 * out3 / n3).toFixed(1) : '–'}% (${n3}), twos inside ${n2 ? (100 * in2 / n2).toFixed(1) : '–'}% (${n2}), off the half court ${far} -> ${ok ? 'scale confirmed, shown' : 'not shown'}`);
-  return ok;
+  const test = (dy) => {
+    let n3 = 0, out3 = 0, n2 = 0, in2 = 0, far = 0;
+    for (const rows of rawShots.values()) for (const r of rows) {
+      if (!/^[23]FG[AM]$/.test(r[2]) || (r[3] === -1 && r[4] === -1)) continue;
+      const y = r[4] + dy, d = Math.hypot(r[3], y); if (y > 1300 || y < -200) far++;
+      if (r[2][0] === '3') { n3++; if (d >= 640) out3++; } else { n2++; if (d < 690) in2++; }
+    }
+    return { dy, n3, n2, p3: n3 ? out3 / n3 : 0, p2: n2 ? in2 / n2 : 0, far, ok: n3 > 100 && n2 > 100 && out3 / n3 >= 0.95 && in2 / n2 >= 0.95 && far / (n2 + n3) < 0.02 };
+  };
+  const T = [0, 157.5, -157.5, 100, -100].map(test), best = T.find((t) => t.ok) || null;
+  console.log('Saved shot locations: ' + T.map((t) => `shift ${t.dy}: threes beyond ${(100 * t.p3).toFixed(1)}% (${t.n3}), twos inside ${(100 * t.p2).toFixed(1)}% (${t.n2}), off court ${t.far}`).join(' | ') + ` -> ${best ? 'scale confirmed with shift ' + best.dy + ', shown' : 'not shown'}`);
+  if (best && best.dy) for (const rows of rawShots.values()) for (const r of rows) if (!(r[3] === -1 && r[4] === -1)) r[4] += best.dy;
+  return !!best;
 })();
 const SHOTS = loadShots(dataDir, games, rawShotCheck && !existsSync(join(dataDir, '_shots')) ? rawShots : null);
 if (SHOTS) console.log(`Shots: ${SHOTS.shots.length} field-goal attempts from ${SHOTS.ok} games (${SHOTS.bad} games left out: shot feed does not match the box score)`);
