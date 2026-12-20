@@ -1,0 +1,7 @@
+{
+  "_help": "Staff changes to the 'Probable starting five'. Per league (el / il) and team code: players to take out and to put in, by name or player id.",
+  "el": {
+    "PAR": { "out": ["Antonio Reeves"], "in": ["Kevarrius Hayes"] }
+  },
+  "il": {}
+}

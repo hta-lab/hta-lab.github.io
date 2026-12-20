@@ -4109,7 +4109,28 @@ function probableFive(oc) {
     const pl = players.find((q) => q.id === id);
     return { id, name: nameOf.get(id) || pl?.name || id, pos: String((() => { try { return posOf.get(id); } catch { return null; } })() || pl?.pos || ''), sAll, gpAll, s5, gp5, miss, lastStart: !!(lastPlayed && started(lastPlayed, id)), score: base * avail };
   }).filter((c) => c.score > 0.02).sort((a, b) => b.score - a.score);
-  const five = cands.slice(0, 5), rest = cands.slice(5, 8);
+  let five = cands.slice(0, 5), rest = cands.slice(5, 8);
+  // staff changes (scouting/starters.json): take players out / put players in, by name or id
+  try {
+    const O = JSON.parse(readFileSync('scouting/starters.json', 'utf8'))?.[LEAGUE === 'il' ? 'il' : 'el']?.[oc];
+    if (O) {
+      const hit = (c, k) => c.id === k || String(c.name).toLowerCase() === String(k).toLowerCase();
+      const outs = O.out || [], ins = O.in || [];
+      five = five.filter((c) => !outs.some((k) => hit(c, k)));
+      for (const k of ins) {
+        if (five.some((c) => hit(c, k))) { five.find((c) => hit(c, k)).staff = true; continue; }
+        let c = cands.find((x) => hit(x, k));
+        if (!c) { const pl = players.find((q) => q.team === oc && (q.id === k || String(q.name).toLowerCase() === String(k).toLowerCase())); if (pl) c = { id: pl.id, name: pl.name, pos: String(pl.pos || ''), sAll: 0, gpAll: 0, s5: 0, gp5: 0, miss: 0, lastStart: false, score: 0.5 }; }
+        if (c) five.push({ ...c, staff: true });
+      }
+      const inFive = new Set(five.map((c) => c.id));
+      const pool = cands.filter((c) => !inFive.has(c.id) && !outs.some((k) => hit(c, k)));
+      while (five.length < 5 && pool.length) five.push(pool.shift());
+      five = five.slice(0, 5);
+      const used = new Set(five.map((c) => c.id));
+      rest = [...cands.filter((c) => !used.has(c.id))].slice(0, 3);
+    }
+  } catch { /* no staff changes */ }
   const lastFive = L.players.filter((p) => p.starter).map((p) => p.id).sort().join(',');
   const same = five.map((c) => c.id).sort().join(',') === lastFive;
   const conf = five.every((c) => c.score >= 0.75) ? 'High' : five.filter((c) => c.score < 0.45).length >= 2 ? 'Low' : 'Medium';
@@ -4122,7 +4143,7 @@ function probableFiveHtml(oc, compact = false) {
   const tg = (c) => (c.score >= 0.75 ? ['sure', 'Very likely'] : c.score >= 0.45 ? ['likely', 'Likely'] : ['toss', 'Toss-up']);
   return `<section class="card pf5" id="probable-five"><h2>Probable starting five <span class="pf5-conf c-${P.conf.toLowerCase()}">Confidence: ${P.conf}</span></h2>
 <p class="muted small">From their ${P.n} ${LEAGUE === 'il' ? 'Winner League' : 'EuroLeague'} games up to ${esc(fmtDate(P.lastDate))}: the latest starting five, starts in the last 5 games and this season, and who has missed recent games. ${P.same ? 'It is the same five they started last time.' : 'It is <strong>not</strong> the five they started last time — see the reasons.'} Check the league’s injury report before the game.</p>
-<ol class="pf5-list">${P.five.map((c) => { const [k, l] = tg(c); return `<li class="pf5-${k}"><span class="pf5-pos">${esc(c.pos ? c.pos[0].toUpperCase() : '')}</span><a href="${playerHref(c.id)}"><strong>${esc(c.name)}</strong></a><span class="pf5-tag">${l}</span>${compact ? '' : `<small>${esc(why(c))}</small>`}</li>`; }).join('')}</ol>
+<ol class="pf5-list">${P.five.map((c) => { const [k, l] = c.staff ? ['sure', 'Staff pick'] : tg(c); return `<li class="pf5-${k}"><span class="pf5-pos">${esc(c.pos ? c.pos[0].toUpperCase() : '')}</span><a href="${playerHref(c.id)}"><strong>${esc(c.name)}</strong></a><span class="pf5-tag">${l}</span>${compact ? '' : `<small>${c.staff ? 'Put in the starting five by the staff · ' : ''}${esc(why(c))}</small>`}</li>`; }).join('')}</ol>
 ${P.rest.length ? `<p class="small"><strong>Next in line:</strong> ${P.rest.map((c) => `${esc(c.name)} <span class="muted">(${esc(why(c))})</span>`).join(' · ')}</p>` : ''}
 ${P.absent.length ? `<p class="small neg"><strong>Did not play their last game(s) — still counted as available unless known to be out:</strong> ${P.absent.map((c) => `${esc(c.name)} — ${c.miss === 1 ? 'last game' : 'last ' + c.miss + ' games'} (${c.sAll} starts this season)`).join(' · ')}</p>` : ''}
 </section>`;
