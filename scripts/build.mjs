@@ -150,7 +150,21 @@ const ATO = pbpOk.some((e) => e.events.some((x) => x.type === 'TOUT')) ? afterTi
 if (CLUTCH) cfg.hasClutch = true;
 const FLOW = pbpOk.length ? flowExtras(pbpOk) : null;
 // Shot locations (EuroLeague / EuroCup feed), only games whose shots match the box score
-const SHOTS = loadShots(dataDir, games); // Winner League shot locations (raw.shots) are saved but not shown yet: their coordinate scale is not confirmed
+// Shot locations saved with the games (Winner League LiveStats): shown only when their scale is confirmed by the shots
+// themselves — made threes must be beyond the 3-point line and twos inside it, for at least 95% of shots.
+const rawShotCheck = (() => {
+  if (!rawShots.size) return null;
+  let n3 = 0, out3 = 0, n2 = 0, in2 = 0, far = 0;
+  for (const rows of rawShots.values()) for (const r of rows) {
+    if (!/^[23]FG[AM]$/.test(r[2]) || (r[3] === -1 && r[4] === -1)) continue;
+    const d = Math.hypot(r[3], r[4]); if (r[4] > 1300 || r[4] < -200) far++;
+    if (r[2][0] === '3') { n3++; if (d >= 640) out3++; } else { n2++; if (d < 690) in2++; }
+  }
+  const ok = n3 > 100 && n2 > 100 && out3 / n3 >= 0.95 && in2 / n2 >= 0.95 && far / (n2 + n3) < 0.02;
+  console.log(`Saved shot locations: threes beyond the line ${n3 ? (100 * out3 / n3).toFixed(1) : '–'}% (${n3}), twos inside ${n2 ? (100 * in2 / n2).toFixed(1) : '–'}% (${n2}), off the half court ${far} -> ${ok ? 'scale confirmed, shown' : 'not shown'}`);
+  return ok;
+})();
+const SHOTS = loadShots(dataDir, games, rawShotCheck && !existsSync(join(dataDir, '_shots')) ? rawShots : null);
 if (SHOTS) console.log(`Shots: ${SHOTS.shots.length} field-goal attempts from ${SHOTS.ok} games (${SHOTS.bad} games left out: shot feed does not match the box score)`);
 const ALLSHOTS = SHOTS?.shots || [];
 const shotBlock = (list, { title, note = '', id = '' }) => {
