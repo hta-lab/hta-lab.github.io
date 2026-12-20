@@ -3230,3 +3230,40 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .pp-posv{font-size:.65rem;font-weight:800;color:#D0021B}
 @media print{.pp-rgrp h5{font-size:7pt}}
 .pp-team:has(.pp-prow){display:block}
+
+/* individual characteristics: everything on one page */
+.isp-one .isp-page{padding:5mm 6mm 3.5mm;gap:2mm}
+.isp-one .isp-top{padding:1.4mm 4mm;border-bottom-width:1mm}
+.isp-one .isp-top img{width:9mm;height:9mm}
+.isp-one .isp-tl h2{font-size:15pt}.isp-one .isp-tr h3{font-size:13pt}.isp-one .isp-tl span{font-size:6pt}.isp-one .isp-tr span{font-size:7pt}
+.isp-one .isp-grid{grid-template-columns:1fr 1fr;gap:1.6mm 3mm}
+.isp-uh{font-family:'HTA Anton',Impact,sans-serif;font-size:11pt;line-height:1.15;color:#fff;background:#1C1D24;border-left:1.6mm solid #fff;padding:.5mm 3mm;border-radius:1mm;letter-spacing:.05em;text-transform:uppercase}
+.isp-uh.wide{grid-column:1 / -1;margin-top:.8mm}
+.isp-blank{background:transparent!important;box-shadow:none!important}
+.isp-one .isp-card{border-radius:1.5mm;box-shadow:0 .6mm 0 rgba(0,0,0,.22)}
+.isp-one .isp-h{gap:1.6mm;padding:.5mm 1.5mm}
+.isp-one .isp-no{font-size:10pt;min-width:7.5mm;padding:0 1mm}
+.isp-one .isp-nm{font-size:11pt}
+.isp-one .isp-meta{font-size:6.3pt}
+.isp-one .isp-pos,.isp-one .isp-th{font-size:6.3pt;padding:.3mm 1.5mm}
+.isp-one .isp-b{gap:1.6mm;padding:.8mm 1.5mm .6mm}
+.isp-one .isp-ph{flex:0 0 11mm}
+.isp-one .isp-keys{border-left-width:.8mm;padding-left:1.6mm}
+.isp-one .isp-keys ul{font-size:8.6pt;padding-left:3mm}
+.isp-one .isp-keys li{margin-bottom:.2mm}
+.isp-one .isp-keys .isp-empty{font-size:7pt}
+.isp-one .isp-st{width:calc(100% - 3mm);margin:0 1.5mm 1.2mm}
+.isp-one .isp-st th,.isp-one .isp-st td{padding:.2mm 0;border-width:.25mm}
+.isp-one .isp-st thead th{font-size:5.6pt}
+.isp-one .isp-st th.l{width:13mm}.isp-one .isp-st tbody th.l{font-size:5.4pt;padding:.2mm 1mm}
+.isp-one .isp-st tbody td{font-size:8.4pt}.isp-one .isp-st td.k{font-size:8.8pt}
+.isp-one .isp-st td.sh b{font-size:8pt}.isp-one .isp-st td.sh small{font-size:5.2pt}
+.isp-one .isp-st td.none{font-size:6.5pt}
+.isp-one .isp-ft{font-size:6.5pt}
+.isp-one .isp-card:not(.isp-blank){display:grid;grid-template-columns:minmax(0,1fr) 80mm;grid-template-rows:auto minmax(0,1fr)}
+.isp-one .isp-h{grid-column:1 / -1}
+.isp-one .isp-b{grid-column:1;grid-row:2;min-height:0;overflow:hidden}
+.isp-one .isp-st{grid-column:2;grid-row:2;align-self:center;width:calc(100% - 1.5mm);margin:.6mm 1.5mm .8mm 0}
+.isp-one .isp-st th.l{width:9.5mm}
+.isp-one .isp-st tbody td{font-size:7.8pt}.isp-one .isp-st td.k{font-size:8.2pt}.isp-one .isp-st td.sh b{font-size:7.4pt}.isp-one .isp-st td.sh small{font-size:4.9pt}
+.isp-one .isp-st tbody th.l{font-size:5pt;padding:.2mm .6mm}.isp-one .isp-st thead th{font-size:5.2pt}

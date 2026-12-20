@@ -136,13 +136,19 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
 <table class="isp-st"><thead><tr><th class="l">${esc(lab('stats'))}</th>${shownCols().map(([k]) => `<th>${esc(lab('c_' + k))}</th>`).join('')}</tr></thead><tbody>${activeLines().map((ln) => pRow(p, ln)).join('')}</tbody></table></div>`;
   }
   function printView() {
-    const pages = [];
-    for (const [u] of UNITS) { const L = inUnit(u); for (let i = 0; i < L.length; i += 6) pages.push([u, L.slice(i, i + 6)]); }
+    // one A4 landscape page: first unit on the left, second unit on the right, the rest of the rotation underneath
+    const U1 = inUnit(1), U2 = inUnit(2), U3 = inUnit(3), n = Math.max(U1.length, U2.length, 1), r3 = Math.ceil(U3.length / 2);
     const sub = `${D.comp} · ${activeLines().map((ln) => `${nameOf(ln)} (${codesOf(ln).length} game${codesOf(ln).length === 1 ? '' : 's'})`).join(' · ')}`;
-    return `<div class="isp">${pages.map(([u, pg], i) => `<section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="isp-unit">${esc(lab('u' + u))}</div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
-<div class="isp-grid">${pg.map(printCard).join('')}</div>
-<div class="isp-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span>${i + 1} / ${pages.length}</span></div></section>`).join('')}</div>`;
+    const blank = '<div class="isp-card isp-blank"></div>';
+    const cells = [`<div class="isp-uh">${esc(lab('u1'))}</div>`, `<div class="isp-uh">${esc(lab('u2'))}</div>`];
+    for (let i = 0; i < n; i++) cells.push(U1[i] ? printCard(U1[i]) : blank, U2[i] ? printCard(U2[i]) : blank);
+    if (U3.length) { cells.push(`<div class="isp-uh wide">${esc(lab('u3'))}</div>`); for (const p of U3) cells.push(printCard(p)); if (U3.length % 2) cells.push(blank); }
+    const rows = `auto repeat(${n}, minmax(0, 1fr))${U3.length ? ` auto repeat(${r3}, minmax(0, 1fr))` : ''}`;
+    return `<div class="isp isp-one"><section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
+<div class="isp-grid" style="grid-template-rows:${rows}">${cells.join('')}</div>
+<div class="isp-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span></span></div></section></div>`;
   }
+
 
 
   // ---------- panel: the two stats lines ----------
@@ -375,9 +381,10 @@ ${printView()}`;
   function fitKeys(root) {
     for (const k of root.querySelectorAll('.isp-keys')) {
       const ul = k.querySelector('ul'); if (!ul) continue;
-      const run = () => { let fs = 10.5; ul.style.fontSize = fs + 'pt'; ul.style.lineHeight = '1.22'; while (k.scrollHeight > k.clientHeight + 1 && fs > 6.6) { fs -= 0.3; ul.style.fontSize = fs.toFixed(1) + 'pt'; ul.style.lineHeight = fs < 8.5 ? '1.15' : '1.22'; } return fs; };
+      const F0 = root.querySelector('.isp-one') || root.classList?.contains('isp-one') ? 8.6 : 10.5;
+      const run = () => { let fs = F0; ul.style.fontSize = fs + 'pt'; ul.style.lineHeight = '1.22'; while (k.scrollHeight > k.clientHeight + 1 && fs > 5.8) { fs -= 0.3; ul.style.fontSize = fs.toFixed(1) + 'pt'; ul.style.lineHeight = fs < 8.5 ? '1.15' : '1.22'; } return fs; };
       const one = run();
-      if (one < 9.3 && ul.children.length > 3) { ul.style.columns = '2'; ul.style.columnGap = '5mm'; const two = run(); if (two <= one) { ul.style.columns = ''; run(); } }
+      if (one < F0 - 1.2 && ul.children.length > 3) { ul.style.columns = '2'; ul.style.columnGap = '5mm'; const two = run(); if (two <= one) { ul.style.columns = ''; run(); } }
     }
   }
   let busy = false;
@@ -398,7 +405,7 @@ ${printView()}`;
       for (const sec of host.querySelectorAll('.isp-page')) {
         const w = sec.offsetWidth, h = sec.offsetHeight;
         const xml = new XMLSerializer().serializeToString(sec);
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * SC)}" height="${Math.round(h * SC)}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" class="isp" style="display:block;margin:0;font-family:'HTA Fira',Arial,sans-serif;color:#1C1D24"><style>${css.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style>${xml}</div></foreignObject></svg>`;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * SC)}" height="${Math.round(h * SC)}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" class="${esc(host.querySelector('.isp')?.className || 'isp')}" style="display:block;margin:0;font-family:'HTA Fira',Arial,sans-serif;color:#1C1D24"><style>${css.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style>${xml}</div></foreignObject></svg>`;
         const img = new Image(); img.decoding = 'sync';
         const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
         await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('draw')); img.src = url; });
