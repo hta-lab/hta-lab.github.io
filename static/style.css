@@ -3216,3 +3216,17 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .is-uh span{font-weight:700;font-size:12px;color:#555863}
 .is-uempty{color:#fff;font-weight:600;margin:0 0 8px}
 .is-us{display:flex;gap:5px;align-items:center;font-weight:700;font-size:12px}.is-us select{font-size:12px;padding:4px;font-weight:700}
+
+/* practice plan: positions */
+.pp-roster{display:flex;flex-wrap:wrap;gap:.6rem 1.1rem;align-items:flex-start}
+.pp-rgrp{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
+.pp-rgrp h5{flex-basis:100%;margin:0;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#6b7280)}
+.pp-pos{font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.04em;background:#15171C;color:#fff;border-radius:3px;padding:0 .3em;vertical-align:1px}
+.pp-possel{font-size:.72rem;padding:.1rem .2rem;margin-top:.15rem;max-width:7.5rem}
+.pp-actg{white-space:normal;margin-right:.5rem}
+.pp-prow{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center;margin-bottom:.3rem}
+.pp-plab{flex:0 0 2.1rem;font-size:.66rem;font-weight:800;color:var(--muted,#6b7280);letter-spacing:.04em}
+.pp-tpos{font-size:.72rem;font-weight:700;color:var(--muted,#6b7280);margin:-.2rem 0 .35rem}
+.pp-posv{font-size:.65rem;font-weight:800;color:#D0021B}
+@media print{.pp-rgrp h5{font-size:7pt}}
+.pp-team:has(.pp-prow){display:block}
