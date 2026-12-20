@@ -4871,6 +4871,7 @@ if (IS_EL) {
 // Static files + data for the browser
 mkdirSync(OUT, { recursive: true });
 copyFileSync('static/style.css', join(OUT, 'style.css'));
+try { mkdirSync(join(OUT, 'fonts'), { recursive: true }); for (const f of readdirSync('static/fonts')) copyFileSync(join('static/fonts', f), join(OUT, 'fonts', f)); } catch { /* no fonts */ }
 copyFileSync('static/app.js', join(OUT, 'app.js'));
 copyFileSync('static/internal.js', join(OUT, 'internal.js'));
 copyFileSync('static/matchup.js', join(OUT, 'matchup.js'));

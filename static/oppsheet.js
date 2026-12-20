@@ -113,7 +113,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
 <footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><label class="is-us">Section <select data-unit="${esc(id)}">${[...UNITS, [0, 'NOT ON THE SHEET']].map(([u, l]) => `<option value="${u}"${unitOf(p) === u ? ' selected' : ''}>${u ? esc(lab('u' + u)) : l}</option>`).join('')}</select></label></span></footer></article>`;
   }
 
-  // ---------- printed / downloaded sheet: the website design, one unit (max 5 players) per A4 portrait page ----------
+  // ---------- printed / downloaded sheet: the website design, one unit (max 6 players) per A4 landscape page, built as a real PDF in the browser ----------
   const bullet = (line) => { const t = line.replace(/^[-•·*]\s*/, ''), m = t.match(/^(.{2,40}?)\s+[-–—:]\s+(.+)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
   function pRow(p, ln) {
     const v = lineVals(p, ln), cols = shownCols();
@@ -128,7 +128,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
   function printCard(p) {
     const id = p.id, th = pf(id, 'threat') || '';
     const keys = String(pf(id, 'keys') ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const load = keys.join(' ').length * (activeLines().length > 1 ? 1.35 : 1) + keys.length * 25, dense = load > 620 ? ' dense2' : load > 380 ? ' dense' : '';
+    const dense = '';
     const meta = infoOf(p).filter(([k, v]) => k !== 'club' && String(v ?? '').trim() !== '').map(([k, v]) => (k === 'age' ? `${v} yrs` : v)).join(' · ');
     return `<div class="isp-card"><div class="isp-h"><span class="isp-no">${esc(no(p))}</span><span class="isp-nm">${esc(nm(p))}</span>${meta ? `<span class="isp-meta">${esc(meta)}</span>` : ''}<span class="isp-pos">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span><span class="isp-thl">${esc(lab('threat'))}</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
 <div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"></div>
@@ -137,7 +137,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
   }
   function printView() {
     const pages = [];
-    for (const [u] of UNITS) { const L = inUnit(u); for (let i = 0; i < L.length; i += 5) pages.push([u, L.slice(i, i + 5)]); }
+    for (const [u] of UNITS) { const L = inUnit(u); for (let i = 0; i < L.length; i += 6) pages.push([u, L.slice(i, i + 6)]); }
     const sub = `${D.comp} · ${activeLines().map((ln) => `${nameOf(ln)} (${codesOf(ln).length} game${codesOf(ln).length === 1 ? '' : 's'})`).join(' · ')}`;
     return `<div class="isp">${pages.map(([u, pg], i) => `<section class="isp-page"><div class="isp-top"><div class="isp-tl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="isp-unit">${esc(lab('u' + u))}</div><div class="isp-tr"><div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div>${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}</div></div>
 <div class="isp-grid">${pg.map(printCard).join('')}</div>
@@ -305,10 +305,7 @@ ${printView()}`;
     const sm = e.target.closest('summary[data-cust]'); if (sm) { custOpen = !sm.parentElement.open; return; }
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.lg) { if (d.lg !== LG) { if (dirty() && !confirm('Leave without saving your changes?')) return; LG = d.lg; boot(true); } return; }
-    if (d.print) {
-      if (document.documentElement.classList.contains('is-embed')) { const u = new URL(location.href); u.searchParams.delete('embed'); u.searchParams.set('print', '1'); window.open(u.toString(), '_blank'); return; }
-      editing.clear(); render(); setTimeout(() => window.print(), 80); return;
-    }
+    if (d.print) { editing.clear(); render(); downloadPdf(app.querySelector('button[data-print]')); return; }
     if (d.save) { save(); return; }
     if (d.needunlock) { const f = app.querySelector('.is-lock'); f?.scrollIntoView({ block: 'center' }); f?.querySelector('input[type=password]')?.focus(); const m = app.querySelector('.is-msg'); if (m) m.textContent = 'Type the team password below and press Unlock, then Save.'; return; }
     if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; msg = ''; render(); } return; }
@@ -340,6 +337,86 @@ ${printView()}`;
     try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(c)}`); } catch { /* */ }
     render();
   }
+  // ---------- the download: every page drawn to an image and saved as one PDF, so it looks the same on every device ----------
+  const toData = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  let FONTCSS = null;
+  async function fontCss() {
+    if (FONTCSS) return FONTCSS;
+    const F = [['HTA Anton', 400, 'Anton-Regular'], ['HTA Fira', 400, 'FiraSans-Regular'], ['HTA Fira', 600, 'FiraSans-SemiBold'], ['HTA Fira', 700, 'FiraSans-Bold'], ['HTA Fira', 800, 'FiraSans-ExtraBold']];
+    const out = await Promise.all(F.map(async ([f, w, n]) => `@font-face{font-family:'${f}';font-weight:${w};src:url(${await toData(await (await fetch(new URL(`fonts/${n}.woff`, document.baseURI))).blob())}) format('woff')}`));
+    return (FONTCSS = out.join('\n'));
+  }
+  function ispCss() {
+    let t = '';
+    for (const sh of document.styleSheets) { let R; try { R = sh.cssRules; } catch { continue; } for (const r of R) if (r.selectorText && /\.isp/.test(r.selectorText) && !/\.isp-r|^\.isp$/.test(r.selectorText)) t += r.cssText + '\n'; }
+    return t;
+  }
+  function pdfBytes(pages, W, H) {
+    // pages: [{jpg: Uint8Array, w, h}] — one full-page JPEG per page
+    const enc = new TextEncoder(), parts = [], offs = [];
+    let len = 0; const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); for (const b of [].concat(body)) push(b); push('\nendobj\n'); };
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    const n = pages.length, kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+    pages.forEach((p, i) => {
+      const pg = 3 + i * 3, ct = pg + 1, im = pg + 2, cs = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      obj(pg, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+      obj(ct, [`<< /Length ${cs.length} >>\nstream\n`, cs, '\nendstream']);
+      obj(im, [`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`, p.jpg, '\nendstream']);
+    });
+    const xref = len, total = 3 + n * 3;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n`);
+    for (let i = 1; i < total; i++) push(`${String(offs[i]).padStart(10, '0')} 00000 n \n`);
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  function fitKeys(root) {
+    for (const k of root.querySelectorAll('.isp-keys')) {
+      const ul = k.querySelector('ul'); if (!ul) continue;
+      const run = () => { let fs = 10.5; ul.style.fontSize = fs + 'pt'; ul.style.lineHeight = '1.22'; while (k.scrollHeight > k.clientHeight + 1 && fs > 6.6) { fs -= 0.3; ul.style.fontSize = fs.toFixed(1) + 'pt'; ul.style.lineHeight = fs < 8.5 ? '1.15' : '1.22'; } return fs; };
+      const one = run();
+      if (one < 9.3 && ul.children.length > 3) { ul.style.columns = '2'; ul.style.columnGap = '5mm'; const two = run(); if (two <= one) { ul.style.columns = ''; run(); } }
+    }
+  }
+  let busy = false;
+  async function downloadPdf(btn) {
+    if (busy) return; busy = true;
+    const label = btn?.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Preparing the PDF…'; }
+    const host = document.createElement('div'); host.className = 'isp-r';
+    try {
+      await document.fonts?.load?.("16px 'HTA Anton'"); await Promise.all([400, 600, 700, 800].map((w) => document.fonts?.load?.(`${w} 12px 'HTA Fira'`)));
+      host.innerHTML = printView(); document.body.appendChild(host);
+      // pictures: photos and crests must be inside the file
+      await Promise.all([...host.querySelectorAll('[data-photo]')].map(async (el) => { const v = PHOTOS[el.dataset.photo]; if (v) { el.innerHTML = `<img src="${esc(v)}" alt="">`; el.classList.add('has'); } }));
+      await Promise.all([...host.querySelectorAll('img')].map(async (im) => { if (/^data:/.test(im.src)) return; try { im.src = await toData(await (await fetch(im.src, { mode: 'cors' })).blob()); } catch { im.remove(); } }));
+      await Promise.all([...host.querySelectorAll('img')].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
+      fitKeys(host);
+      const css = (await fontCss()) + '\n' + ispCss();
+      const SC = 2.4, out = [];
+      for (const sec of host.querySelectorAll('.isp-page')) {
+        const w = sec.offsetWidth, h = sec.offsetHeight;
+        const xml = new XMLSerializer().serializeToString(sec);
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * SC)}" height="${Math.round(h * SC)}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" class="isp" style="display:block;margin:0;font-family:'HTA Fira',Arial,sans-serif;color:#1C1D24"><style>${css.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style>${xml}</div></foreignObject></svg>`;
+        const img = new Image(); img.decoding = 'sync';
+        const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('draw')); img.src = url; });
+        const cv = document.createElement('canvas'); cv.width = Math.round(w * SC); cv.height = Math.round(h * SC);
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        cx.drawImage(img, 0, 0, cv.width, cv.height);
+        await new Promise((r) => setTimeout(r, 60)); cx.drawImage(img, 0, 0, cv.width, cv.height); // Safari: second draw once pictures are decoded
+        const b = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
+        out.push({ jpg: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height });
+      }
+      const pdf = pdfBytes(out, 841.89, 595.28);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = `${D.name} - Individual characteristics.pdf`;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    } catch (e) {
+      console.warn('PDF build failed, printing instead', e);
+      setTimeout(() => window.print(), 50);
+    } finally { host.remove(); busy = false; if (btn) { btn.disabled = false; btn.textContent = label; } }
+  }
   async function boot(switching) {
     const qs = new URLSearchParams(location.search);
     if (qs.has('embed') && !switching) {
@@ -360,7 +437,6 @@ ${printView()}`;
     const want = switching ? null : qs.get('team');
     const now = Date.now(), next = IDX.teams.find((t) => t[3] && new Date(t[3]).getTime() > now - 3 * 3600e3);
     await load(IDX.teams.some((t) => t[0] === want) ? want : (next || IDX.teams[0])[0]);
-    if (!switching && qs.has('print')) { try { history.replaceState(null, '', location.search.replace(/[?&]print=1/, '').replace(/^&/, '?') || location.pathname); } catch { /* */ } setTimeout(() => window.print(), 1500); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => boot()); else boot();
 })();
