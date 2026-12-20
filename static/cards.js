@@ -69,7 +69,7 @@
     });
     // footer band
     c.fillStyle = RED; poly(c, [[800 + 31, 840], [1580, 840], [1580 - 31, 904], [800, 904]]); c.fill();
-    c.fillStyle = '#fff'; c.textAlign = 'center'; const ft = `STATS: EUROLEAGUE ${D.season} · ${p.gp} GAMES`; fitText(c, ft, `700 {s}px ${F}`, 40, 660); c.fillText(ft, 1190, 886);
+    c.fillStyle = '#fff'; c.textAlign = 'center'; const ft = `STATS: ${D.comp || 'EUROLEAGUE'} ${D.season} · ${p.gp} GAMES`; fitText(c, ft, `700 {s}px ${F}`, 40, 660); c.fillText(ft, 1190, 886);
   }
   const fname = (p, t) => `${t.code}-${(p.num || 'x')}-${(p.last || 'player').replace(/[^A-Za-z0-9]+/g, '')}.png`;
   function save(cv, name) {

@@ -4545,7 +4545,8 @@ if (HAP_GAME_CODE && PBP && IMPACT_OD) {
   copyFileSync('static/lineup-builder.js', join(OUT, 'lineup-builder.js'));
 }
 // ---- Scouting-card generator: one card per player, every team (next opponent first); drawn in the browser on <canvas> ----
-if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
+if (HAP_GAME_CODE && (LEAGUE === 'el' || LEAGUE === 'il')) {
+  const SC_COMP = LEAGUE === 'il' ? 'Winner League' : 'EuroLeague';
   const nx = upcoming.find((x) => x.h.code === HAP_GAME_CODE || x.a.code === HAP_GAME_CODE);
   const nextOpp = nx ? (nx.h.code === HAP_GAME_CODE ? nx.a.code : nx.h.code) : null;
   const POS = { Guard: 'GUARD', Forward: 'FORWARD', Center: 'CENTER' };
@@ -4564,12 +4565,12 @@ if (HAP_GAME_CODE && cfg.LEAGUE !== 'il' && (cfg.LEAGUE || 'el') === 'el') {
     })
   }));
   writePage('cards.html', 'Scouting cards', `<section class="card no-print"><h2>Scouting cards</h2>
-<p>One card per player with this season’s EuroLeague averages, in the same layout as the Milano cards. Pick a team, drop a photo on any card (or click it to choose a file), and download one card or all of them as PNG images. Photos stay on this device — nothing is uploaded.</p>
+<p>One card per player with this season’s ${SC_COMP} averages, in the same layout as the Milano cards. Pick a team, drop a photo on any card (or click it to choose a file), and download one card or all of them as PNG images. Photos stay on this device — nothing is uploaded.</p>
 <div class="sc-bar"><label>Team <select id="sc-team"></select></label> <label>Opponent logo <input type="file" id="sc-logo" accept="image/*"></label> <button type="button" id="sc-all" class="btn">Download all cards</button> <span id="sc-msg" class="muted small"></span></div></section>
 <div id="sc-grid" class="sc-grid"></div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&display=swap">`, HOME,
-    `<section class="cover"><div class="wrap"><div><div class="kicker">EuroLeague</div><h1>Scouting cards</h1><p class="lede">Player cards for the next opponent — or any team — ready to download.</p></div></div></section>`,
-    { scripts: `<script>window.SC_DATA=${JSON.stringify({ season: '2026/27', teams: CT }).replace(/</g, '\\u003c')};</script><script src="cards.js?v=${assetVersion()}" defer></script>` });
+    `<section class="cover"><div class="wrap"><div><div class="kicker">${SC_COMP}</div><h1>Scouting cards</h1><p class="lede">Player cards for the next opponent — or any team — ready to download.</p></div></div></section>`,
+    { scripts: `<script>window.SC_DATA=${JSON.stringify({ season: '2026/27', comp: SC_COMP.toUpperCase(), teams: CT }).replace(/</g, '\\u003c')};</script><script src="cards.js?v=${assetVersion()}" defer></script>` });
   copyFileSync('static/cards.js', join(OUT, 'cards.js'));
   copyFileSync('static/hapoel-crest.png', join(OUT, 'hapoel-crest.png'));
   console.log(`✓ Scouting cards: ${CT.length} teams${nextOpp ? `, next opponent ${nextOpp} first` : ''}`);
