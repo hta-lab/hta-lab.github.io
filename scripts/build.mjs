@@ -4560,7 +4560,7 @@ if (HAP_GAME_CODE && (LEAGUE === 'el' || LEAGUE === 'il')) {
       let first = '', last = '';
       if (pe?.name && pe.name.includes(',')) { const [l, f] = pe.name.split(','); last = titleCase(l.trim()); first = titleCase((f || '').trim()); }
       else { const w = String(p.name).split(' '); first = w.slice(0, -1).join(' '); last = w.slice(-1)[0] || ''; }
-      return { id: p.id, num: String(pe?.dorsal ?? p.number ?? ''), first, last, pos: POS[pe?.position] || (pe?.position || '').toUpperCase() || '–', age: pe?.birthDate ? String(ageOn(pe.birthDate, today) ?? '–') : '–', height: pe?.height ? String(pe.height) : '–',
+      return { id: p.id, num: String(pe?.dorsal ?? p.number ?? '').replace(/^0+(?=[1-9])/, ''), first, last, pos: POS[pe?.position] || (pe?.position || '').toUpperCase() || '–', age: pe?.birthDate ? String(ageOn(pe.birthDate, today) ?? '–') : '–', height: pe?.height ? String(pe.height) : '–',
         pts: per(s.pts, gp), ast: per(s.ast, gp), reb: per(s.reb, gp), p2: pct(s.fgm2, s.fga2), p2sub: `${per(s.fgm2, gp)}/${per(s.fga2, gp)}`, p3: pct(s.fgm3, s.fga3), p3sub: `${per(s.fgm3, gp)}/${per(s.fga3, gp)}`, no3: !s.fga3, ft: pct(s.ftm, s.fta), ftsub: `${per(s.ftm, gp)}/${per(s.fta, gp)}`, min: per(p.totalMin, gp), gp: String(gp) };
     })
   }));

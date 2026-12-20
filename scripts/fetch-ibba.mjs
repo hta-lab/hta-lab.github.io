@@ -121,7 +121,7 @@ for (const t of teams) {
     if (!hit) continue;
     const b = dmy(r.birth_date), h = Number(String(r.Height || '').replace(',', '.'));
     people.push({ code: hit[0], name: hit[1].name, engName: String(r.name_eng || '').trim() || null, birthDate: b ? `${b[2]}-${b[1]}-${b[0]}` : null, height: h ? Math.round(h < 3 ? h * 100 : h) : null, weight: null,
-      country: natOf(r), birthCountry: null, position: POS(r.position_eng), dorsal: String(r.jersy || ''), club: code, active: String(r.isReplaced) !== 'True', startDate: null });
+      country: natOf(r), birthCountry: null, position: POS(r.position_eng), dorsal: String(r.jersy || '').trim().replace(/^0+(?=[1-9])/, ''), club: code, active: String(r.isReplaced) !== 'True', startDate: null });
   }
 }
 await writeFile(join(OUT, '_people.json'), JSON.stringify(people));

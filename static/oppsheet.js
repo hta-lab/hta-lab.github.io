@@ -95,7 +95,7 @@
 
   // ---------- one player card (screen) ----------
   const posLabel = (p) => { const s = String(p || '').toLowerCase(); return s.startsWith('g') ? 'GUARD' : s.startsWith('f') ? 'FORWARD' : s.startsWith('c') ? 'CENTER' : String(p || '').toUpperCase(); };
-  const nm = (p) => pf(p.id, 'name') ?? p.n, no = (p) => pf(p.id, 'no') ?? (p.no || '');
+  const nm = (p) => pf(p.id, 'name') ?? p.n, no = (p) => pf(p.id, 'no') ?? String(p.no || '').replace(/^0+(?=[1-9])/, '');
   const infoOf = (p) => [['ht', pf(p.id, 'ht') ?? (p.ht ? p.ht + ' cm' : '')], ['age', pf(p.id, 'age') ?? (p.age ?? '')], ['club', pf(p.id, 'club') ?? D.name], ['role', pf(p.id, 'role') ?? '']];
   function card(p) {
     const id = p.id, hidden = unitOf(p) === 0, th = pf(id, 'threat') || '', ed = editing.has(id), hasOv = Object.values(pf(id, 'ov') || {}).some((o) => Object.keys(o || {}).length);
