@@ -107,6 +107,33 @@ ${head('bp.l.off', 'OFFENSE')}${OFF.map(([k, l]) => labRow('bp.l.o.' + k, l, 'bp
   const sessions = () => getL('pp.sessions') || SESS.map((s, i) => ({ id: 's' + (i + 1), tag: s[0], blocks: s[1].map((n, j) => ({ id: `b${j}`, n })) }));
   const PCATS = PLAYS.filter(([k]) => k !== 's40');
   // active / inactive players of this session, with their photos (photos.js adds the photo to [data-photo-name])
+  // ---------- practice teams: 2 or 3 teams of 3, 4 or 5 players, subs, players by position ----------
+  const PPOS = { micic: 1, satoransky: 1, sato: 1, heidegger: 1, blatt: 1, ennis: 1, bryant: 2, blakeney: 2, carrington: 2, timor: 2, coffey: 3, toppin: 3, palatin: 3, fred: 3, leday: 4, wainright: 4, ginat: 4, blayzer: 4, oturu: 5, odiase: 5, caboclo: 5, segev: 5 };
+  const pnorm = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const ppPos = (n, pos) => { const own = get(`pp.pos.${n}`); if (own) return +own; for (const w of pnorm(n).split(/\s+/)) if (PPOS[w]) return PPOS[w]; const v = String(pos || '').toUpperCase(); return { PG: 1, SG: 2, SF: 3, PF: 4, C: 5 }[v] || (v.startsWith('G') ? 2 : v.startsWith('F') ? 3 : v.startsWith('C') ? 5 : 0); };
+  const pool = (s) => {
+    const m = new Map(squad().map((p) => [p.n, p]));
+    for (const w of Object.keys(PPOS)) if (w !== 'sato' && ![...m.keys()].some((n) => pnorm(n).split(/\s+/).includes(w))) m.set(w[0].toUpperCase() + w.slice(1), { n: w[0].toUpperCase() + w.slice(1), no: '', pos: '' });
+    return [...m.values()].filter((p) => !get(`pp.${s.id}.out.${p.n}`)).map((p) => ({ ...p, k: ppPos(p.n, p.pos) }));
+  };
+  const short = (n) => String(n).split(' ').slice(-1)[0];
+  const tsets = (s) => getL(`pp.${s.id}.tsets`) || [{ n: 2, sz: 5, t: [] }];
+  const tsMut = (sid, fn) => { const s = sessOf(sid), L = structuredClone(tsets(s)); fn(L); setL(`pp.${sid}.tsets`, L); markDirty(); render(); };
+  const SLOTS = { 5: [1, 2, 3, 4, 5], 4: [1, 2, 4, 5], 3: [1, 3, 5] }, NEARP = { 1: [2], 2: [1, 3], 3: [2, 4], 4: [3, 5], 5: [4] };
+  function teamsBox(s) {
+    const P = pool(s), T = tsets(s), tc = ['#D7102A', '#1C1D24', '#E6A400'];
+    return `<div class="rt-tsw">${T.map((x, k) => {
+      const team = (i) => x.t[i] || { p: [], s: [] }, where = (n) => { for (let i = 0; i < x.n; i++) { if (team(i).p.includes(n)) return [i, 0]; if (team(i).s.includes(n)) return [i, 1]; } return null; };
+      const byP = (L) => [...L].sort((a, b) => (ppPos(a) || 9) - (ppPos(b) || 9));
+      const cols = Array.from({ length: x.n }, (_, i) => { const t = team(i); return `<div class="rt-tsc"><div class="rt-tsh" style="background:${tc[i]}">${ce(`pp.l.team${i + 1}`, 'TEAM ' + (i + 1), 'rt-lab')}<small>${t.p.length}/${x.sz}</small></div>${byP(t.p).map((n) => `<div class="rt-tsp"><i>${ppPos(n) || '–'}</i>${esc(short(n))}</div>`).join('') || '<div class="rt-tsp rt-none">—</div>'}${t.s.length ? `<div class="rt-tss"><b>SUBS</b> ${byP(t.s).map((n) => `${esc(short(n))} <i>${ppPos(n) || ''}</i>`).join(', ')}</div>` : ''}</div>`; }).join('');
+      const chip = (p) => { const w = where(p.n); return `<button type="button" class="rt-tch${w ? ' on' : ''}" style="${w ? `--tc:${tc[w[0]]}` : ''}" data-tsp="${esc(s.id)}|${k}|${esc(p.n)}" title="Tap: team 1 → team 2${x.n > 2 ? ' → team 3' : ''} → subs → out">${esc(short(p.n))}${w ? `<small>T${w[0] + 1}${w[1] ? ' sub' : ''}</small>` : ''}</button>`; };
+      const rows = [1, 2, 3, 4, 5, 0].map((q) => [q, P.filter((p) => p.k === q)]).filter(([, L]) => L.length).map(([q, L]) => `<div class="rt-tpr"><span>${q || '–'}</span>${L.map(chip).join('')}</div>`).join('');
+      return `<div class="rt-ts">${head(`pp.${s.id}.l.ts${k}`, k ? 'TEAMS ' + (k + 1) : 'TEAMS')}
+<div class="no-print rt-tsctl">Teams ${[2, 3].map((v) => `<button type="button" class="rt-tb${x.n === v ? ' on' : ''}" data-tsn="${esc(s.id)}|${k}|${v}">${v}</button>`).join('')} Players ${[3, 4, 5].map((v) => `<button type="button" class="rt-tb${x.sz === v ? ' on' : ''}" data-tssz="${esc(s.id)}|${k}|${v}">${v}</button>`).join('')}<button type="button" class="btn small" data-tsauto="${esc(s.id)}|${k}">Split by position</button><button type="button" class="btn ghost small" data-tsclr="${esc(s.id)}|${k}">Clear</button>${T.length > 1 ? `<button type="button" class="btn ghost small" data-tsdel="${esc(s.id)}|${k}">✕</button>` : ''}</div>
+<div class="rt-tsg" style="grid-template-columns:repeat(${x.n},1fr)">${cols}</div>
+<div class="no-print rt-tpool">${rows}<p class="rt-hint">Tap a player: team 1 → team 2${x.n > 2 ? ' → team 3' : ''} → sub of team 1 → … → out. “Split by position” puts a ${SLOTS[x.sz].join('-')} in every team and the rest as subs. Only active players are listed.</p></div></div>`;
+    }).join('')}<p class="no-print rt-add"><button type="button" class="btn ghost small" data-tsadd="${esc(s.id)}">+ Teams for another drill</button></p></div>`;
+  }
   function rosterBox(s) {
     const R = squad(), off = (n) => !!get(`pp.${s.id}.out.${n}`);
     const chip = (p) => `<button type="button" class="rt-pc${off(p.n) ? ' off' : ''}" data-pout="${esc(s.id)}" data-n="${esc(p.n)}" data-photo-name="${esc(p.n)}" title="${esc(p.n)} · tap: active ↔ inactive"><span class="rt-pcn">${esc(String(p.no || '').replace(/^0+(?=\d)/, ''))}</span><b>${esc(String(p.n).split(' ').slice(-1)[0])}</b>${p.pos ? `<small>${esc(/^(PG|SG|SF|PF|C)$/.test(p.pos) ? p.pos : String(p.pos).slice(0, 1).toUpperCase())}</small>` : ''}</button>`;
@@ -152,7 +179,7 @@ ${L.map((m, j) => { const k = `pp.${s.id}.mu.${m.id}`, t = !!get(k + '.tgt'); re
       const ctl = `<span class="rt-rc no-print"><button type="button" data-bmv="${si}|${j}|-1" title="Up">▲</button><button type="button" data-bmv="${si}|${j}|1" title="Down">▼</button><button type="button" data-bdel="${si}|${j}" title="Delete this drill">✕</button></span>`;
       return `<div class="rt-sr${water ? ' water' : ''}">${autoT[b.id] ? `<input class="rt-in c rt-auto" data-k="pp.${s.id}.${b.id}.t" value="${autoT[b.id]}" title="Worked out from the drill before. Type a time to fix it.">` : inp(`pp.${s.id}.${b.id}.t`, '', '', 'c', '00:00')}${inp(`pp.${s.id}.${b.id}.min`, '', '', 'c rt-min', 'min')}${ce(`pp.${s.id}.${b.id}.n`, b.n, 'rt-blk')}${ce(`pp.${s.id}.${b.id}.d`, '', 'rt-val', water ? '' : 'Drills & teaching points')}${ctl}</div>`;
     }).join('');
-    const groups = `<div>${head(`pp.${s.id}.l.gr`, 'GROUPS')}<div class="rt-g3 rt-g3h">${[1, 2, 3].map((i) => ce(`pp.l.team${i}`, 'TEAM ' + i, 'rt-lab')).join('')}</div>${[0, 1, 2, 3, 4, 5].map((r) => `<div class="rt-g3">${[1, 2, 3].map((i) => inp(`pp.${s.id}.g.${i}.${r}`, '', 'rt-hap')).join('')}</div>`).join('')}</div>`;
+    const groups = teamsBox(s, si);
     const body = `<div class="rt-info">${[['date', 'DATE'], ['day', 'DAY'], ['session', 'SESSION'], ['start', 'START TIME']].map(([k, l]) => `<div>${ce(`pp.l.${k}`, l, 'rt-il')}${ce(`pp.${s.id}.${k}`, '', 'rt-iv')}</div>`).join('')}</div>
 <div class="rt-pp"><div><div class="rt-sr rt-srh">${ce('pp.l.time', 'TIME', 'rt-lab')}${ce('pp.l.min', 'MIN', 'rt-lab')}${ce('pp.l.block', 'BLOCK', 'rt-lab')}${ce('pp.l.drills', 'DRILLS & TEACHING POINTS', 'rt-lab')}</div>${rows}
 <div class="rt-sr rt-tot"><span>${ce('pp.l.total', 'TOTAL', '')}</span><b>${total || ''}</b><span></span></div>
@@ -182,7 +209,7 @@ ${names.map((n, i) => { const p = hp.find((x) => x.n === n); const m = Q.map((q)
   // ---------- rotation planner (screen only): positions, target minutes, starters -> the whole 40-minute grid; drag to change ----------
   // every minute has five places: PG, SG, SF, PF, C. A player plays his own position unless you put him somewhere else.
   const QS = ['1Q', '2Q', '3Q', '4Q'], SLOT = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const OURPOS = { micic: 'PG', satoransky: 'PG', bryant: 'SG', blakeney: 'SG', carrington: 'SG', coffey: 'SF', toppin: 'SF', leday: 'PF', wainright: 'PF', oturu: 'C', odiase: 'C' };
+  const OURPOS = { micic: 'PG', satoransky: 'PG', heidegger: 'PG', blatt: 'PG', ennis: 'PG', bryant: 'SG', blakeney: 'SG', carrington: 'SG', timor: 'SG', coffey: 'SF', toppin: 'SF', palatin: 'SF', fred: 'SF', leday: 'PF', wainright: 'PF', ginat: 'PF', blayzer: 'PF', oturu: 'C', odiase: 'C', caboclo: 'C', segev: 'C' };
   const slots = (qi, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${QS[qi]}.${m}.${s}`) || '');
   const lineup = (qi, m) => slots(qi, m).filter(Boolean);
   const putSlots = (qi, m, A) => { for (let s = 0; s < 5; s++) set(`rot.g.${QS[qi]}.${m}.${s}`, A[s] || ''); };
@@ -379,6 +406,15 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     const tg = e.target.closest('[data-tog]'); if (tg) { set(tg.dataset.tog, !get(tg.dataset.tog)); tg.classList.toggle('on'); markDirty(); return; }
     const mt = e.target.closest('[data-met]'); if (mt) { const [k, v] = mt.dataset.met.split('|'); set(`obj.${k}.met`, get(`obj.${k}.met`) === v ? '' : v); render(); return; }
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.tsp) { const [sid, k, n] = [d.tsp.slice(0, d.tsp.indexOf('|')), +d.tsp.split('|')[1], d.tsp.split('|').slice(2).join('|')]; tsMut(sid, (L) => { const x = L[k]; x.t = Array.from({ length: x.n }, (_, i) => x.t[i] || { p: [], s: [] }); const seq = [...Array.from({ length: x.n }, (_, i) => [i, 0]), ...Array.from({ length: x.n }, (_, i) => [i, 1]), null]; let cur = -1; x.t.forEach((t, i) => { if (t.p.includes(n)) cur = i; else if (t.s.includes(n)) cur = x.n + i; }); x.t.forEach((t) => { t.p = t.p.filter((y) => y !== n); t.s = t.s.filter((y) => y !== n); }); const nx = seq[cur + 1]; if (nx) (nx[1] ? x.t[nx[0]].s : x.t[nx[0]].p).push(n); }); return; }
+    if (d.tsn) { const [sid, k, v] = d.tsn.split('|'); tsMut(sid, (L) => { const x = L[+k]; x.n = +v; const extra = x.t.slice(+v); x.t = x.t.slice(0, +v); }); return; }
+    if (d.tssz) { const [sid, k, v] = d.tssz.split('|'); tsMut(sid, (L) => { L[+k].sz = +v; }); return; }
+    if (d.tsclr) { const [sid, k] = d.tsclr.split('|'); tsMut(sid, (L) => { L[+k].t = []; }); return; }
+    if (d.tsdel) { const [sid, k] = d.tsdel.split('|'); tsMut(sid, (L) => { L.splice(+k, 1); }); return; }
+    if (d.tsadd) { tsMut(d.tsadd, (L) => { L.push({ n: 2, sz: 5, t: [] }); }); return; }
+    if (d.tsauto) { const [sid, k] = d.tsauto.split('|'); const P = pool(sessOf(sid)); tsMut(sid, (L) => { const x = L[+k], left = P.filter((p) => p.k).sort((a, b) => a.k - b.k), T = Array.from({ length: x.n }, () => ({ p: [], s: [] }));
+      for (const slot of SLOTS[x.sz]) for (let i = 0; i < x.n; i++) { for (const want of [slot, ...NEARP[slot]]) { const j = left.findIndex((p) => p.k === want); if (j >= 0) { T[i].p.push(left.splice(j, 1)[0].n); break; } } }
+      let i = 0; for (const p of left) { T[i % x.n].s.push(p.n); i++; } x.t = T; }); return; }
     if (d.rauto) { rotMsg = autoRotation(); markDirty(); render(); return; }
     if (d.ravg) { for (const x of rotInfo()) set(`rot.t.${x.i}`, x.avg ? String(Math.round(x.avg)) : ''); rotMsg = ''; markDirty(); render(); return; }
     if (d.rclear) { if (!confirm('Clear all 40 minutes of the rotation grid?')) return; for (let qi = 0; qi < 4; qi++) for (let m = 0; m < 10; m++) putLineup(qi, m, []); markDirty(); render(); return; }
