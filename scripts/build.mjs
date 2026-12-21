@@ -4930,7 +4930,7 @@ copyFileSync('static/charges.js', join(OUT, 'charges.js'));
 copyFileSync('static/players.js', join(OUT, 'players.js'));
 copyFileSync('static/scouting.js', join(OUT, 'scouting.js'));
 copyFileSync('static/live.js', join(OUT, 'live.js'));
-for (const f of ['clips.js', 'staff.js', 'keys.js', 'efftag.js', 'injuries.js', 'pagenotes.js', 'sw.js']) if (existsSync('static/' + f)) copyFileSync('static/' + f, join(OUT, f));
+for (const f of ['clips.js', 'staff.js', 'fmt.js', 'keys.js', 'efftag.js', 'injuries.js', 'pagenotes.js', 'sw.js']) if (existsSync('static/' + f)) copyFileSync('static/' + f, join(OUT, f));
 mkdirSync(join(OUT, 'lib'), { recursive: true });
 for (const f of ['parse.mjs', 'pbp.mjs', 'game.mjs', 'zones.mjs', 'refs-he.mjs', 'livestats.mjs', 'clock.mjs']) copyFileSync(join('lib', f), join(OUT, 'lib', f));
 writeFileSync(join(OUT, 'players.json'), JSON.stringify(players.map((p) => ({

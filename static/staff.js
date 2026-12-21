@@ -127,3 +127,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
+// formatting toolbar (bold / colours) for every page where the staff write
+(function () { if (window.HTAfmt || document.querySelector('script[data-hta-fmt]')) return; const me = document.currentScript || [...document.scripts].find((x) => /staff\.js/.test(x.src)); const s = document.createElement('script'); s.src = (me ? me.src.replace(/staff\.js(\?.*)?$/, 'fmt.js$1') : 'fmt.js'); s.defer = true; s.dataset.htaFmt = '1'; document.head.appendChild(s); })();

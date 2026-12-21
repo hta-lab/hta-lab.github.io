@@ -114,7 +114,8 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
   }
 
   // ---------- printed / downloaded sheet: the website design, one unit (max 6 players) per A4 landscape page, built as a real PDF in the browser ----------
-  const bullet = (line) => { const t = line.replace(/^[-•·*]\s*/, ''), m = t.match(/^(.{2,40}?)\s+[-–—:]\s+(.+)$/); return m ? `<li><b>${esc(m[1])}</b> ${esc(m[2])}</li>` : `<li>${esc(t)}</li>`; };
+  const F = (x) => (window.HTAfmt ? HTAfmt.html(x) : esc(x));
+  const bullet = (line) => { const t = line.replace(/^[-•·](?!\*)\s*|^\*(?!\*)\s*/, ''), m = t.match(/^([^*\[]{2,40}?)\s+[-–—:]\s+(.+)$/); return m ? `<li><b>${F(m[1])}</b> ${F(m[2])}</li>` : `<li>${F(t)}</li>`; };
   function pRow(p, ln) {
     const v = lineVals(p, ln), cols = shownCols();
     if (!v) return `<tr class="${ln.i ? 'b' : 'a'}"><th class="l">${esc(nameOf(ln))}</th><td colspan="${cols.length}" class="none">Did not play in these games</td></tr>`;
@@ -294,7 +295,7 @@ ${printView()}`;
     if (d.ov) { const [id, ln, k] = d.ov.split('|'); setOv(id, Number(ln), k, v.trim()); markDirty(); return; }
     if (d.lname) { setLine(Number(d.lname), { n: v }); markDirty(); const i = Number(d.lname), L = { ...lines()[i], i }; app.querySelectorAll(`.is-st tr.${i ? 'is-all' : 'is-sel'} th`).forEach((th) => { th.textContent = nameOf(L); }); return; }
     if (d.lab) { const L = { ...(cur().lab || {}) }; L[d.lab] = v; setTop('lab', L); markDirty(); return; }
-    if (d.labu) { const L = { ...(cur().lab || {}) }; L[d.labu] = e.target.innerText.trim(); setTop('lab', L); markDirty(); return; }
+    if (d.labu) { const L = { ...(cur().lab || {}) }; L[d.labu] = (window.HTAfmt ? HTAfmt.toText(e.target) : e.target.innerText).trim(); setTop('lab', L); markDirty(); return; }
   });
   app.addEventListener('change', (e) => {
     const d = e.target.dataset;

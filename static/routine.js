@@ -26,7 +26,7 @@
   const markDirty = () => { const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.rt-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } };
 
   // editable text: every label and every note is one of these
-  const ce = (k, def = '', cls = '', ph = '') => { const v = get(k); return `<div class="ce ${cls}" contenteditable="true" spellcheck="false" data-k="${esc(k)}" data-ph="${esc(ph)}">${esc(v ?? def)}</div>`; };
+  const ce = (k, def = '', cls = '', ph = '') => { const v = get(k); return `<div class="ce ${cls}" contenteditable="true" spellcheck="false" data-k="${esc(k)}" data-ph="${esc(ph)}">${window.HTAfmt ? HTAfmt.html(v ?? def) : esc(v ?? def)}</div>`; };
   const inp = (k, def = '', list = '', cls = '', ph = '') => { const v = get(k); return `<input class="rt-in ${cls}" data-k="${esc(k)}" value="${esc(v ?? def)}"${list ? ` list="${list}"` : ''} placeholder="${esc(ph)}">`; };
 
   // ---------- opponent facts ----------
@@ -142,10 +142,15 @@ ${L.map((m, j) => { const k = `pp.${s.id}.mu.${m.id}`, t = !!get(k + '.tgt'); re
   }
   function practice(s, si, n) {
     const B = s.blocks, total = B.reduce((a, b) => a + (Number(get(`pp.${s.id}.${b.id}.min`)) || 0), 0), skip = !!get(`pp.${s.id}.skip`);
+    // times: type the first start (e.g. 10:00) and the minutes — every next drill starts when the one before ends; a time you type yourself wins
+    const tm = (v) => { const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(String(v || '').trim()); return m ? +m[1] * 60 + +m[2] : null; };
+    const hm = (x) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+    let clock = null; const autoT = {};
+    for (const b of B) { const own = tm(get(`pp.${s.id}.${b.id}.t`)); if (own != null) clock = own; else if (clock != null) autoT[b.id] = hm(clock); if (clock != null) clock += Number(get(`pp.${s.id}.${b.id}.min`)) || 0; }
     const rows = B.map((b, j) => {
       const water = /^WATER/i.test(get(`pp.${s.id}.${b.id}.n`) ?? b.n);
       const ctl = `<span class="rt-rc no-print"><button type="button" data-bmv="${si}|${j}|-1" title="Up">▲</button><button type="button" data-bmv="${si}|${j}|1" title="Down">▼</button><button type="button" data-bdel="${si}|${j}" title="Delete this drill">✕</button></span>`;
-      return `<div class="rt-sr${water ? ' water' : ''}">${inp(`pp.${s.id}.${b.id}.t`, '', '', 'c', '00:00')}${inp(`pp.${s.id}.${b.id}.min`, '', '', 'c rt-min', 'min')}${ce(`pp.${s.id}.${b.id}.n`, b.n, 'rt-blk')}${ce(`pp.${s.id}.${b.id}.d`, '', 'rt-val', water ? '' : 'Drills & teaching points')}${ctl}</div>`;
+      return `<div class="rt-sr${water ? ' water' : ''}">${autoT[b.id] ? `<input class="rt-in c rt-auto" data-k="pp.${s.id}.${b.id}.t" value="${autoT[b.id]}" title="Worked out from the drill before. Type a time to fix it.">` : inp(`pp.${s.id}.${b.id}.t`, '', '', 'c', '00:00')}${inp(`pp.${s.id}.${b.id}.min`, '', '', 'c rt-min', 'min')}${ce(`pp.${s.id}.${b.id}.n`, b.n, 'rt-blk')}${ce(`pp.${s.id}.${b.id}.d`, '', 'rt-val', water ? '' : 'Drills & teaching points')}${ctl}</div>`;
     }).join('');
     const groups = `<div>${head(`pp.${s.id}.l.gr`, 'GROUPS')}<div class="rt-g3 rt-g3h">${[1, 2, 3].map((i) => ce(`pp.l.team${i}`, 'TEAM ' + i, 'rt-lab')).join('')}</div>${[0, 1, 2, 3, 4, 5].map((r) => `<div class="rt-g3">${[1, 2, 3].map((i) => inp(`pp.${s.id}.g.${i}.${r}`, '', 'rt-hap')).join('')}</div>`).join('')}</div>`;
     const body = `<div class="rt-info">${[['date', 'DATE'], ['day', 'DAY'], ['session', 'SESSION'], ['start', 'START TIME']].map(([k, l]) => `<div>${ce(`pp.l.${k}`, l, 'rt-il')}${ce(`pp.${s.id}.${k}`, '', 'rt-iv')}</div>`).join('')}</div>
@@ -312,10 +317,10 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
   }
 
   // ---------- events ----------
-  const calcDocs = /^(rot\.|obj\.|pp\..*\.min$)/;
+  const calcDocs = /^(rot\.|obj\.|pp\..*\.(min|t)$)/;
   app.addEventListener('input', (e) => {
     const t = e.target, k = t.dataset?.k; if (!k) return;
-    set(k, t.isContentEditable ? t.innerText.replace(/\n$/, '') : t.value); markDirty();
+    set(k, t.isContentEditable ? (window.HTAfmt ? HTAfmt.toText(t) : t.innerText).replace(/\n$/, '') : t.value); markDirty();
   });
   app.addEventListener('change', (e) => {
     const t = e.target, d = t.dataset;
