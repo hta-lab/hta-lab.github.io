@@ -35,8 +35,26 @@
   const nextTime = () => (D?.next?.utc ? new Date(D.next.utc).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
   const venue = () => D?.next?.venue || '';
   const hapNames = () => (D?.hap?.roster || []).map((p) => p.n);
+  // the whole squad: players with games (this opponent's file), + everyone on the club roster in both leagues
+  // (new signings, injured, young players: plan-seed.json), + players the staff added on the Practice plan page;
+  // players the staff removed there stay hidden. Positions set by the staff win.
+  let SEEDR = null;
+  async function loadSeed() {
+    if (SEEDR) return; const m = new Map();
+    for (const u of ['plan-seed.json', 'il/plan-seed.json']) { try { const j = await (await fetch(u, { cache: 'no-store' })).json(); for (const r of j.roster || []) if (r?.[0] && !m.has(r[0])) m.set(r[0], r[3] || ''); } catch { /* none */ } }
+    SEEDR = m;
+  }
+  const ppset = () => ST?.ppset?.main || {};
+  function squad() {
+    const m = new Map();
+    for (const p of D?.hap?.roster || []) m.set(p.n, { n: p.n, no: p.no, pos: p.pos });
+    for (const [n, pos] of SEEDR || []) if (!m.has(n)) m.set(n, { n, no: '', pos });
+    for (const n of ppset().extra || []) if (!m.has(n)) m.set(n, { n, no: '', pos: '' });
+    const hide = ppset().hide || [];
+    return [...m.values()].filter((p) => !hide.includes(p.n)).map((p) => ({ ...p, pos: ppset().pos?.[p.n] || p.pos }));
+  }
   const oppNames = () => (D?.players || []).map((p) => p.n);
-  const lists = () => `<datalist id="rt-hap">${hapNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="rt-opp">${(D?.players || []).map((p) => `<option value="${esc(p.n)}">#${esc(p.no || '')}</option>`).join('')}</datalist>`;
+  const lists = () => `<datalist id="rt-hap">${squad().map((p) => p.n).map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="rt-opp">${(D?.players || []).map((p) => `<option value="${esc(p.n)}">#${esc(p.no || '')}</option>`).join('')}</datalist>`;
 
   // ---------- page frame (screen and PDF) ----------
   const page = (doc, titleDef, body, orient = 'l', tag = '', pageKey = '') => `<section class="rt-page rt-${orient}">
@@ -90,11 +108,12 @@ ${head('bp.l.off', 'OFFENSE')}${OFF.map(([k, l]) => labRow('bp.l.o.' + k, l, 'bp
   const PCATS = PLAYS.filter(([k]) => k !== 's40');
   // active / inactive players of this session, with their photos (photos.js adds the photo to [data-photo-name])
   function rosterBox(s) {
-    const R = D?.hap?.roster || [], off = (n) => !!get(`pp.${s.id}.out.${n}`);
-    const chip = (p) => `<button type="button" class="rt-pc${off(p.n) ? ' off' : ''}" data-pout="${esc(s.id)}" data-n="${esc(p.n)}" data-photo-name="${esc(p.n)}" title="${esc(p.n)} · tap: active ↔ inactive"><span class="rt-pcn">${esc(String(p.no || '').replace(/^0+(?=\d)/, ''))}</span><b>${esc(String(p.n).split(' ').slice(-1)[0])}</b>${p.pos ? `<small>${esc(String(p.pos).slice(0, 1).toUpperCase())}</small>` : ''}</button>`;
+    const R = squad(), off = (n) => !!get(`pp.${s.id}.out.${n}`);
+    const chip = (p) => `<button type="button" class="rt-pc${off(p.n) ? ' off' : ''}" data-pout="${esc(s.id)}" data-n="${esc(p.n)}" data-photo-name="${esc(p.n)}" title="${esc(p.n)} · tap: active ↔ inactive"><span class="rt-pcn">${esc(String(p.no || '').replace(/^0+(?=\d)/, ''))}</span><b>${esc(String(p.n).split(' ').slice(-1)[0])}</b>${p.pos ? `<small>${esc(/^(PG|SG|SF|PF|C)$/.test(p.pos) ? p.pos : String(p.pos).slice(0, 1).toUpperCase())}</small>` : ''}</button>`;
     const A = R.filter((p) => !off(p.n)), I = R.filter((p) => off(p.n));
     return `<div>${head(`pp.${s.id}.l.ros`, 'ACTIVE / INACTIVE')}<div class="rt-ros"><div class="rt-rosl">ACTIVE (${A.length})</div><div class="rt-pcs">${A.map(chip).join('') || '<span class="rt-none">—</span>'}</div>
-<div class="rt-rosl out">INACTIVE (${I.length})</div><div class="rt-pcs">${I.map(chip).join('') || '<span class="rt-none">—</span>'}</div><p class="no-print rt-hint">Tap a player to move him between active and inactive.</p></div>
+<div class="rt-rosl out">INACTIVE (${I.length})</div><div class="rt-pcs">${I.map(chip).join('') || '<span class="rt-none">—</span>'}</div><p class="no-print rt-hint">Tap a player to move him between active and inactive. ${R.length} players.</p>
+<div class="no-print rt-addpl"><input class="rt-in" data-addpl="1" placeholder="Missing a player? Write his name + Enter"><button type="button" class="btn ghost small" data-addplb="1">+ Add player</button></div></div>
 ${labRow('pp.l.out', 'OUT / LIMITED', `pp.${s.id}.out`)}</div>`;
   }
   // matchups of this session: our player vs their player, a note, ◎ = defensive target
@@ -227,9 +246,19 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     if (d.skip) { set(`pp.${d.skip}.skip`, !t.checked); render(); return; }
   });
   app.addEventListener('focusout', (e) => { const k = e.target.dataset?.k; if (k && e.target.isContentEditable && /^(obj\.(drtg|fbp|dreb|oreb)\.(name|target|game)|pp\..*\.n$)/.test(k)) rr(); });
+  app.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.addpl) { e.preventDefault(); addPlayer(e.target.value); return; } });
   app.addEventListener('keydown', (e) => { if (e.target.isContentEditable && e.target.classList.contains('rt-lab') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   app.addEventListener('paste', (e) => { if (!e.target.isContentEditable) return; e.preventDefault(); const txt = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, txt); });
   const sMut = (fn) => { const L = structuredClone(sessions()); fn(L); setL('pp.sessions', L); render(); };
+  async function addPlayer(v) {
+    const n = String(v || '').trim().replace(/\s+/g, ' '); if (!n) return;
+    if (!ST) { msg = 'Unlock with the team password to add a player'; render(); return; }
+    if (!S?.canSave?.()) { msg = 'Connect this device to save (Scouting page → Connect this device)'; render(); return; }
+    const have = squad().find((p) => p.n.toLowerCase() === n.toLowerCase()); if (have) { msg = `${have.n} is already on the list`; render(); return; }
+    msg = 'Adding…'; render();
+    try { ST = await S.save((pl) => { pl.ppset ||= {}; const x = pl.ppset.main || { id: 'main', nick: {}, extra: [], hide: [], calls: {} }; x.extra = [...new Set([...(x.extra || []), n])]; x.hide = (x.hide || []).filter((y) => y !== n); x.updatedAt = nowIso(); pl.ppset.main = x; }, 'Practice players: add ' + n); msg = `✓ ${n} added to the players list for the whole staff`; } catch (e) { msg = 'Not added: ' + e.message; }
+    render();
+  }
   const lMut = (k, def, fn) => { const x = structuredClone(getL(k) || def); fn(x); setL(k, x); render(); };
   const sessOf = (id) => sessions().find((x) => x.id === id);
   async function libSave(si) {
@@ -284,6 +313,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     else if (d.pcadd) lMut(`pp.${d.pcadd}.plays`, playsL(sessOf(d.pcadd)), (P) => { const k = 'c' + uid(); P.cats.push(k); P.rows.push({ id: 'x' + uid(), k }); });
     else if (d.pcdel) { const [sid, k] = d.pcdel.split('|'); if (confirm('Delete this category and its plays?')) lMut(`pp.${sid}.plays`, playsL(sessOf(sid)), (P) => { P.cats = P.cats.filter((c) => c !== k); P.rows = P.rows.filter((r) => r.k !== k); }); }
     else if (d.libsave) libSave(Number(d.libsave));
+    else if (d.addplb) addPlayer(b.closest('.rt-addpl')?.querySelector('[data-addpl]')?.value);
     else if (d.libadd) libAdd(d.libadd);
     else if (d.libdel) libDel(d.libdel);
     else if (d.sdel) { if (confirm('Remove this practice session?')) sMut((L) => { L.splice(Number(d.sdel), 1); }); }
@@ -308,6 +338,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
         if (nx(i) < nx(e)) LG = 'il';
       } catch { /* keep EuroLeague */ }
     }
+    await loadSeed();
     try { IDX = await (await fetch(BASE() + 'index.json', { cache: 'no-store' })).json(); } catch { app.textContent = 'Could not load the list of opponents.'; return; }
     if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && qs.has('demo')) { const mem = { routine: {} }; window.HTAStaff = { ready: async () => mem, save: async (fn) => { fn(mem); return mem; }, canSave: () => true, plan: mem }; }
     if (!switching) { S = window.HTAStaff; ST = S ? await S.ready() : null; S?.onChange?.((pl) => { ST = pl; }); }
