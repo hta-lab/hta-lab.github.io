@@ -1,6 +1,7 @@
 // HTA LAB — Hapoel pre-game routine: every staff document for one opponent in one place.
 // Tabs: Individual characteristics (the existing sheet, embedded), Game plan, Bench plan, Practice plans, Rotations,
-// Game objectives. Every text — titles, labels and the staff's notes — can be typed over; rows can be added and removed
+// Game objectives. Practice plans: drills, active/inactive players with photos, matchups and plays can be added and
+// deleted, and any session can be saved to / loaded from the staff's practice library (record type "pplib"). Every text — titles, labels and the staff's notes — can be typed over; rows can be added and removed
 // where it makes sense. Saved encrypted in the staff store (record type "routine", one record per opponent) and
 // downloaded as PDF pages in the Hapoel red design.
 (() => {
@@ -87,24 +88,56 @@ ${head('bp.l.off', 'OFFENSE')}${OFF.map(([k, l]) => labRow('bp.l.o.' + k, l, 'bp
     ['UNTAPED', ['MEET', 'OBJECTIVES', 'WT', 'WARM UP', '5-ON-0', 'DEF', 'SHOOT', 'WATER BREAK', 'D: 1/2', 'D: 1/2', 'SHOOT']]];
   const sessions = () => getL('pp.sessions') || SESS.map((s, i) => ({ id: 's' + (i + 1), tag: s[0], blocks: s[1].map((n, j) => ({ id: `b${j}`, n })) }));
   const PCATS = PLAYS.filter(([k]) => k !== 's40');
+  // active / inactive players of this session, with their photos (photos.js adds the photo to [data-photo-name])
+  function rosterBox(s) {
+    const R = D?.hap?.roster || [], off = (n) => !!get(`pp.${s.id}.out.${n}`);
+    const chip = (p) => `<button type="button" class="rt-pc${off(p.n) ? ' off' : ''}" data-pout="${esc(s.id)}" data-n="${esc(p.n)}" data-photo-name="${esc(p.n)}" title="${esc(p.n)} · tap: active ↔ inactive"><span class="rt-pcn">${esc(String(p.no || '').replace(/^0+(?=\d)/, ''))}</span><b>${esc(String(p.n).split(' ').slice(-1)[0])}</b>${p.pos ? `<small>${esc(String(p.pos).slice(0, 1).toUpperCase())}</small>` : ''}</button>`;
+    const A = R.filter((p) => !off(p.n)), I = R.filter((p) => off(p.n));
+    return `<div>${head(`pp.${s.id}.l.ros`, 'ACTIVE / INACTIVE')}<div class="rt-ros"><div class="rt-rosl">ACTIVE (${A.length})</div><div class="rt-pcs">${A.map(chip).join('') || '<span class="rt-none">—</span>'}</div>
+<div class="rt-rosl out">INACTIVE (${I.length})</div><div class="rt-pcs">${I.map(chip).join('') || '<span class="rt-none">—</span>'}</div><p class="no-print rt-hint">Tap a player to move him between active and inactive.</p></div>
+${labRow('pp.l.out', 'OUT / LIMITED', `pp.${s.id}.out`)}</div>`;
+  }
+  // matchups of this session: our player vs their player, a note, ◎ = defensive target
+  const muL = (s) => getL(`pp.${s.id}.mu`) || [];
+  function muBox(s) {
+    const L = muL(s);
+    return `<div class="rt-mub">${head(`pp.${s.id}.l.mu`, 'MATCHUPS')}${L.length ? `<div class="rt-pm rt-pmh">${ce('pp.l.mus', 'OUR PLAYER', 'rt-lab')}<span></span>${ce('pp.l.mthem', 'THEIR PLAYER', 'rt-lab')}${ce('pp.l.mnote', 'NOTE', 'rt-lab')}<span></span></div>` : ''}
+${L.map((m, j) => { const k = `pp.${s.id}.mu.${m.id}`, t = !!get(k + '.tgt'); return `<div class="rt-pm">${inp(k + '.us', '', 'rt-hap', '', 'Our player')}<span class="rt-vs">VS</span>${inp(k + '.them', '', 'rt-opp', '', 'Their player')}${inp(k + '.note', '', '', '', 'Note')}<span class="rt-pmc"><span class="rt-tg${t ? ' on' : ''}" data-tog="${k}.tgt" title="Defensive target">◎</span><button type="button" class="no-print rt-x" data-mudel="${s.id}|${j}" title="Remove this matchup">✕</button></span></div>`; }).join('')}
+<p class="no-print rt-add"><button type="button" class="btn ghost small" data-muadd="${s.id}">+ Add a matchup</button></p></div>`;
+  }
+  // plays to run: categories and plays can be added and deleted (old saved plays keep their place: ids "<category>.<0|1>")
+  const playsL = (s) => getL(`pp.${s.id}.plays`) || { cats: PCATS.map(([k]) => k), rows: PCATS.flatMap(([k]) => [0, 1].map((i) => ({ id: `${k}.${i}`, k }))) };
+  const catDef = (k) => (PCATS.find((c) => c[0] === k) || [k, 'NEW CATEGORY'])[1];
+  function playsDyn(s) {
+    const doc = `pp.${s.id}`, P = playsL(s);
+    return `<div>${head(doc + '.l.plays', 'PLAYS TO RUN')}${P.cats.map((k) => { const R = P.rows.filter((r) => r.k === k); return `<div class="rt-pl">${ce(`${doc}.l.pc.${k}`, catDef(k), 'rt-lab')}<div class="rt-pll">${R.map((r) => `<div class="rt-plr"><span class="rt-ck${get(`${doc}.pk.${r.id}`) ? ' on' : ''}" data-tog="${doc}.pk.${r.id}">✓</span>${ce(`${doc}.p.${r.id}`, '', 'rt-val1', 'Play')}<button type="button" class="no-print rt-x" data-pldel="${s.id}|${esc(r.id)}" title="Delete this play">✕</button></div>`).join('')}
+<div class="rt-plr no-print rt-pla"><button type="button" class="rt-plus" data-pladd="${s.id}|${esc(k)}">+ Play</button><button type="button" class="rt-plus" data-pcdel="${s.id}|${esc(k)}">✕ Category</button></div></div></div>`; }).join('')}
+<p class="no-print rt-add"><button type="button" class="btn ghost small" data-pcadd="${s.id}">+ Add a category</button></p></div>`;
+  }
+  // practice library: saved practice sessions shared by the staff (encrypted store, record type "pplib")
+  const lib = () => Object.values(ST?.pplib || {}).filter((x) => !x.deleted).sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+  function libPanel() {
+    if (!ST) return `<div class="no-print rt-libp"><div class="rt-h">PRACTICE LIBRARY</div><p class="small">Unlock with the team password to see and use the saved practices.</p></div>`;
+    const L = lib();
+    return `<div class="no-print rt-libp"><div class="rt-h">PRACTICE LIBRARY <small>saved practices for every opponent · shared by the staff, encrypted</small></div>${L.length ? L.map((x) => `<div class="rt-libr"><div><b>${esc(x.name)}</b><span>${esc(x.opp || '')} · ${(x.sess?.blocks || []).length} drills · saved ${esc(new Date(x.savedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</span></div><button type="button" class="btn small" data-libadd="${esc(x.id)}">+ Add to this routine</button><button type="button" class="btn ghost small" data-libdel="${esc(x.id)}">Delete</button></div>`).join('') : '<p class="small">Nothing saved yet. Use “☆ Save to practice library” under any session.</p>'}</div>`;
+  }
   function practice(s, si, n) {
     const B = s.blocks, total = B.reduce((a, b) => a + (Number(get(`pp.${s.id}.${b.id}.min`)) || 0), 0), skip = !!get(`pp.${s.id}.skip`);
     const rows = B.map((b, j) => {
       const water = /^WATER/i.test(get(`pp.${s.id}.${b.id}.n`) ?? b.n);
-      const ctl = `<span class="rt-rc no-print"><button type="button" data-bmv="${si}|${j}|-1" title="Up">▲</button><button type="button" data-bmv="${si}|${j}|1" title="Down">▼</button><button type="button" data-bdel="${si}|${j}" title="Remove">✕</button></span>`;
+      const ctl = `<span class="rt-rc no-print"><button type="button" data-bmv="${si}|${j}|-1" title="Up">▲</button><button type="button" data-bmv="${si}|${j}|1" title="Down">▼</button><button type="button" data-bdel="${si}|${j}" title="Delete this drill">✕</button></span>`;
       return `<div class="rt-sr${water ? ' water' : ''}">${inp(`pp.${s.id}.${b.id}.t`, '', '', 'c', '00:00')}${inp(`pp.${s.id}.${b.id}.min`, '', '', 'c rt-min', 'min')}${ce(`pp.${s.id}.${b.id}.n`, b.n, 'rt-blk')}${ce(`pp.${s.id}.${b.id}.d`, '', 'rt-val', water ? '' : 'Drills & teaching points')}${ctl}</div>`;
     }).join('');
-    const groups = `<div>${head(`pp.${s.id}.l.gr`, 'GROUPS')}<div class="rt-g3 rt-g3h">${[1, 2, 3].map((i) => ce(`pp.l.team${i}`, 'TEAM ' + i, 'rt-lab')).join('')}</div>${[0, 1, 2, 3, 4, 5].map((r) => `<div class="rt-g3">${[1, 2, 3].map((i) => inp(`pp.${s.id}.g.${i}.${r}`, '', 'rt-hap')).join('')}</div>`).join('')}
-${labRow(`pp.l.out`, 'OUT / LIMITED', `pp.${s.id}.out`)}</div>`;
+    const groups = `<div>${head(`pp.${s.id}.l.gr`, 'GROUPS')}<div class="rt-g3 rt-g3h">${[1, 2, 3].map((i) => ce(`pp.l.team${i}`, 'TEAM ' + i, 'rt-lab')).join('')}</div>${[0, 1, 2, 3, 4, 5].map((r) => `<div class="rt-g3">${[1, 2, 3].map((i) => inp(`pp.${s.id}.g.${i}.${r}`, '', 'rt-hap')).join('')}</div>`).join('')}</div>`;
     const body = `<div class="rt-info">${[['date', 'DATE'], ['day', 'DAY'], ['session', 'SESSION'], ['start', 'START TIME']].map(([k, l]) => `<div>${ce(`pp.l.${k}`, l, 'rt-il')}${ce(`pp.${s.id}.${k}`, '', 'rt-iv')}</div>`).join('')}</div>
 <div class="rt-pp"><div><div class="rt-sr rt-srh">${ce('pp.l.time', 'TIME', 'rt-lab')}${ce('pp.l.min', 'MIN', 'rt-lab')}${ce('pp.l.block', 'BLOCK', 'rt-lab')}${ce('pp.l.drills', 'DRILLS & TEACHING POINTS', 'rt-lab')}</div>${rows}
 <div class="rt-sr rt-tot"><span>${ce('pp.l.total', 'TOTAL', '')}</span><b>${total || ''}</b><span></span></div>
-<p class="no-print rt-add"><button type="button" class="btn ghost small" data-badd="${si}">+ Add a block</button></p></div>
-<div>${groups}${playsBox(`pp.${s.id}`, 'PLAYS TO RUN', PCATS)}${special(`pp.${s.id}`)}</div></div>
-<div class="no-print rt-sctl"><span class="muted small">Session ${si + 1} of ${n}</span><label class="rt-ckl"><input type="checkbox" data-skip="${s.id}"${skip ? '' : ' checked'}> In the download</label><button type="button" class="btn ghost small" data-smv="${si}|-1">▲ Move up</button><button type="button" class="btn ghost small" data-smv="${si}|1">▼ Move down</button><button type="button" class="btn ghost small" data-sdup="${si}">Copy this session</button><button type="button" class="btn ghost small" data-sdel="${si}">Remove this session</button></div>`;
+<p class="no-print rt-add"><button type="button" class="btn ghost small" data-badd="${si}">+ Add a drill</button></p>${muBox(s)}</div>
+<div>${rosterBox(s)}${groups}${playsDyn(s)}${special(`pp.${s.id}`)}</div></div>
+<div class="no-print rt-sctl"><span class="muted small">Session ${si + 1} of ${n}</span><label class="rt-ckl"><input type="checkbox" data-skip="${s.id}"${skip ? '' : ' checked'}> In the download</label><button type="button" class="btn ghost small" data-smv="${si}|-1">▲ Move up</button><button type="button" class="btn ghost small" data-smv="${si}|1">▼ Move down</button><button type="button" class="btn ghost small" data-sdup="${si}">Copy this session</button><button type="button" class="btn ghost small" data-libsave="${si}">☆ Save to practice library</button><button type="button" class="btn ghost small" data-sdel="${si}">Remove this session</button></div>`;
     return page('pp', 'PRACTICE PLAN', body, 'p', `<div class="rt-tag">${ce(`pp.${s.id}.tag`, s.tag, 'rt-tagt')}</div>`, 'pp').replace('<section class="rt-page', `<section${skip ? ' data-skip="1"' : ''} class="rt-page`);
   }
-  const practicePlans = () => { const L = sessions(); return L.map((s, i) => practice(s, i, L.length)).join('') + `<p class="no-print rt-add"><button type="button" class="btn small" data-sadd="1">+ Add a practice session</button></p>`; };
+  const practicePlans = () => { const L = sessions(); return L.map((s, i) => practice(s, i, L.length)).join('') + `<p class="no-print rt-add"><button type="button" class="btn small" data-sadd="1">+ Add a practice session</button></p>` + libPanel(); };
 
   // ---------- ROTATIONS ----------
   const rotPlayers = () => Array.from({ length: 15 }, (_, i) => (get(`rot.n.${i}`) ?? hapNames()[i] ?? '').trim());
@@ -197,7 +230,38 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
   app.addEventListener('keydown', (e) => { if (e.target.isContentEditable && e.target.classList.contains('rt-lab') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
   app.addEventListener('paste', (e) => { if (!e.target.isContentEditable) return; e.preventDefault(); const txt = (e.clipboardData || window.clipboardData).getData('text/plain'); document.execCommand('insertText', false, txt); });
   const sMut = (fn) => { const L = structuredClone(sessions()); fn(L); setL('pp.sessions', L); render(); };
+  const lMut = (k, def, fn) => { const x = structuredClone(getL(k) || def); fn(x); setL(k, x); render(); };
+  const sessOf = (id) => sessions().find((x) => x.id === id);
+  async function libSave(si) {
+    if (!ST) { msg = 'Unlock with the team password to use the practice library'; render(); return; }
+    if (!S?.canSave?.()) { msg = 'Connect this device to save (Scouting page → Connect this device)'; render(); return; }
+    const s = sessions()[si], pre = `pp.${s.id}.`;
+    const name = prompt('Name for this practice in the library:', `${get(pre + 'tag') ?? s.tag} · ${D.name}${get(pre + 'date') ? ' · ' + get(pre + 'date') : ''}`); if (name == null) return;
+    const all = { ...(saved().v || {}), ...(draft?.v || {}) }, v = {}, L = {};
+    for (const [k, x] of Object.entries(all)) if (k.startsWith(pre) && x != null) v[k.slice(pre.length)] = x;
+    for (const k of ['plays', 'mu']) { const x = getL(pre + k); if (x) L[k] = x; }
+    const rec = { id: 'L' + uid() + uid(), name: name.trim() || 'Practice', opp: D.name, savedAt: nowIso(), updatedAt: nowIso(), sess: structuredClone(s), v, L };
+    msg = 'Saving to the practice library…'; render();
+    try { ST = await S.save((pl) => { pl.pplib ||= {}; pl.pplib[rec.id] = rec; }, `Practice library: ${rec.name}`); msg = '✓ Saved to the practice library for the whole staff'; } catch (e) { msg = 'Not saved: ' + e.message; }
+    render();
+  }
+  function libAdd(id) {
+    const rec = ST?.pplib?.[id]; if (!rec) return; const nid = 's' + uid();
+    for (const [k, x] of Object.entries(rec.v || {})) set(`pp.${nid}.${k}`, x);
+    for (const [k, x] of Object.entries(rec.L || {})) setL(`pp.${nid}.${k}`, structuredClone(x));
+    sMut((L) => { L.push({ ...structuredClone(rec.sess), id: nid }); });
+    msg = `“${rec.name}” added as the last session — save to keep it`; render();
+    setTimeout(() => [...app.querySelectorAll('.rt-doc.on .rt-page')].pop()?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
+  }
+  async function libDel(id) {
+    const rec = ST?.pplib?.[id]; if (!rec || !confirm(`Delete “${rec.name}” from the practice library for the whole staff?`)) return;
+    if (!S?.canSave?.()) { msg = 'Connect this device to save (Scouting page → Connect this device)'; render(); return; }
+    msg = 'Deleting…'; render();
+    try { ST = await S.save((pl) => { const x = pl.pplib?.[id]; if (x) { x.deleted = true; x.updatedAt = nowIso(); } }, 'Practice library: delete'); msg = '✓ Deleted from the practice library'; } catch (e) { msg = 'Not deleted: ' + e.message; }
+    render();
+  }
   app.addEventListener('click', (e) => {
+    const po = e.target.closest('[data-pout]'); if (po) { const k = `pp.${po.dataset.pout}.out.${po.dataset.n}`; set(k, !get(k)); render(); return; }
     const tg = e.target.closest('[data-tog]'); if (tg) { set(tg.dataset.tog, !get(tg.dataset.tog)); tg.classList.toggle('on'); markDirty(); return; }
     const mt = e.target.closest('[data-met]'); if (mt) { const [k, v] = mt.dataset.met.split('|'); set(`obj.${k}.met`, get(`obj.${k}.met`) === v ? '' : v); render(); return; }
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -212,7 +276,16 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     else if (d.bdel) { const [si, j] = d.bdel.split('|').map(Number); if (confirm('Remove this block?')) sMut((L) => { L[si].blocks.splice(j, 1); }); }
     else if (d.bmv) { const [si, j, dir] = d.bmv.split('|').map(Number); sMut((L) => { const B = L[si].blocks, k = j + dir; if (k < 0 || k >= B.length) return; [B[j], B[k]] = [B[k], B[j]]; }); }
     else if (d.sadd) sMut((L) => { L.push({ id: 's' + uid(), tag: 'TAPED', blocks: SESS[0][1].map((n, j) => ({ id: 'b' + j, n })) }); });
-    else if (d.sdup) { const si = Number(d.sdup); const src = sessions()[si], nid = 's' + uid(); const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const [k, v] of Object.entries(all)) if (k.startsWith(`pp.${src.id}.`) && v != null) set(k.replace(`pp.${src.id}.`, `pp.${nid}.`), v); sMut((L) => { L.splice(si + 1, 0, { ...structuredClone(src), id: nid }); }); }
+    else if (d.sdup) { const si = Number(d.sdup); const src = sessions()[si], nid = 's' + uid(); const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const [k, v] of Object.entries(all)) if (k.startsWith(`pp.${src.id}.`) && v != null) set(k.replace(`pp.${src.id}.`, `pp.${nid}.`), v); for (const k of ['plays', 'mu']) { const x = getL(`pp.${src.id}.${k}`); if (x) setL(`pp.${nid}.${k}`, structuredClone(x)); } sMut((L) => { L.splice(si + 1, 0, { ...structuredClone(src), id: nid }); }); }
+    else if (d.muadd) lMut(`pp.${d.muadd}.mu`, [], (L) => { L.push({ id: 'm' + uid() }); });
+    else if (d.mudel) { const [sid, j] = d.mudel.split('|'); if (confirm('Remove this matchup?')) lMut(`pp.${sid}.mu`, [], (L) => { L.splice(Number(j), 1); }); }
+    else if (d.pladd) { const [sid, k] = d.pladd.split('|'); lMut(`pp.${sid}.plays`, playsL(sessOf(sid)), (P) => { const at = P.rows.map((r) => r.k).lastIndexOf(k); P.rows.splice(at < 0 ? P.rows.length : at + 1, 0, { id: 'x' + uid(), k }); }); }
+    else if (d.pldel) { const [sid, id] = d.pldel.split('|'); if (confirm('Delete this play?')) lMut(`pp.${sid}.plays`, playsL(sessOf(sid)), (P) => { P.rows = P.rows.filter((r) => r.id !== id); }); }
+    else if (d.pcadd) lMut(`pp.${d.pcadd}.plays`, playsL(sessOf(d.pcadd)), (P) => { const k = 'c' + uid(); P.cats.push(k); P.rows.push({ id: 'x' + uid(), k }); });
+    else if (d.pcdel) { const [sid, k] = d.pcdel.split('|'); if (confirm('Delete this category and its plays?')) lMut(`pp.${sid}.plays`, playsL(sessOf(sid)), (P) => { P.cats = P.cats.filter((c) => c !== k); P.rows = P.rows.filter((r) => r.k !== k); }); }
+    else if (d.libsave) libSave(Number(d.libsave));
+    else if (d.libadd) libAdd(d.libadd);
+    else if (d.libdel) libDel(d.libdel);
     else if (d.sdel) { if (confirm('Remove this practice session?')) sMut((L) => { L.splice(Number(d.sdel), 1); }); }
     else if (d.smv) { const [si, dir] = d.smv.split('|').map(Number); sMut((L) => { const k = si + dir; if (k < 0 || k >= L.length) return; [L[si], L[k]] = [L[k], L[si]]; }); }
   });
