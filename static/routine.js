@@ -167,91 +167,91 @@ ${L.map((m, j) => { const k = `pp.${s.id}.mu.${m.id}`, t = !!get(k + '.tgt'); re
   const rotPlayers = () => Array.from({ length: 15 }, (_, i) => (get(`rot.n.${i}`) ?? hapNames()[i] ?? '').trim());
   function rotations() {
     const names = rotPlayers(), Q = ['1Q', '2Q', '3Q', '4Q'];
+    const RI = rotInfo(), posOfN = (n) => RI.find((x) => x.n === n)?.pos || '';
     const on = (q, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${q}.${m}.${s}`) || '').filter(Boolean);
     const mins = (n, q) => Array.from({ length: 10 }, (_, m) => on(q, m).filter((x) => x === n).length).reduce((a, b) => a + b, 0);
     const hp = D.hap?.roster || [];
     const top = `<div>${head('rot.l.min', 'MINUTES BY QUARTER (from the grid below)')}<div class="rt-rt rt-rth">${['#', 'PLAYER', 'POS', ...Q, 'TOTAL'].map((l, i) => ce('rot.l.c' + i, l, 'rt-lab')).join('')}</div>
-${names.map((n, i) => { const p = hp.find((x) => x.n === n); const m = Q.map((q) => (n ? mins(n, q) : 0)); const t = m.reduce((a, b) => a + b, 0); return `<div class="rt-rt">${inp(`rot.no.${i}`, p?.no || '', '', 'c')}${inp(`rot.n.${i}`, hapNames()[i] || '', 'rt-hap', '', 'Player')}${inp(`rot.pos.${i}`, p?.pos ? String(p.pos).slice(0, 1).toUpperCase() : '', '', 'c')}${m.map((x) => `<span class="rt-calc">${n && x ? x : ''}</span>`).join('')}<span class="rt-calc b">${n && t ? t : ''}</span></div>`; }).join('')}
+${names.map((n, i) => { const p = hp.find((x) => x.n === n); const m = Q.map((q) => (n ? mins(n, q) : 0)); const t = m.reduce((a, b) => a + b, 0); return `<div class="rt-rt">${inp(`rot.no.${i}`, p?.no || '', '', 'c')}${inp(`rot.n.${i}`, hapNames()[i] || '', 'rt-hap', '', 'Player')}<span class="rt-calc">${n ? esc(RI.find((x) => x.n === n)?.pos || '') : ''}</span>${m.map((x) => `<span class="rt-calc">${n && x ? x : ''}</span>`).join('')}<span class="rt-calc b">${n && t ? t : ''}</span></div>`; }).join('')}
 <div class="rt-rt rt-rtt"><span></span><span>TOTAL (50 per quarter)</span><span></span>${Q.map((q) => { const s = Array.from({ length: 10 }, (_, m) => on(q, m).length).reduce((a, b) => a + b, 0); return `<span class="rt-calc${s && s !== 50 ? ' bad' : ''}">${s || ''}</span>`; }).join('')}<span></span></div></div>`;
-    const opts = (v) => `<option value=""></option>${names.filter(Boolean).map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}${v && !names.includes(v) ? `<option selected>${esc(v)}</option>` : ''}`;
-    const grid = (q, title) => `<div>${head(`rot.l.q${q}`, title)}<div class="rt-gr rt-grh"><span>MIN</span>${[1, 2, 3, 4, 5].map((i) => `<span>${i}</span>`).join('')}<span>ON</span></div>${Array.from({ length: 10 }, (_, m) => { const c = on(q, m).length; return `<div class="rt-gr"><span class="rt-q">${10 - m}'</span>${[0, 1, 2, 3, 4].map((s) => `<select data-k="rot.g.${q}.${m}.${s}">${opts(get(`rot.g.${q}.${m}.${s}`) || '')}</select>`).join('')}<span class="rt-calc${c && c !== 5 ? ' bad' : ''}">${c || ''}</span></div>`; }).join('')}</div>`;
+    const opts = (v, sl) => { const P = SLOT[sl], mine = names.filter((n) => n && posOfN(n) === P), rest = names.filter((n) => n && posOfN(n) !== P); return `<option value=""></option><optgroup label="${P}">${mine.map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Out of position">${rest.map((n) => `<option${n === v ? ' selected' : ''}>${esc(n)} (${posOfN(n) || '–'})</option>`.replace(`<option${n === v ? ' selected' : ''}>`, `<option value="${esc(n)}"${n === v ? ' selected' : ''}>`)).join('')}</optgroup>${v && !names.includes(v) ? `<option selected>${esc(v)}</option>` : ''}`; };
+    const grid = (q, title) => `<div>${head(`rot.l.q${q}`, title)}<div class="rt-gr rt-grh"><span>MIN</span>${SLOT.map((p) => `<span>${p}</span>`).join('')}<span>ON</span></div>${Array.from({ length: 10 }, (_, m) => { const c = on(q, m).length; return `<div class="rt-gr"><span class="rt-q">${10 - m}'</span>${[0, 1, 2, 3, 4].map((s) => { const v = get(`rot.g.${q}.${m}.${s}`) || '', off = v && posOfN(v) && posOfN(v) !== SLOT[s]; return `<select data-k="rot.g.${q}.${m}.${s}"${off ? ' class="off"' : ''}>${opts(v, s)}</select>`; }).join('')}<span class="rt-calc${c && c !== 5 ? ' bad' : ''}">${c || ''}</span></div>`; }).join('')}</div>`;
     const body = `${top}<div class="rt-2">${grid('1Q', '1ST QUARTER')}${grid('2Q', '2ND QUARTER')}</div><div class="rt-2">${grid('3Q', '3RD QUARTER')}${grid('4Q', '4TH QUARTER')}</div>`;
     return planner() + page('rot', 'ROTATIONS', body, 'p rt-rotp');
   }
-  // ---------- rotation planner (screen only): target minutes + starters -> the whole 40-minute grid; drag to change ----------
-  const QS = ['1Q', '2Q', '3Q', '4Q'];
-  const lineup = (qi, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${QS[qi]}.${m}.${s}`) || '').filter(Boolean);
-  const putLineup = (qi, m, L) => { for (let s = 0; s < 5; s++) set(`rot.g.${QS[qi]}.${m}.${s}`, L[s] || ''); };
+  // ---------- rotation planner (screen only): positions, target minutes, starters -> the whole 40-minute grid; drag to change ----------
+  // every minute has five places: PG, SG, SF, PF, C. A player plays his own position unless you put him somewhere else.
+  const QS = ['1Q', '2Q', '3Q', '4Q'], SLOT = ['PG', 'SG', 'SF', 'PF', 'C'];
+  const OURPOS = { micic: 'PG', satoransky: 'PG', bryant: 'SG', blakeney: 'SG', carrington: 'SG', coffey: 'SF', toppin: 'SF', leday: 'PF', wainright: 'PF', oturu: 'C', odiase: 'C' };
+  const slots = (qi, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${QS[qi]}.${m}.${s}`) || '');
+  const lineup = (qi, m) => slots(qi, m).filter(Boolean);
+  const putSlots = (qi, m, A) => { for (let s = 0; s < 5; s++) set(`rot.g.${QS[qi]}.${m}.${s}`, A[s] || ''); };
+  const putLineup = putSlots;
+  const posGuess = (n, lg) => { const w = String(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/); for (const x of w) if (OURPOS[x]) return OURPOS[x]; const l = String(lg || '').toUpperCase(); return SLOT.includes(l) ? l : l.startsWith('G') ? 'SG' : l.startsWith('F') ? 'SF' : l.startsWith('C') ? 'C' : ''; };
   const rotInfo = () => {
     const hp = D.hap?.roster || [];
     return rotPlayers().map((n, i) => {
       if (!n) return null;
       const p = hp.find((x) => x.n === n), avg = p && p.gp ? p.min / p.gp : null;
-      const pos = String(get(`rot.pos.${i}`) ?? (p?.pos ? String(p.pos).slice(0, 1).toUpperCase() : '')).toUpperCase().slice(0, 1);
+      const own = String(get(`rot.pos.${i}`) || '').toUpperCase(), pos = SLOT.includes(own) ? own : posGuess(n, own || p?.pos);
       const t = get(`rot.t.${i}`); return { i, n, pos, avg, target: t === '' || t == null ? (avg ? Math.round(avg) : 0) : Math.max(0, Math.min(40, +t || 0)), st: !!get(`rot.st.${i}`) };
     }).filter(Boolean);
   };
+  const NEAR = { PG: ['SG'], SG: ['PG', 'SF'], SF: ['SG', 'PF'], PF: ['SF', 'C'], C: ['PF'] };
   function autoRotation() {
-    const P = rotInfo().filter((x) => x.target > 0 || x.st);
-    if (P.length < 5) return 'Give at least five players minutes (or mark five starters).';
-    let starters = P.filter((x) => x.st);
-    if (starters.length !== 5) starters = [...starters, ...P.filter((x) => !x.st).sort((a, b) => b.target - a.target)].slice(0, 5);
-    const sum = P.reduce((a, x) => a + x.target, 0), k = sum ? 200 / sum : 1; // scale targets to exactly 200 minutes
-    const need = new Map(P.map((x) => [x.n, x.target * k])), played = new Map(P.map((x) => [x.n, 0])), run = new Map(P.map((x) => [x.n, 0])), rest = new Map(P.map((x) => [x.n, 99]));
-    const pos = new Map(P.map((x) => [x.n, x.pos]));
-    const closers = [...P].sort((a, b) => b.target - a.target).slice(0, 5).map((x) => x.n);
-    const okMix = (L) => { const g = L.filter((n) => pos.get(n) === 'G').length, c = L.filter((n) => pos.get(n) === 'C').length; const known = L.filter((n) => pos.get(n)).length; return known < 5 || (g >= 1 && c <= 2 && g <= 3); };
-    let on = [];
+    const R = rotInfo().filter((x) => x.target > 0 || x.st);
+    const miss = SLOT.filter((p) => !R.some((x) => x.pos === p));
+    // each position: its players share its 40 minutes in proportion to the minutes you want
+    const grp = SLOT.map((p) => { let G = R.filter((x) => x.pos === p); if (!G.length) G = R.filter((x) => NEAR[p].includes(x.pos)); const sum = G.reduce((a, x) => a + x.target, 0) || 1; return G.map((x) => ({ ...x, need: (x.target || 1) * 40 / sum })); });
+    if (grp.some((G) => !G.length)) return 'Give minutes to at least one player in every position (PG, SG, SF, PF, C).';
+    const played = new Map(), run = new Map(), rest = new Map(); for (const x of R) { played.set(x.n, 0); run.set(x.n, 0); rest.set(x.n, 99); }
+    const cur = [null, null, null, null, null];
     for (let t = 0; t < 40; t++) {
-      const qi = Math.floor(t / 10), m = t % 10, left = 40 - t;
-      const pr = (n) => (need.get(n) - played.get(n)) / Math.max(1, left);
-      if (t === 0 || t === 20) on = starters.map((x) => x.n);
-      else if (t >= 37) on = closers;
-      else if (m === 0 || m % 2 === 0) { // substitution windows every 2 minutes and at each quarter
-        const bench = P.map((x) => x.n).filter((n) => !on.includes(n));
-        let next = [...on];
-        for (let tries = 0; tries < 2; tries++) {
-          const movable = next.filter((n) => m === 0 || run.get(n) >= 3 || need.get(n) - played.get(n) <= 0); if (!movable.length) break;
-          const out = [...movable].sort((a, b) => (pr(a) - run.get(a) * 0.05) - (pr(b) - run.get(b) * 0.05))[0];
-          const cand = bench.filter((n) => !next.includes(n) && rest.get(n) >= 2 && need.get(n) - played.get(n) >= 1.5).sort((a, b) => pr(b) - pr(a));
-          const inn = cand.find((n) => okMix([...next.filter((x) => x !== out), n]));
-          if (!inn) break;
-          const outScore = pr(out) - run.get(out) * 0.05, inScore = pr(inn);
-          if (inScore > outScore + 0.12 || (need.get(out) - played.get(out) <= 0 && inScore > 0)) next = [...next.filter((x) => x !== out), inn]; else break;
+      const qi = Math.floor(t / 10), m = t % 10, left = 40 - t, used = new Set();
+      for (let s = 0; s < 5; s++) {
+        const G = grp[s], need = (n) => G.find((x) => x.n === n)?.need ?? 0, pr = (n) => (need(n) - played.get(n)) / Math.max(1, left);
+        const free = G.filter((x) => !used.has(x.n));
+        let pick = cur[s] && !used.has(cur[s]) ? cur[s] : null;
+        if (t === 0 || t === 20) pick = (free.find((x) => x.st) || [...free].sort((a, b) => b.need - a.need)[0])?.n;
+        else if (t >= 37) pick = [...free].sort((a, b) => b.need - a.need)[0]?.n;
+        else if (!pick || (m % 2 === 0 && (m === 0 || run.get(pick) >= 3))) {
+          const best = [...free].filter((x) => x.n === pick || rest.get(x.n) >= 2).sort((a, b) => pr(b.n) - pr(a.n))[0]?.n;
+          if (!pick || (best && best !== pick && (pr(best) > pr(pick) + 0.1 || need(pick) - played.get(pick) <= 0))) pick = best || pick;
         }
-        on = next;
+        if (!pick) pick = free[0]?.n || null;
+        cur[s] = pick; if (pick) used.add(pick);
       }
-      for (const n of P.map((x) => x.n)) { if (on.includes(n)) { played.set(n, played.get(n) + 1); run.set(n, (m === 0 ? 0 : run.get(n)) + 1); rest.set(n, 0); } else { run.set(n, 0); rest.set(n, rest.get(n) + 1); } }
-      putLineup(qi, m, on);
+      for (const x of R) { if (used.has(x.n)) { played.set(x.n, played.get(x.n) + 1); run.set(x.n, run.get(x.n) + 1); rest.set(x.n, 0); } else { run.set(x.n, 0); rest.set(x.n, rest.get(x.n) + 1); } }
+      putSlots(qi, m, cur);
     }
-    return '';
+    return miss.length ? `No player marked ${miss.join(', ')} — filled with the nearest position.` : '';
   }
   let rotMsg = '';
   function planner() {
     const R = rotInfo(); if (!R.length) return '';
-    const mins = new Map(R.map((x) => [x.n, 0])), cnt = [];
-    for (let t = 0; t < 40; t++) { const L = lineup(Math.floor(t / 10), t % 10); cnt.push(L.length); for (const n of L) if (mins.has(n)) mins.set(n, mins.get(n) + 1); }
+    const mins = new Map(R.map((x) => [x.n, 0])), cnt = [], wrong = [];
+    for (let t = 0; t < 40; t++) { const A = slots(Math.floor(t / 10), t % 10); cnt.push(A.filter(Boolean).length); A.forEach((n, s) => { if (!n) return; if (mins.has(n)) mins.set(n, mins.get(n) + 1); const x = R.find((r) => r.n === n); if (x && x.pos && x.pos !== SLOT[s]) wrong.push(t); }); }
+    const posSum = Object.fromEntries(SLOT.map((p) => [p, R.filter((x) => x.pos === p).reduce((a, x) => a + x.target, 0)]));
     const tsum = R.reduce((a, x) => a + x.target, 0);
-    const cell = (x, t) => { const on = lineup(Math.floor(t / 10), t % 10).includes(x.n); return `<span class="rt-tl${on ? ' on' : ''}${t % 10 === 0 ? ' qs' : ''}" data-tl="${x.i}|${t}" title="${esc(x.n)} · ${QS[Math.floor(t / 10)]} ${10 - (t % 10)}'"></span>`; };
+    const cell = (x, t) => { const A = slots(Math.floor(t / 10), t % 10), s = A.indexOf(x.n), off = s >= 0 && x.pos && SLOT[s] !== x.pos; return `<span class="rt-tl${s >= 0 ? ' on' : ''}${off ? ' off' : ''}${t % 10 === 0 ? ' qs' : ''}" data-tl="${x.i}|${t}" title="${esc(x.n)} · ${QS[Math.floor(t / 10)]} ${10 - (t % 10)}'${s >= 0 ? ' · plays ' + SLOT[s] : ''}">${off ? SLOT[s] : ''}</span>`; };
+    const order = [...R].sort((a, b) => (SLOT.indexOf(a.pos) + 9 * !a.pos) - (SLOT.indexOf(b.pos) + 9 * !b.pos) || b.target - a.target);
     return `<section class="rt-plan no-print"><h3>Rotation planner</h3>
-<p class="muted small">1) Set the minutes you want for each player (they start from his average this season) and tick the five starters. 2) Press <strong>Build the rotation</strong>: the grid below is filled for all 40 minutes — starters open the 1st and 3rd quarters, the players with the most minutes close the game, subs come in about every 2–4 minutes and every five has at least one guard. 3) <strong>Drag</strong> along a player’s row to put him on or take him off the court; if five are already on, the player furthest over his minutes goes out. The numbers under each minute turn red when it is not five.</p>
+<p class="muted small">Every minute has five places — <b>PG, SG, SF, PF, C</b> — and each player plays his own position. 1) Check each player’s position and the minutes you want (they start from his average) and tick the starters. 2) <strong>Build the rotation</strong>: each position’s 40 minutes are shared by its players by the minutes you want; starters open the 1st and 3rd quarters, the players with the most minutes close the game, changes come every 2–4 minutes. 3) <strong>Drag</strong> along a row: putting a player on puts him in his position (the other player of that position sits); taking him off brings in the player of the same position who most needs minutes. To use a player out of position, choose him in the quarter grids below — the box shows the position he is playing.</p>
 <div class="rt-plt"><div class="rt-plh"><span>PLAYER</span><span>POS</span><span>START</span><span>WANT</span><span>HAS</span><span class="rt-tlh">${QS.map((q) => `<b>${q}</b>`).join('')}</span></div>
-${R.map((x) => { const h = mins.get(x.n), d = h - x.target * (tsum ? 200 / tsum : 1); return `<div class="rt-plr"><span class="rt-pln">${esc(x.n)}</span><span class="c">${esc(x.pos || '–')}</span><span class="c"><input type="checkbox" data-rst="${x.i}"${x.st ? ' checked' : ''}></span><span><input class="rt-in c" type="number" min="0" max="40" data-k="rot.t.${x.i}" value="${x.target}" title="${x.avg ? 'Season average ' + x.avg.toFixed(1) + ' min' : ''}"></span><span class="c ${!h ? '' : Math.abs(d) <= 1.5 ? 'ok' : 'bad'}" title="Minutes in the grid now">${h}</span><span class="rt-tlr">${Array.from({ length: 40 }, (_, t) => cell(x, t)).join('')}</span></div>`; }).join('')}
+${order.map((x) => { const h = mins.get(x.n), ps = posSum[x.pos] || 0, want = ps ? x.target * 40 / ps : x.target, d = h - want; return `<div class="rt-plr p-${(x.pos || 'x').toLowerCase()}"><span class="rt-pln">${esc(x.n)}</span><span><select class="rt-psel" data-k="rot.pos.${x.i}">${['', ...SLOT].map((v) => `<option value="${v}"${x.pos === v ? ' selected' : ''}>${v || '–'}</option>`).join('')}</select></span><span class="c"><input type="checkbox" data-rst="${x.i}"${x.st ? ' checked' : ''}></span><span><input class="rt-in c" type="number" min="0" max="40" data-k="rot.t.${x.i}" value="${x.target}" title="${x.avg ? 'Season average ' + x.avg.toFixed(1) + ' min' : ''}"></span><span class="c ${!h ? '' : Math.abs(d) <= 1.5 ? 'ok' : 'bad'}" title="Minutes in the grid now">${h}</span><span class="rt-tlr">${Array.from({ length: 40 }, (_, t) => cell(x, t)).join('')}</span></div>`; }).join('')}
 <div class="rt-plr rt-plc"><span class="rt-pln">ON COURT</span><span></span><span class="c">${R.filter((x) => x.st).length}/5</span><span class="c ${tsum === 200 ? 'ok' : 'bad'}" title="200 = 5 players × 40 minutes">${tsum}</span><span class="c">${[...mins.values()].reduce((a, b) => a + b, 0)}</span><span class="rt-tlr">${cnt.map((c, t) => `<span class="rt-tlc${c === 5 ? '' : ' bad'}${t % 10 === 0 ? ' qs' : ''}">${c}</span>`).join('')}</span></div></div>
-<div class="rt-plb"><button type="button" class="btn small" data-rauto="1">⚡ Build the rotation</button><button type="button" class="btn ghost small" data-ravg="1">Minutes = season averages</button><button type="button" class="btn ghost small" data-rclear="1">Clear the grid</button>${rotMsg ? `<span class="bad small">${esc(rotMsg)}</span>` : ''}<span class="muted small">WANT should add up to 200 (5 × 40); the build scales it if not.</span></div></section>`;
+<div class="rt-plb"><button type="button" class="btn small" data-rauto="1">⚡ Build the rotation</button><button type="button" class="btn ghost small" data-ravg="1">Minutes = season averages</button><button type="button" class="btn ghost small" data-rclear="1">Clear the grid</button>${rotMsg ? `<span class="bad small">${esc(rotMsg)}</span>` : ''}<span class="small">Minutes wanted per position (40 each = exact): ${SLOT.map((p) => `<b class="${posSum[p] === 40 ? 'ok' : 'bad'}">${p} ${posSum[p]}</b>`).join(' · ')}</span><span class="muted small">Orange box = playing out of his position.</span></div></section>`;
   }
   // drag on the timeline
   let drag = null;
   const paint = (el) => {
     if (!drag || !el?.dataset?.tl) return; const [i, t] = el.dataset.tl.split('|').map(Number); if (+i !== drag.i) return; if (drag.done.has(t)) return; drag.done.add(t);
     const R = rotInfo(), x = R.find((r) => r.i === drag.i); if (!x) return;
-    const qi = Math.floor(t / 10), m = t % 10; let L = lineup(qi, m);
-    if (drag.on && !L.includes(x.n)) {
-      if (L.length >= 5) { const mins = new Map(R.map((r) => [r.n, 0])); for (let u = 0; u < 40; u++) for (const n of lineup(Math.floor(u / 10), u % 10)) if (mins.has(n)) mins.set(n, mins.get(n) + 1);
-        const over = (n) => (mins.get(n) ?? 0) - (R.find((r) => r.n === n)?.target ?? 0); const out = [...L].sort((a, b) => over(b) - over(a))[0]; L = L.filter((n) => n !== out); }
-      L = [...L, x.n];
-    } else if (!drag.on) L = L.filter((n) => n !== x.n);
-    putLineup(qi, m, L); markDirty(); el.classList.toggle('on', drag.on);
+    const qi = Math.floor(t / 10), m = t % 10, A = slots(qi, m), at = A.indexOf(x.n);
+    const mins = new Map(R.map((r) => [r.n, 0])); for (let u = 0; u < 40; u++) for (const n of lineup(Math.floor(u / 10), u % 10)) if (mins.has(n)) mins.set(n, mins.get(n) + 1);
+    if (drag.on && at < 0) { let s = SLOT.indexOf(x.pos); if (s < 0) s = A.indexOf(''); if (s < 0) s = 0; A[s] = x.n; }
+    else if (!drag.on && at >= 0) { const p = SLOT[at]; const sub = R.filter((r) => r.pos === p && r.n !== x.n && !A.includes(r.n)).sort((a, b) => (b.target - mins.get(b.n)) - (a.target - mins.get(a.n)))[0]; A[at] = sub ? sub.n : ''; }
+    putSlots(qi, m, A); markDirty(); el.classList.toggle('on', drag.on);
   };
   app.addEventListener('pointerdown', (e) => { const el = e.target.closest('.rt-tl'); if (!el) return; e.preventDefault(); const [i] = el.dataset.tl.split('|').map(Number); drag = { i, on: !el.classList.contains('on'), done: new Set() }; paint(el); });
   app.addEventListener('pointermove', (e) => { if (!drag) return; paint(document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.rt-tl')); });

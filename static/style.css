@@ -3314,3 +3314,12 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .rt-plc{border-top:1px solid #E3E4E8;padding-top:4px;margin-top:4px;font-weight:800;font-size:12px}
 .rt-plb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .rt-in.rt-auto{color:#8A8C95;font-style:italic}
+
+.rt-plan select.rt-psel{font-size:12px;padding:1px 2px;height:26px;min-height:0;border:1px solid #DCDDE2;border-radius:4px;width:56px;line-height:1}
+.rt-plb .ok{color:#1f8a4c}.rt-plb .bad{color:#D7102A}
+.rt-tl{font-size:8px;font-weight:800;color:#fff;display:grid;place-items:center;overflow:hidden}
+.rt-tl.on.off{background:#E67E00}
+.rt-gr select.off{background:#FFF1DD;border-color:#E67E00}
+.rt-plr.p-pg .rt-pln,.rt-plr.p-sg .rt-pln{color:#1C1D24}.rt-plr.p-pg{border-left:3px solid #D7102A}.rt-plr.p-sg{border-left:3px solid #FF6B7A}.rt-plr.p-sf{border-left:3px solid #1F4FD1}.rt-plr.p-pf{border-left:3px solid #7FA2FF}.rt-plr.p-c{border-left:3px solid #1C1D24}
+.rt-plc .small{font-size:9px;white-space:nowrap}
+.rt-plh,.rt-plr{grid-template-columns:170px 60px 48px 58px 44px minmax(520px,1fr)}
