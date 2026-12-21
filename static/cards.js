@@ -8,6 +8,11 @@
   const photos = new Map(); // player id -> Image (this device only)
   let logo = null; const logos = new Map(); // team code -> Image
   const crest = new Image(); crest.src = 'hapoel-crest.png';
+  // staff choices per player (position 1–5 and shooting hand), kept on this device
+  const KEY = 'hta-sc:' + (location.pathname.includes('/il/') ? 'il:' : 'el:');
+  const mine = (id) => { try { return JSON.parse(localStorage.getItem(KEY + id) || '{}'); } catch { return {}; } };
+  const setMine = (id, k, v) => { const o = mine(id); if (v) o[k] = v; else delete o[k]; try { localStorage.setItem(KEY + id, JSON.stringify(o)); } catch { /* storage off */ } };
+  const POSO = ['1', '1/2', '1/3', '2', '2/3', '3', '3/4', '3/5', '4', '4/5', '5'];
   const load = (src, cors) => new Promise((res) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
   const fileImg = (file) => new Promise((res) => { const r = new FileReader(); r.onload = () => load(r.result).then(res); r.readAsDataURL(file); });
 
@@ -54,8 +59,10 @@
     fitText(c, p.first.toUpperCase(), `italic 800 {s}px ${F}`, 96, room); c.fillText(p.first.toUpperCase(), nx, 420);
     const L = p.last.toUpperCase(); fitText(c, L, `italic 800 {s}px ${F}`, L.length > 11 ? 80 : L.length > 8 ? 96 : 112, room); c.fillText(L, nx, 525);
     // position / age / height
-    const cols3 = [['POSITION', p.pos], ['AGE', p.age], ['HEIGHT', p.height === '–' ? '–' : p.height + ' CM']];
-    cols3.forEach(([k, v], i) => { const x = 740 + 300 * i; c.textAlign = 'center'; c.fillStyle = INK; c.font = `700 36px ${F}`; c.fillText(k, x + 150, 610); c.font = `700 54px ${F}`; c.fillText(v, x + 150, 662); if (i < 2) c.fillRect(x + 298, 572, 3, 100); });
+    const my = mine(p.id);
+    const cols3 = [['POSITION', my.pos || p.pos], ...(my.hand ? [['SHOOTS', my.hand === 'L' ? 'LEFT' : 'RIGHT']] : []), ['AGE', p.age], ['HEIGHT', p.height === '–' ? '–' : p.height + ' CM']];
+    const cwid = 900 / cols3.length;
+    cols3.forEach(([k, v], i) => { const x = 740 + cwid * i; c.textAlign = 'center'; c.fillStyle = INK; c.font = `700 36px ${F}`; c.fillText(k, x + cwid / 2, 610); fitText(c, String(v), `700 {s}px ${F}`, 54, cwid - 20); c.fillText(v, x + cwid / 2, 662); if (i < cols3.length - 1) c.fillRect(x + cwid - 2, 572, 3, 100); });
     // stat bar
     c.fillStyle = '#0E0E0E'; c.fillRect(740, 690, 900, 150);
     const cw = 150, stats = [['PTS', p.pts], ['AST', p.ast], ['REB', p.reb], ['2PT', p.p2, p.p2sub], (p.no3 && p.ft != null ? ['FT', p.ft, p.ftsub] : ['3PT', p.p3, p.p3sub]), ['MIN', p.min]];
@@ -86,6 +93,10 @@
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
       const cap = document.createElement('figcaption');
       cap.innerHTML = `<span>#${p.num || '–'} ${p.first} ${p.last} <span class="muted small">· ${p.gp} games, ${p.min} min</span></span>`;
+      const my = mine(p.id), ctl = document.createElement('span'); ctl.className = 'sc-ctl';
+      ctl.innerHTML = `<label>Position <select data-k="pos"><option value="">${p.pos} (league)</option>${POSO.map((v) => `<option${my.pos === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label> <label>Shoots <select data-k="hand"><option value="">–</option><option value="R"${my.hand === 'R' ? ' selected' : ''}>Right hand</option><option value="L"${my.hand === 'L' ? ' selected' : ''}>Left hand</option></select></label>`;
+      ctl.querySelectorAll('select').forEach((x) => { x.onchange = () => { setMine(p.id, x.dataset.k, x.value); draw(cv, p, t); }; });
+      cap.appendChild(ctl);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'Download PNG'; b.onclick = () => save(cv, fname(p, t)); cap.appendChild(b);
       const setPhoto = async (f) => { if (!f || !/^image\//.test(f.type)) return; const i = await fileImg(f); if (i) { photos.set(p.id, i); draw(cv, p, t); } };
       cv.onclick = () => inp.click(); inp.onchange = () => setPhoto(inp.files[0]);

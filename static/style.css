@@ -1106,7 +1106,7 @@ tr.av-ok td:first-child::after { content: ' ✓'; color: #1a7f37; }
 .sc-card{margin:0;background:#fff;border:1px solid var(--line,#e3e6ea);border-radius:10px;padding:8px}
 .sc-card canvas{width:100%;height:auto;display:block;border-radius:6px;cursor:pointer}
 .sc-card.sc-over{outline:3px dashed #C8102E}
-.sc-card figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px 2px;font-weight:600}
+.sc-card figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px 2px;font-weight:600}
 /* Opponent rest strip */
 .rest-strip{display:grid;grid-template-columns:repeat(40,1fr);gap:1px;min-width:240px;height:16px}
 .rest-strip span{background:#C8102E;border-radius:1px}
@@ -3292,3 +3292,5 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .is-h input.is-no.mk-y,.isp-no.mk-y{background:#FFC000!important;color:#1C1D24!important}
 .is-h input.is-no.mk-ry,.isp-no.mk-ry{background:linear-gradient(135deg,#D7102A 0 50%,#FFC000 50% 100%)!important;color:#fff!important;text-shadow:0 0 2px #000,0 0 1px #000}
 .is-mk{font-size:12px;padding:2px 4px;border-radius:4px;border:1px solid #d0d3da;background:#fff;max-width:118px}
+
+.sc-ctl{display:inline-flex;gap:.6rem;flex-wrap:wrap;align-items:center;font-size:.85rem;margin:0 .6rem}.sc-ctl select{font-size:.85rem;padding:.15rem .3rem}
