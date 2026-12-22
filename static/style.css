@@ -3353,3 +3353,4 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .et-fin.on{background:#1C1D24!important;color:#fff!important}
 .et-ex{grid-template-columns:1fr 1fr!important}.et-ex .et-r{min-height:48px;font-size:16px}
 .et-rOK{background:#fff!important;color:#0f7a2e!important;border:3px solid #0f7a2e!important}.et-rNO{background:#fff!important;color:#C8102E!important;border:3px solid #C8102E!important}
+.et-tab th.et-sort{cursor:pointer;user-select:none;white-space:nowrap}.et-tab th.et-sort:hover{color:#C8102E}.et-tab th.et-sort i{font-style:normal;opacity:.45;font-size:.9em}.et-tab th.et-sort.on{color:#C8102E}.et-tab th.et-sort.on i{opacity:1}

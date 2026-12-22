@@ -97,23 +97,33 @@
   const shot = (m, a) => (a ? `${m}/${a} <span class="muted">${Math.round(100 * m / a)}%</span>` : '<span class="muted">–</span>');
   const f2 = (v) => (v == null ? '–' : v.toFixed(2)), f0 = (v) => (v == null ? '–' : Math.round(v) + '%');
   const pppCls = (v) => (v == null ? '' : v >= 1.1 ? 'pos' : v < 0.9 ? 'neg' : '');
+  // click a column header to sort: first click biggest first, second smallest first, third back to the normal order
+  let SORT = get('hta-et-sort', { k: '', d: -1 });
+  const pct = (m, n) => (n ? m / n : null);
+  const SK = { n: (a) => a.n, pts: (a) => a.pts, ppp: (a) => a.ppp, sp: (a) => a.sp, p2: (a) => pct(a.m2, a.a2), p3: (a) => pct(a.m3, a.a3), fd: (a) => a.fd, to: (a) => a.to, ok: (a) => (a.ok + a.no ? a.ok / (a.ok + a.no) + (a.ok + a.no) / 1e4 : null) };
+  const srt = (rows) => { const f = SK[SORT.k]; if (!f) return rows; return rows.slice().sort((x, y) => { const u = f(x.a), v = f(y.a); if (u == null && v == null) return 0; if (u == null) return 1; if (v == null) return -1; return SORT.d * (u - v) || y.a.n - x.a.n; }); };
+  const th = (lbl, k) => `<th class="num et-sort${SORT.k === k ? ' on' : ''}" data-sort="${k}" title="Sort">${lbl}<i>${SORT.k === k ? (SORT.d < 0 ? ' ▼' : ' ▲') : ' ⇅'}</i></th>`;
+  const COLS = (first) => `${first}${th('PPP', 'ppp')}${th('Scored', 'sp')}${th('2PT', 'p2')}${th('3PT', 'p3')}${th('FD', 'fd')}${th('TOV', 'to')}${th('✓ / ✗', 'ok')}`;
+  const cells = (a) => `<td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td><td class="num">${okc(a)}</td>`;
   function catTable(tags, cats, title) {
     const all = [...new Set([...cats, ...tags.flatMap(catsOf)])];
-    const rows = all.map((c) => { const T = tags.filter((t) => catsOf(t).includes(c)); if (!T.length && !cats.includes(c)) return ''; const a = agg(T);
-      return `<tr><td><strong>${esc(c)}</strong></td><td class="num">${a.n ? `${a.pts}/${a.n}` : '–'}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td><td class="num">${okc(a)}</td></tr>`; }).join('');
+    const rows = srt(all.map((c) => { const T = tags.filter((t) => catsOf(t).includes(c)); return (T.length || cats.includes(c)) ? { c, a: agg(T) } : null; }).filter(Boolean))
+      .map(({ c, a }) => `<tr><td><strong>${esc(c)}</strong></td><td class="num">${a.n}</td><td class="num">${a.n ? a.pts : '–'}</td>${cells(a)}</tr>`).join('');
     const t = agg(tags);
-    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th class="num">Pts/Poss</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">FD</th><th class="num">TOV</th><th class="num">✓ / ✗</th></tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td><td class="num">${t.pts}/${t.n}</td><td class="num"><strong class="${pppCls(t.ppp)}">${f2(t.ppp)}</strong></td><td class="num">${f0(t.sp)}</td><td class="num">${shot(t.m2, t.a2)}</td><td class="num">${shot(t.m3, t.a3)}</td><td class="num">${t.fd || '–'}</td><td class="num">${t.to || '–'}</td><td class="num">${okc(t)}</td></tr></tbody></table></div><p class="muted small">PPP = points per possession. 2PT / 3PT = shots made / taken (and-ones count as made).${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
+    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th>${COLS(th('Poss', 'n') + th('Pts', 'pts'))}</tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td><td class="num">${t.n}</td><td class="num">${t.pts}</td>${cells(t)}</tr></tbody></table></div><p class="muted small">PPP = points per possession. 2PT / 3PT = shots made / taken (and-ones count as made). Click a column header to sort it (biggest first, again for smallest first, a third time for the normal order).${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
   }
   function finTable(tags, sd) {
-    const rows = [];
-    for (const c of [...new Set(tags.flatMap(catsOf))].filter((c) => finOn(c, sd))) for (const f of FIN) { const T = tags.filter((t) => catsOf(t).includes(c) && t.fin === f); if (T.length) rows.push([c, f, agg(T)]); }
+    let rows = [];
+    for (const c of [...new Set(tags.flatMap(catsOf))].filter((c) => finOn(c, sd))) for (const f of FIN) { const T = tags.filter((t) => catsOf(t).includes(c) && t.fin === f); if (T.length) rows.push({ c, f, a: agg(T) }); }
     if (!rows.length) return '';
-    return `<h3>${sd === 'O' ? 'P&R' : 'P&R coverages and drags'} — by finish</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th>Finish</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">FD</th><th class="num">TOV</th><th class="num">✓ / ✗</th></tr></thead><tbody>${rows.map(([c, f, a]) => `<tr><td><strong>${esc(c)}</strong></td><td>${esc(f)}</td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td><td class="num">${okc(a)}</td></tr>`).join('')}</tbody></table></div>`;
+    rows = srt(rows);
+    return `<h3>${sd === 'O' ? 'P&R' : 'P&R coverages and drags'} — by finish</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th>Finish</th>${COLS(th('Poss', 'n') + th('Pts', 'pts'))}</tr></thead><tbody>${rows.map(({ c, f, a }) => `<tr><td><strong>${esc(c)}</strong></td><td>${esc(f)}</td><td class="num">${a.n}</td><td class="num">${a.pts}</td>${cells(a)}</tr>`).join('')}</tbody></table></div>`;
   }
   function playTable(tags) {
     const P = [...new Set(tags.filter((t) => t.play).map((t) => t.play))]; if (!P.length) return '';
-    const rows = P.map((p) => { const a = agg(tags.filter((t) => t.play === p)); return [p, a]; }).sort((x, y) => y[1].n - x[1].n);
-    return `<h3>Our sets</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Play</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">TO</th></tr></thead><tbody>${rows.map(([p, a]) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.to}</td></tr>`).join('')}</tbody></table></div>`;
+    let rows = P.map((p) => ({ p, a: agg(tags.filter((t) => t.play === p)) })).sort((x, y) => y.a.n - x.a.n);
+    rows = srt(rows);
+    return `<h3>Our sets</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Set</th>${COLS(th('Poss', 'n') + th('Pts', 'pts'))}</tr></thead><tbody>${rows.map(({ p, a }) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td>${cells(a)}</tr>`).join('')}</tbody></table></div>`;
   }
   const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO${a.ok + a.no ? ` · ${a.ok}✓ ${a.no}✗` : ''}</em><em>2PT ${a.a2 ? `${a.m2}/${a.a2} (${Math.round(100 * a.m2 / a.a2)}%)` : '–'} · 3PT ${a.a3 ? `${a.m3}/${a.a3} (${Math.round(100 * a.m3 / a.a3)}%)` : '–'}</em></div>`;
 
@@ -173,6 +183,7 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
     const lk = document.getElementById('et-lock'); if (lk && S) lk.replaceChildren(S.unlockForm(() => {}, 'Tagging works on this device now. To save to the database and see every game, enter the team password:'));
   }
   app.addEventListener('click', (e) => {
+    const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; SORT = SORT.k !== k ? { k, d: -1 } : SORT.d < 0 ? { k, d: 1 } : { k: '', d: -1 }; put('hta-et-sort', SORT); return paint(); }
     const b = e.target.closest('[data-res],[data-cat],[data-fin],[data-play],[data-side],[data-q],[data-del],[data-sync],[data-view],[data-editcats],[data-rmcat],[data-rmplay],[data-newgame],[data-csv],[data-fside],[data-open]'); if (!b) return;
     const d = b.dataset;
     if (d.rmcat != null) { e.stopPropagation(); const s = settings(); s[side] = s[side].filter((_, i) => i !== +d.rmcat); saveSettings(s); return paint(); }
