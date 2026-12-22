@@ -45,7 +45,13 @@
   const setOv = (id, line, key, v) => { touch(); const base = { ...(cur().p[id]?.ov || {}) }; const ln = { ...(base[line] || {}) }; if (v === '') delete ln[key]; else ln[key] = v; base[line] = ln; draft.p[id] = { ...(draft.p[id] || {}), ov: base }; };
   const setTop = (k, v) => { touch(); draft.top[k] = v; };
   const dirty = () => !!draft;
-  const markDirty = () => { const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.is-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } };
+  const DKEY = () => 'hta-draft:is:' + (typeof LG !== 'undefined' ? LG : 'el') + ':' + code;
+  const keepDraft = () => { try { if (draft && code) localStorage.setItem(DKEY(), JSON.stringify(draft)); } catch { /* storage off */ } };
+  const dropDraft = () => { try { localStorage.removeItem(DKEY()); } catch { /* */ } };
+  const loadDraft = () => { try { const x = JSON.parse(localStorage.getItem(DKEY()) || 'null'); return x && (x.p || x.top) ? x : null; } catch { return null; } };
+  setInterval(() => { if (draft) keepDraft(); }, 3000);
+  window.addEventListener('pagehide', () => { if (draft) keepDraft(); });
+  const markDirty = () => { keepDraft(); const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.is-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } };
 
   // ---------- the two stats lines ----------
   const allCodes = () => D.games.map((g) => g.c);
@@ -282,7 +288,7 @@ ${printView()}`;
         const p = { ...(b.p || {}) }; for (const [id, v] of Object.entries(d.p || {})) p[id] = { ...(p[id] || {}), ...v, ...(v.ov ? { ov: v.ov } : {}) };
         pl.isheet[k] = { ...b, p, ...(d.top || {}), code, lg: LG, updatedAt: nowIso() };
       }, `Individual characteristics: ${D.name}`);
-      draft = null; msg = '✓ Saved for the whole staff';
+      draft = null; dropDraft(); msg = '✓ Saved for the whole staff';
     } catch (e) { msg = 'Not saved: ' + e.message; }
     render();
   }
@@ -315,7 +321,7 @@ ${printView()}`;
     if (d.print) { editing.clear(); render(); downloadPdf(app.querySelector('button[data-print]')); return; }
     if (d.save) { save(); return; }
     if (d.needunlock) { const f = app.querySelector('.is-lock'); f?.scrollIntoView({ block: 'center' }); f?.querySelector('input[type=password]')?.focus(); const m = app.querySelector('.is-msg'); if (m) m.textContent = 'Type the team password below and press Unlock, then Save.'; return; }
-    if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; msg = ''; render(); } return; }
+    if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; dropDraft(); msg = ''; render(); } return; }
     if (d.mv) { const [id, dir] = splitLast(d.mv); moveTo(id, null, Number(dir)); return; }
     if (d.resetorder) { setTop('order', null); render(); return; }
     if (d.swap) { const [a, c] = lines(); setTop('lines', [{ ...c, off: false }, { ...a, off: false }]); for (const p of D.players) { const ov = pf(p.id, 'ov'); if (ov && (Object.keys(ov[0] || {}).length || Object.keys(ov[1] || {}).length)) { touch(); draft.p[p.id] = { ...(draft.p[p.id] || {}), ov: { 0: ov[1] || {}, 1: ov[0] || {} } }; } } render(); return; }
@@ -339,7 +345,7 @@ ${printView()}`;
   app.addEventListener('drop', (e) => { if (!dragId) return; const c = e.target.closest('.is-card[data-drop]'); const id = dragId; dragId = null; if (!c || c.dataset.pid === id) return; e.preventDefault(); moveTo(id, c.dataset.pid); });
 
   async function load(c) {
-    code = c; draft = null; msg = ''; DEFU = null; pickOpen = 0; showHidden = false; editing.clear();
+    code = c; draft = loadDraft(); msg = draft ? 'Unsaved changes from before were kept on this device — save them for the staff' : ''; DEFU = null; pickOpen = 0; showHidden = false; editing.clear();
     try { D = await (await fetch(`${BASE()}${encodeURIComponent(c)}.json`, { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load this team.</p>'; return; }
     try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(c)}`); } catch { /* */ }
     render();

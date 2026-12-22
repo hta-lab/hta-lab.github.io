@@ -23,7 +23,14 @@
   const set = (k, v) => { touch(); draft.v[k] = v; };
   const setL = (k, v) => { touch(); draft.L[k] = v; };
   const dirty = () => !!draft;
-  const markDirty = () => { const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.rt-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } };
+  // unsaved changes are also kept on this device, so nothing is lost before you unlock and save
+  const DKEY = () => 'hta-draft:rt:' + RK();
+  const keepDraft = () => { try { if (draft && code) localStorage.setItem(DKEY(), JSON.stringify(draft)); } catch { /* storage off */ } };
+  const dropDraft = () => { try { localStorage.removeItem(DKEY()); } catch { /* */ } };
+  const loadDraft = () => { try { const x = JSON.parse(localStorage.getItem(DKEY()) || 'null'); return x && x.v ? x : null; } catch { return null; } };
+  setInterval(() => { if (draft) keepDraft(); }, 3000);
+  window.addEventListener('pagehide', () => { if (draft) keepDraft(); });
+  const markDirty = () => { keepDraft(); const b = app.querySelector('[data-save]'); if (b) { b.disabled = false; b.classList.remove('ghost'); b.textContent = '💾 Save for the staff'; } const m = app.querySelector('.rt-msg'); if (m) { m.textContent = 'Unsaved changes'; m.classList.add('warn'); } };
 
   // editable text: every label and every note is one of these
   const ce = (k, def = '', cls = '', ph = '') => { const v = get(k); return `<div class="ce ${cls}" contenteditable="true" spellcheck="false" data-k="${esc(k)}" data-ph="${esc(ph)}">${window.HTAfmt ? HTAfmt.html(v ?? def) : esc(v ?? def)}</div>`; };
@@ -338,7 +345,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
         pl.routine ||= {}; const k = RK(), b = pl.routine[k] && !pl.routine[k].deleted ? pl.routine[k] : {};
         pl.routine[k] = { ...b, v: { ...(b.v || {}), ...d.v }, L: { ...(b.L || {}), ...d.L }, code, lg: LG, updatedAt: nowIso() };
       }, `Pre-game routine: ${D.name}`);
-      draft = null; msg = '✓ Saved for the whole staff';
+      draft = null; dropDraft(); msg = '✓ Saved for the whole staff';
     } catch (e) { msg = 'Not saved: ' + e.message; }
     render();
   }
@@ -422,7 +429,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     if (d.tab) { tab = d.tab; try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(code)}&doc=${tab}`); } catch { /* */ } render(); return; }
     if (d.save) { save(); return; }
     if (d.needunlock) { const f = app.querySelector('.rt-lock'); f?.scrollIntoView({ block: 'center' }); f?.querySelector('input[type=password]')?.focus(); return; }
-    if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; msg = ''; render(); } return; }
+    if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; dropDraft(); msg = ''; render(); } return; }
     if (d.print) { document.activeElement?.blur?.(); render(); app.classList.toggle('rt-print-all', d.print === 'all'); setTimeout(() => { window.print(); }, 80); return; }
     if (d.clear) { if (!confirm('Clear everything written in this document (titles and labels go back to the standard text)?')) return; const pre = d.clear + '.'; const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const k of Object.keys(all)) if (k.startsWith(pre)) set(k, null); render(); return; }
     if (d.badd) sMut((L) => { L[Number(d.badd)].blocks.push({ id: 'b' + uid(), n: 'NEW BLOCK' }); });
@@ -448,7 +455,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
   window.addEventListener('message', (e) => { if (e.data && typeof e.data.isH === 'number') { const f = app.querySelector('.rt-ic'); if (f) f.style.height = Math.max(600, e.data.isH + 20) + 'px'; } });
 
   async function load(c) {
-    code = c; draft = null; msg = '';
+    code = c; draft = loadDraft(); msg = draft ? 'Unsaved changes from before were kept on this device — save them for the staff' : '';
     try { D = await (await fetch(`${BASE()}${encodeURIComponent(c)}.json`, { cache: 'no-store' })).json(); } catch { app.innerHTML = '<p class="muted">Could not load this opponent.</p>'; return; }
     try { history.replaceState(null, '', `?${LG === 'il' ? 'lg=il&' : ''}team=${encodeURIComponent(c)}&doc=${tab}`); } catch { /* */ }
     render();
