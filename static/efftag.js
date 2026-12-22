@@ -125,6 +125,95 @@
     rows = srt(rows);
     return `<h3>Our sets</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Set</th>${COLS(th('Poss', 'n') + th('Pts', 'pts'))}</tr></thead><tbody>${rows.map(({ p, a }) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td>${cells(a)}</tr>`).join('')}</tbody></table></div>`;
   }
+  // ---- report for the coach (PDF): only what we tagged; types never used are left out ----
+  let FONTCSS = '';
+  const toData = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
+  async function fontCss() {
+    if (FONTCSS) return FONTCSS;
+    const F = [['HTA Anton', 400, 'Anton-Regular'], ['HTA Fira', 400, 'FiraSans-Regular'], ['HTA Fira', 600, 'FiraSans-SemiBold'], ['HTA Fira', 700, 'FiraSans-Bold'], ['HTA Fira', 800, 'FiraSans-ExtraBold']];
+    const out = await Promise.all(F.map(async ([f, w, n]) => { try { return `@font-face{font-family:'${f}';font-weight:${w};src:url(${await toData(await (await fetch(new URL(`fonts/${n}.woff`, document.baseURI))).blob())}) format('woff')}`; } catch { return ''; } }));
+    return (FONTCSS = out.join('\n'));
+  }
+  function pdfBytes(pages, W, H) {
+    const enc = new TextEncoder(), parts = [], offs = [];
+    let len = 0; const push = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); for (const b of [].concat(body)) push(b); push('\nendobj\n'); };
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    const n = pages.length, kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+    pages.forEach((p, i) => { const pg = 3 + i * 3, ct = pg + 1, im = pg + 2, cs = `q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+      obj(pg, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+      obj(ct, [`<< /Length ${cs.length} >>\nstream\n`, cs, '\nendstream']);
+      obj(im, [`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>\nstream\n`, p.jpg, '\nendstream']); });
+    const xref = len, total = 3 + n * 3;
+    push(`xref\n0 ${total}\n0000000000 65535 f \n`); for (let i = 1; i < total; i++) push(`${String(offs[i]).padStart(10, '0')} 00000 n \n`);
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  const RCSS = `.er{width:1123px;height:794px;box-sizing:border-box;background:#fff;color:#1C1D24;font-family:'HTA Fira','Fira Sans',Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.er *{box-sizing:border-box}.er-top{background:linear-gradient(90deg,#8E0B20,#C8102E 60%,#E0303F);color:#fff;padding:14px 26px 12px;display:flex;justify-content:space-between;align-items:flex-end}
+.er-top h1{font-family:'HTA Anton','Anton',Impact,sans-serif;font-weight:400;font-size:34px;line-height:1;margin:0;letter-spacing:.01em;text-transform:uppercase}.er-top p{margin:4px 0 0;font-size:14px;font-weight:600;opacity:.95}
+.er-top .er-tag{font-family:'HTA Anton','Anton',Impact,sans-serif;font-size:22px;background:#1C1D24;padding:6px 14px;text-transform:uppercase}
+.er-body{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:22px;padding:14px 26px 6px;font-size:13px;min-height:0;overflow:hidden}
+.er-col h2{font-family:'HTA Anton','Anton',Impact,sans-serif;font-weight:400;font-size:1.75em;margin:0 0 .3em;text-transform:uppercase;border-bottom:4px solid #1C1D24;padding-bottom:.1em}.er-col.d h2{border-color:#C8102E}
+.er-k{display:flex;gap:.5em;margin:0 0 .6em}.er-k div{flex:1;border:2px solid #1C1D24;padding:.3em .5em}.er-k b{display:block;font-family:'HTA Anton','Anton',Impact,sans-serif;font-weight:400;font-size:2em;line-height:1.05}.er-k span{font-size:.78em;font-weight:700;text-transform:uppercase;color:#555}
+.er h3{font-size:.9em;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin:.7em 0 .2em;color:#1C1D24}
+.er table{width:100%;border-collapse:collapse}.er th{font-size:.72em;text-transform:uppercase;font-weight:800;text-align:right;padding:.25em .35em;background:#1C1D24;color:#fff}.er th:first-child,.er td:first-child{text-align:left}
+.er td{padding:.28em .35em;text-align:right;border-bottom:1px solid #ddd;font-weight:600;white-space:nowrap}.er td:first-child{font-weight:800;white-space:normal}.er tr:nth-child(even) td{background:#f5f5f5}
+.er .g{color:#0f7a2e;font-weight:800}.er .r{color:#C8102E;font-weight:800}.er .m{color:#888;font-weight:400}.er .ppp{font-weight:800}
+.er-ft{background:#1C1D24;color:#fff;font-size:11px;padding:6px 26px;display:flex;justify-content:space-between}`;
+  function repTable(rows, first) {
+    if (!rows.length) return '';
+    const sh = (m, a) => (a ? `${m}/${a} <span class="m">${Math.round(100 * m / a)}%</span>` : '<span class="m">–</span>');
+    const cls = (v) => (v == null ? '' : v >= 1.1 ? 'g' : v < 0.9 ? 'r' : '');
+    const hasOk = rows.some((x) => x.a.ok + x.a.no), hasFd = rows.some((x) => x.a.fd), hasTo = rows.some((x) => x.a.to);
+    return `<table><thead><tr><th>${first}</th><th>Poss</th><th>Pts</th><th>PPP</th><th>2PT</th><th>3PT</th>${hasFd ? '<th>FD</th>' : ''}${hasTo ? '<th>TOV</th>' : ''}${hasOk ? '<th>✓ / ✗</th>' : ''}</tr></thead><tbody>${rows.map(({ l, a }) => `<tr><td>${l}</td><td>${a.n || '<span class="m">–</span>'}</td><td>${a.n ? a.pts : '<span class="m">–</span>'}</td><td class="ppp ${cls(a.ppp)}">${f2(a.ppp)}</td><td>${sh(a.m2, a.a2)}</td><td>${sh(a.m3, a.a3)}</td>${hasFd ? `<td>${a.fd || '<span class="m">–</span>'}</td>` : ''}${hasTo ? `<td>${a.to || '<span class="m">–</span>'}</td>` : ''}${hasOk ? `<td>${a.ok + a.no ? `<span class="g">${a.ok}✓</span> <span class="r">${a.no}✗</span>` : '<span class="m">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+  }
+  function repSide(tags, sd) {
+    const used = (a) => a.n || a.ok + a.no;
+    const order = (rows) => rows.filter((x) => used(x.a)).sort((x, y) => y.a.n - x.a.n || (y.a.ok + y.a.no) - (x.a.ok + x.a.no));
+    const types = order([...new Set(tags.flatMap(catsOf))].map((c) => ({ l: esc(c), a: agg(tags.filter((t) => catsOf(t).includes(c))) })));
+    const fins = []; for (const c of [...new Set(tags.flatMap(catsOf))].filter((c) => finOn(c, sd))) for (const f of FIN) { const T = tags.filter((t) => catsOf(t).includes(c) && t.fin === f); if (T.length) fins.push({ l: `${esc(c)} · <span class="m">${esc(f)}</span>`, a: agg(T) }); }
+    const sets = order([...new Set(tags.filter((t) => t.play).map((t) => t.play))].map((p) => ({ l: esc(p), a: agg(tags.filter((t) => t.play === p)) })));
+    const a = agg(tags), k = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+    const title = sd === 'O' ? 'Our offense' : 'Our defense — their offense';
+    if (!tags.length) return `<div class="er-col ${sd === 'O' ? 'o' : 'd'}"><h2>${title}</h2><p class="m">Nothing tagged.</p></div>`;
+    return `<div class="er-col ${sd === 'O' ? 'o' : 'd'}"><h2>${title}</h2><div class="er-k">${k(f2(a.ppp), 'PPP')}${k(`${a.pts}/${a.n}`, 'Pts / poss')}${k(a.a2 ? Math.round(100 * a.m2 / a.a2) + '%' : '–', `2PT ${a.m2}/${a.a2}`)}${k(a.a3 ? Math.round(100 * a.m3 / a.a3) + '%' : '–', `3PT ${a.m3}/${a.a3}`)}${k(a.to, 'TOV')}</div>
+<h3>By type</h3>${repTable(types, 'Type')}${fins.length ? `<h3>${sd === 'O' ? 'P&R' : 'P&R / drags'} — by finish</h3>${repTable(order(fins), 'Type · finish')}` : ''}${sets.length ? `<h3>Our sets</h3>${repTable(sets, 'Set')}` : ''}</div>`;
+  }
+  async function report(kind, btn) {
+    if (!gk) return;
+    const g = gameOf(gk), all = merged(gk), T = kind === 'half' ? all.filter((t) => t.q <= 2) : all;
+    if (!T.length) { msg = kind === 'half' ? 'Nothing tagged in Q1–Q2 yet.' : 'Nothing tagged yet.'; return paint(); }
+    const label = btn?.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Preparing the PDF…'; }
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-20000px;top:0';
+    const lbl = kind === 'half' ? 'Halftime · Q1–Q2' : 'Full game';
+    const name = gname(g);
+    try {
+      host.innerHTML = `<style>${RCSS}</style><div class="er"><div class="er-top"><div><h1>Efficiency report</h1><p>${esc(name)}</p></div><div class="er-tag">${lbl}</div></div><div class="er-body">${repSide(T.filter((t) => t.side === 'O'), 'O')}${repSide(T.filter((t) => t.side === 'D'), 'D')}</div><div class="er-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span>PPP = points per possession · ✓ / ✗ = actions without a possession</span></div></div>`;
+      document.body.appendChild(host);
+      const css = await fontCss(); const st = document.createElement('style'); st.textContent = css; host.prepend(st);
+      await document.fonts?.load?.("16px 'HTA Anton'"); await document.fonts?.load?.("700 12px 'HTA Fira'");
+      // shrink the text until both columns fit on the page
+      const body = host.querySelector('.er-body'); let fs = 13;
+      const over = () => [...body.children].some((c) => c.scrollHeight > body.clientHeight - 6);
+      while (over() && fs > 7) { fs -= 0.4; body.style.fontSize = fs + 'px'; }
+      const pg = host.querySelector('.er'), w = pg.offsetWidth, h = pg.offsetHeight, SC = 2.2;
+      const xml = new XMLSerializer().serializeToString(pg);
+      const cssAll = (css + '\n' + RCSS).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * SC)}" height="${Math.round(h * SC)}" viewBox="0 0 ${w} ${h}"><foreignObject x="0" y="0" width="${w}" height="${h}"><div xmlns="http://www.w3.org/1999/xhtml" style="margin:0"><style>${cssAll}</style>${xml}</div></foreignObject></svg>`;
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('draw')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+      const cv = document.createElement('canvas'); cv.width = Math.round(w * SC); cv.height = Math.round(h * SC);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      await new Promise((r) => setTimeout(r, 60)); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      const b = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
+      const pdf = pdfBytes([{ jpg: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height }], 841.89, 595.28);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = `${name.replace(/ · /g, ' - ').replace(/[^\w .@+-]/g, '')} - Efficiency ${kind === 'half' ? 'halftime' : 'full game'}.pdf`;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    } catch (e) { console.warn('report failed', e); msg = 'Could not build the PDF on this device — try again or use Print.'; paint(); }
+    finally { host.remove(); if (btn) { btn.disabled = false; btn.textContent = label; } }
+  }
   const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO${a.ok + a.no ? ` · ${a.ok}✓ ${a.no}✗` : ''}</em><em>2PT ${a.a2 ? `${a.m2}/${a.a2} (${Math.round(100 * a.m2 / a.a2)}%)` : '–'} · 3PT ${a.a3 ? `${a.m3}/${a.a3} (${Math.round(100 * a.m3 / a.a3)}%)` : '–'}</em></div>`;
 
   // ---- views ----
@@ -150,7 +239,7 @@ ${msg ? `<p class="im-msg">${esc(msg)}</p>` : ''}
 <div class="et-sync"><button type="button" class="btn small" data-sync="1"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : '💾 Save to the database'}</button> <span class="muted small">${pend ? `${pend} game(s) with changes not in the database yet — kept on this device` : 'All saved'}${lastSync ? ' · last save ' + lastSync : ''}. Saves by itself a minute after the last tag when this device is connected.</span></div>
 ${log ? `<h3>Last tags</h3><ul class="et-log">${log}</ul>` : ''}</div></div></section>
 <section class="card"><h2>${esc(gname(g))}</h2>${catTable(O, st.O, 'Offense — how we scored')}${finTable(O, 'O')}${playTable(O)}${catTable(Dd, st.D, 'Defense — how they scored on us')}${finTable(Dd, 'D')}
-<p class="no-print"><button type="button" class="btn ghost small" data-csv="game">⬇ Download this game (CSV)</button> <button type="button" class="btn ghost small" onclick="window.print()">🖨 Print</button></p></section>`;
+<p class="no-print"><button type="button" class="btn small" data-rep="half">⬇ Halftime report (PDF)</button> <button type="button" class="btn small" data-rep="full">⬇ Full game report (PDF)</button> <button type="button" class="btn ghost small" data-csv="game">⬇ Download this game (CSV)</button> <button type="button" class="btn ghost small" onclick="window.print()">🖨 Print</button></p></section>`;
   }
   function dbView() {
     const st = settings(), rows = [];
@@ -184,7 +273,7 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
   }
   app.addEventListener('click', (e) => {
     const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; SORT = SORT.k !== k ? { k, d: -1 } : SORT.d < 0 ? { k, d: 1 } : { k: '', d: -1 }; put('hta-et-sort', SORT); return paint(); }
-    const b = e.target.closest('[data-res],[data-cat],[data-fin],[data-play],[data-side],[data-q],[data-del],[data-sync],[data-view],[data-editcats],[data-rmcat],[data-rmplay],[data-newgame],[data-csv],[data-fside],[data-open]'); if (!b) return;
+    const b = e.target.closest('[data-rep],[data-res],[data-cat],[data-fin],[data-play],[data-side],[data-q],[data-del],[data-sync],[data-view],[data-editcats],[data-rmcat],[data-rmplay],[data-newgame],[data-csv],[data-fside],[data-open]'); if (!b) return;
     const d = b.dataset;
     if (d.rmcat != null) { e.stopPropagation(); const s = settings(); s[side] = s[side].filter((_, i) => i !== +d.rmcat); saveSettings(s); return paint(); }
     if (d.rmplay != null) { e.stopPropagation(); const s = settings(); s.plays = s.plays.filter((_, i) => i !== +d.rmplay); saveSettings(s); return paint(); }
@@ -199,6 +288,7 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
     if (d.view) { view = d.view; put('hta-et-view', view); return paint(); }
     if (d.editcats) { editCats = !editCats; return paint(); }
     if (d.fside) { F.side = d.fside; return paint(); }
+    if (d.rep) return report(d.rep, b);
     if (d.csv) return csv(d.csv);
     if (d.open) { e.preventDefault(); gk = d.open; put('hta-et-game', gk); view = 'tag'; put('hta-et-view', view); return paint(); }
     if (d.newgame) { const opp = (prompt('Opponent?') || '').trim(); if (!opp) return; const date = (prompt('Date (YYYY-MM-DD)?', new Date().toISOString().slice(0, 10)) || '').trim(); const comp = (prompt('Competition?', 'Friendly') || '').trim(); const k = 'X:' + uid(); const c = get('hta-et-custom', {}); c[k] = { k, comp, date, opp, home: true, res: '' }; put('hta-et-custom', c); gk = k; put('hta-et-game', gk); return paint(); }
