@@ -94,20 +94,65 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
     return `<div>${head(doc + '.l.plays', title)}${cats.map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.pc.${k}`, l, 'rt-lab')}<div class="rt-pll">${Array.from({ length: n }, (_, i) => `<div class="rt-plr"><span class="rt-ck${get(`${doc}.pk.${k}.${i}`) ? ' on' : ''}" data-tog="${doc}.pk.${k}.${i}">✓</span>${ce(`${doc}.p.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
   }
   const special = (doc) => `<div>${head(doc + '.l.sp', 'SPECIAL SITUATIONS')}${[['sob', 'SOB'], ['bob', 'BOB'], ['eob', 'EOB']].map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.sp.${k}`, l, 'rt-lab rt-red')}<div class="rt-pll">${[0, 1].map((i) => `<div class="rt-plr">${ce(`${doc}.sp.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
+  // BENCH PLAN: every section, row, category and play can be edited, added, moved or deleted (layout in L 'bp.lay').
+  // Built-in sections keep their old keys, so plans written before still show.
+  const BP_DEF = [['mu', 'MATCHUPS'], ['pr', 'P&R COVERAGE'], ['alt', 'ALTERNATIVES'], ['ft', 'FREE THROWS']];
+  const BP_OFF = [['open', 'OPENING SETS'], ['targets', 'TARGETS'], ['drop', 'VS. DROP'], ['switch', 'VS. SWITCHES'], ['show', 'VS. SHOW'], ['rot', 'ROTATION']];
+  const BP_SP = [['sob', 'SOB'], ['bob', 'BOB'], ['eob', 'EOB']];
+  const BP_TITLE = { def: 'DEFENSE', off: 'OFFENSE', fouls: 'FOULS & TIMEOUTS', rot: 'ROTATION PLAN', plays: 'PLAYS', sp: 'SPECIAL SITUATIONS' };
+  const BP_HEADK = { def: 'bp.l.def', off: 'bp.l.off', fouls: 'bp.l.fouls', rot: 'bp.l.lu', plays: 'bp.l.plays', sp: 'bp.l.sp' };
+  const bpLayDef = () => ({ cols: [['def', 'off', 'fouls'], ['rot', 'plays', 'sp']], secs: {
+    def: { t: 'rows', rows: BP_DEF.map((x) => x[0]) }, off: { t: 'rows', rows: BP_OFF.map((x) => x[0]) }, fouls: { t: 'fouls' }, rot: { t: 'rot' },
+    plays: { t: 'plays', cats: PLAYS.map((x) => x[0]), rows: PLAYS.flatMap(([k]) => [0, 1].map((i) => ({ id: `${k}.${i}`, k }))) },
+    sp: { t: 'sp', cats: BP_SP.map((x) => x[0]), rows: BP_SP.flatMap(([k]) => [0, 1].map((i) => ({ id: `${k}.${i}`, k }))) } } });
+  const bpLay = () => getL('bp.lay') || bpLayDef();
+  const bpMut = (fn) => { const x = structuredClone(bpLay()); fn(x); setL('bp.lay', x); markDirty(); render(); };
+  const bpRowK = (sec, r) => (sec === 'def' ? [`bp.l.d.${r}`, `bp.d.${r}`] : sec === 'off' ? [`bp.l.o.${r}`, `bp.o.${r}`] : [`bp.l.s.${sec}.${r}`, `bp.s.${sec}.${r}`]);
+  const bpRowDef = (sec, r) => ((sec === 'def' ? BP_DEF : sec === 'off' ? BP_OFF : []).find((x) => x[0] === r) || [r, 'NEW ROW'])[1];
+  const bpCatK = (sec, k) => (sec === 'plays' ? `bp.l.pc.${k}` : sec === 'sp' ? `bp.l.sp.${k}` : `bp.l.c.${sec}.${k}`);
+  const bpCatDef = (sec, k) => ((sec === 'plays' ? PLAYS : sec === 'sp' ? BP_SP : []).find((x) => x[0] === k) || [k, 'NEW CATEGORY'])[1];
+  const bpPlayK = (sec, id) => (sec === 'plays' ? [`bp.p.${id}`, `bp.pk.${id}`] : sec === 'sp' ? [`bp.sp.${id}`, ''] : [`bp.x.${sec}.${id}`, `bp.xk.${sec}.${id}`]);
   function benchPlan() {
-    const DEF = [['mu', 'MATCHUPS'], ['pr', 'P&R COVERAGE'], ['alt', 'ALTERNATIVES'], ['ft', 'FREE THROWS']];
-    const OFF = [['open', 'OPENING SETS'], ['targets', 'TARGETS'], ['drop', 'VS. DROP'], ['switch', 'VS. SWITCHES'], ['show', 'VS. SHOW'], ['rot', 'ROTATION']];
     const Q = ['1Q', '2Q', '3Q', '4Q', 'OT'];
-    const fouls = `<div>${head('bp.l.fouls', 'FOULS & TIMEOUTS')}<div class="rt-fo rt-foh"><span></span>${ce('bp.l.tf', 'TEAM FOULS', 'rt-lab')}${ce('bp.l.to', 'TIMEOUTS', 'rt-lab')}</div>${Q.map((q) => `<div class="rt-fo"><span class="rt-q">${q}</span><span class="rt-fb">${[1, 2, 3, 4, 5].map((i) => `<span class="rt-ck n${get(`bp.f.${q}.${i}`) ? ' on' : ''}" data-tog="bp.f.${q}.${i}">${i}</span>`).join('')}</span><span class="rt-fb">${[1, 2].map((i) => `<span class="rt-ck n${get(`bp.t.${q}.${i}`) ? ' on' : ''}" data-tog="bp.t.${q}.${i}">T</span>`).join('')}</span></div>`).join('')}</div>`;
-    // the rotation from the Rotations page, read live: each stint = minutes in a row with the same five on the floor
-    const lineups = `<div>${head('bp.l.lu', 'ROTATION PLAN')}${(() => { const Qs = ['1Q', '2Q', '3Q', '4Q']; const g = (q, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${q}.${m}.${s}`) || '');
+    const fouls = `<div class="rt-fo rt-foh"><span></span>${ce('bp.l.tf', 'TEAM FOULS', 'rt-lab')}${ce('bp.l.to', 'TIMEOUTS', 'rt-lab')}</div>${Q.map((q) => `<div class="rt-fo"><span class="rt-q">${q}</span><span class="rt-fb">${[1, 2, 3, 4, 5].map((i) => `<span class="rt-ck n${get(`bp.f.${q}.${i}`) ? ' on' : ''}" data-tog="bp.f.${q}.${i}">${i}</span>`).join('')}</span><span class="rt-fb">${[1, 2].map((i) => `<span class="rt-ck n${get(`bp.t.${q}.${i}`) ? ' on' : ''}" data-tog="bp.t.${q}.${i}">T</span>`).join('')}</span></div>`).join('')}`;
+    const lineups = `<div>${''}${(() => { const Qs = ['1Q', '2Q', '3Q', '4Q']; const g = (q, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${q}.${m}.${s}`) || '');
       if (!Qs.some((q) => Array.from({ length: 10 }, (_, m) => g(q, m).some(Boolean)).some(Boolean))) return '<p class="rt-rpe">No rotation yet: build it on the Rotations page and it shows here.</p>';
       return `<div class="rt-rph"><span>MIN</span>${['PG', 'SG', 'SF', 'PF', 'C'].map((p) => `<span>${p}</span>`).join('')}</div>` + Qs.map((q) => { const st = []; for (let m = 0; m < 10; m++) { const A = g(q, m), k = A.join('|'), L = st[st.length - 1]; if (L && L.k === k) L.to = m; else st.push({ k, A, from: m, to: m }); }
         let prev = null; return `<div class="rt-rpq"><span class="rt-q">${q}</span><div>${st.map((x) => { const r = `<div class="rt-rp"><span class="rt-rpm">${x.from === x.to ? `${10 - x.from}'` : `${10 - x.from}'–${10 - x.to}'`}</span>${x.A.map((n, i) => `<span class="${prev && n && !prev.includes(n) ? 'new' : ''}">${n ? esc(short(n)) : '—'}</span>`).join('')}</div>`; prev = x.A; return r; }).join('')}</div></div>`; }).join(''); })()}</div>`;
-    const body = `${infoRow('bp')}<div class="rt-2 rt-bp"><div>${head('bp.l.def', 'DEFENSE')}${DEF.map(([k, l]) => labRow('bp.l.d.' + k, l, 'bp.d.' + k)).join('')}
-${head('bp.l.off', 'OFFENSE')}${OFF.map(([k, l]) => labRow('bp.l.o.' + k, l, 'bp.o.' + k)).join('')}${fouls}</div>
-<div>${lineups}${playsBox('bp', 'PLAYS', PLAYS)}${special('bp')}</div></div>`;
+    const Lay = bpLay();
+    const secHtml = (id, ci, si, n) => { const S = Lay.secs[id]; if (!S) return '';
+      const ctl = `<span class="no-print rt-bpc"><button type="button" class="rt-bpb" data-bp="up|${id}" title="Move up"${si ? '' : ' disabled'}>▲</button><button type="button" class="rt-bpb" data-bp="down|${id}" title="Move down"${si < n - 1 ? '' : ' disabled'}>▼</button><button type="button" class="rt-bpb" data-bp="col|${id}" title="Move to the other column">${ci ? '◀' : '▶'}</button><button type="button" class="rt-bpb del" data-bp="delsec|${id}" title="Delete this section">✕</button></span>`;
+      const hd = `<div class="rt-h rt-bph">${ce(BP_HEADK[id] || `bp.l.s.${id}`, BP_TITLE[id] || 'NEW SECTION')}${ctl}</div>`;
+      let inner = '';
+      if (S.t === 'rows') inner = S.rows.map((r) => { const [lk, vk] = bpRowK(id, r); return `<div class="rt-lr rt-lrx">${ce(lk, bpRowDef(id, r), 'rt-lab')}${ce(vk, '', 'rt-val')}<button type="button" class="no-print rt-x" data-bp="delrow|${id}|${esc(r)}" title="Delete this row">✕</button></div>`; }).join('') + `<p class="no-print rt-add"><button type="button" class="rt-plus" data-bp="addrow|${id}">+ Row</button></p>`;
+      else if (S.t === 'fouls') inner = fouls;
+      else if (S.t === 'rot') inner = lineups.replace(/^<div>/, '<div>');
+      else inner = S.cats.map((k) => { const R = S.rows.filter((r) => r.k === k), chk = S.t !== 'sp'; return `<div class="rt-pl">${ce(bpCatK(id, k), bpCatDef(id, k), 'rt-lab' + (S.t === 'sp' ? ' rt-red' : ''))}<div class="rt-pll">${R.map((r) => { const [pk, ck] = bpPlayK(id, r.id); return `<div class="rt-plr">${chk ? `<span class="rt-ck${get(ck) ? ' on' : ''}" data-tog="${ck}">✓</span>` : ''}${ce(pk, '', 'rt-val1', 'Play')}<button type="button" class="no-print rt-x" data-bp="delplay|${id}|${esc(r.id)}" title="Delete this play">✕</button></div>`; }).join('')}
+<div class="rt-plr no-print rt-pla"><button type="button" class="rt-plus" data-bp="addplay|${id}|${esc(k)}">+ Play</button><button type="button" class="rt-plus" data-bp="delcat|${id}|${esc(k)}">✕ Category</button></div></div></div>`; }).join('') + `<p class="no-print rt-add"><button type="button" class="rt-plus" data-bp="addcat|${id}">+ Category</button></p>`;
+      return `<div class="rt-bps">${hd}${inner}</div>`; };
+    const missing = ['def', 'off', 'fouls', 'rot', 'plays', 'sp'].filter((x) => !Lay.cols.flat().includes(x));
+    const adder = (ci) => `<div class="no-print rt-bpadd"><select data-bpnew="${ci}"><option value="">+ Add a section…</option><option value="rows">Notes (label + text rows)</option><option value="plays">Plays list (categories + plays)</option>${missing.map((x) => `<option value="re:${x}">Bring back: ${BP_TITLE[x]}</option>`).join('')}</select></div>`;
+    const cols = Lay.cols.map((C, ci) => `<div>${C.map((id, si) => secHtml(id, ci, si, C.length)).join('')}${adder(ci)}</div>`).join('');
+    const body = `${infoRow('bp')}<div class="rt-2 rt-bp">${cols}</div><p class="no-print rt-add"><button type="button" class="btn ghost small" data-bp="reset">↺ Standard layout</button> <span class="rt-hint">Click any title or label to change its text. ✕ deletes, + adds, ▲ ▼ ◀ ▶ move a section.</span></p>`;
     return page('bp', 'BENCH PLAN', body, 'p', `<div class="rt-tag">${ce('bp.tag', 'GAME DAY', 'rt-tagt')}</div>`);
+  }
+  function bpAct(a) {
+    const [op, sec, arg] = a.split('|');
+    if (op === 'reset') { if (confirm('Go back to the standard bench-plan layout? What you wrote in the standard rows stays.')) { setL('bp.lay', bpLayDef()); markDirty(); render(); } return; }
+    if (op === 'delsec') { if (confirm('Delete this whole section?')) bpMut((L) => { L.cols = L.cols.map((C) => C.filter((x) => x !== sec)); if (!['def', 'off', 'fouls', 'rot', 'plays', 'sp'].includes(sec)) delete L.secs[sec]; }); return; }
+    if (op === 'up' || op === 'down') return bpMut((L) => { const C = L.cols.find((c) => c.includes(sec)), i = C.indexOf(sec), j = i + (op === 'up' ? -1 : 1); if (j < 0 || j >= C.length) return; [C[i], C[j]] = [C[j], C[i]]; });
+    if (op === 'col') return bpMut((L) => { const ci = L.cols.findIndex((c) => c.includes(sec)); L.cols[ci] = L.cols[ci].filter((x) => x !== sec); L.cols[1 - ci].push(sec); });
+    if (op === 'addrow') return bpMut((L) => { L.secs[sec].rows.push('r' + uid()); });
+    if (op === 'delrow') { if (confirm('Delete this row?')) bpMut((L) => { L.secs[sec].rows = L.secs[sec].rows.filter((r) => r !== arg); }); return; }
+    if (op === 'addplay') return bpMut((L) => { const P = L.secs[sec], at = P.rows.map((r) => r.k).lastIndexOf(arg); P.rows.splice(at < 0 ? P.rows.length : at + 1, 0, { id: 'x' + uid(), k: arg }); });
+    if (op === 'delplay') { if (confirm('Delete this play?')) bpMut((L) => { L.secs[sec].rows = L.secs[sec].rows.filter((r) => r.id !== arg); }); return; }
+    if (op === 'addcat') return bpMut((L) => { const k = 'c' + uid(); L.secs[sec].cats.push(k); L.secs[sec].rows.push({ id: 'x' + uid(), k }); });
+    if (op === 'delcat') { if (confirm('Delete this category and its plays?')) bpMut((L) => { const P = L.secs[sec]; P.cats = P.cats.filter((c) => c !== arg); P.rows = P.rows.filter((r) => r.k !== arg); }); }
+  }
+  function bpNew(ci, v) {
+    if (!v) return;
+    bpMut((L) => { if (v.startsWith('re:')) { const id = v.slice(3); L.secs[id] ||= bpLayDef().secs[id]; L.cols[ci].push(id); return; }
+      const id = 'n' + uid(); L.secs[id] = v === 'rows' ? { t: 'rows', rows: ['r' + uid()] } : { t: 'plays2', cats: ['c' + uid()], rows: [] }; if (v !== 'rows') L.secs[id].rows.push({ id: 'x' + uid(), k: L.secs[id].cats[0] }); L.cols[ci].push(id); });
   }
 
   // ---------- PRACTICE PLANS ----------
@@ -362,6 +407,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
   });
   app.addEventListener('change', (e) => {
     const t = e.target, d = t.dataset;
+    if (d.bpnew != null) { const v = t.value; t.value = ''; bpNew(Number(d.bpnew), v); return; }
     if (d.team) { if (dirty() && !confirm('You have unsaved changes for this opponent. Leave without saving?')) { t.value = code; return; } load(t.value); return; }
     if (d.k && t.tagName === 'SELECT') { set(d.k, t.value); rr(); return; }
     if (d.k && calcDocs.test(d.k)) { rr(); return; }
@@ -436,6 +482,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; dropDraft(); msg = ''; render(); } return; }
     if (d.print) { document.activeElement?.blur?.(); render(); app.classList.toggle('rt-print-all', d.print === 'all'); setTimeout(() => { window.print(); }, 80); return; }
     if (d.clear) { if (!confirm('Clear everything written in this document (titles and labels go back to the standard text)?')) return; const pre = d.clear + '.'; const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const k of Object.keys(all)) if (k.startsWith(pre)) set(k, null); render(); return; }
+    if (d.bp) { bpAct(d.bp); return; }
     if (d.badd) sMut((L) => { L[Number(d.badd)].blocks.push({ id: 'b' + uid(), n: 'NEW BLOCK' }); });
     else if (d.bdel) { const [si, j] = d.bdel.split('|').map(Number); if (confirm('Remove this block?')) sMut((L) => { L[si].blocks.splice(j, 1); }); }
     else if (d.bmv) { const [si, j, dir] = d.bmv.split('|').map(Number); sMut((L) => { const B = L[si].blocks, k = j + dir; if (k < 0 || k >= B.length) return; [B[j], B[k]] = [B[k], B[j]]; }); }
