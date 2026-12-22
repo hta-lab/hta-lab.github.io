@@ -3361,3 +3361,5 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .rt-rp span{background:#f4f4f6;border-radius:4px;padding:3px 4px;font-size:12px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rt-rp .rt-rpm{background:#fde8ea;color:#C8102E;font-weight:800}.rt-rp span.new{background:#FFF1C2;font-weight:800}
 .rt-rpe{background:#fff;border-radius:6px;padding:10px;font-size:13px;color:#555}
+.et-ed{display:inline-flex;align-items:center;gap:6px;cursor:default}.et-ed select{font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid #ccc;max-width:130px}
+.et-addg{display:inline-flex;gap:4px}.et-addg input{width:150px;font-size:13px;padding:6px 8px}

@@ -33,7 +33,7 @@
   let D = { games: [], upcoming: [] }, PLAN = null;
   let view = get('hta-et-view', 'tag'), gk = get('hta-et-game', ''), side = 'O', q = 1, cat = '', cats = [], fin = '', play = '', editCats = false, msg = '', busy = false;
   let F = { comp: '', side: 'O' };
-  const settings = () => { const st = PLAN?.etag?._settings; const loc = get('hta-et-settings', null); const s = st && (!loc || (st.updatedAt || '') >= (loc.updatedAt || '')) ? st : loc; const v2 = s?.v === 2, extra = (L) => (L || []).filter((c) => !BASE.includes(c)); return { v: 2, O: v2 && s?.O?.length ? s.O : [...NEWO, ...extra(s?.O).filter((c) => !NEWO.includes(c))], D: v2 && s?.D?.length ? s.D : [...NEWD, ...extra(s?.D).filter((c) => !NEWD.includes(c))], plays: s?.plays || [], updatedAt: s?.updatedAt || '' }; };
+  const settings = () => { const st = PLAN?.etag?._settings; const loc = get('hta-et-settings', null); const s = st && (!loc || (st.updatedAt || '') >= (loc.updatedAt || '')) ? st : loc; const v2 = s?.v === 2, extra = (L) => (L || []).filter((c) => !BASE.includes(c)); return { v: 2, O: v2 && s?.O?.length ? s.O : [...NEWO, ...extra(s?.O).filter((c) => !NEWO.includes(c))], D: v2 && s?.D?.length ? s.D : [...NEWD, ...extra(s?.D).filter((c) => !NEWD.includes(c))], plays: s?.plays || [], grp: { O: { ...(s?.grp?.O || {}) }, D: { ...(s?.grp?.D || {}) } }, gnames: { O: [...(s?.gnames?.O || [])], D: [...(s?.gnames?.D || [])] }, updatedAt: s?.updatedAt || '' }; };
   const saveSettings = (s) => { s.v = 2; s.updatedAt = now(); put('hta-et-settings', s); queueSync(); };
 
   // ---- games ----
@@ -229,7 +229,16 @@
 <div class="et-row"><div class="et-seg">${['O', 'D'].map((s) => `<button type="button" class="${s === side ? 'on' : ''} et-side${s}" data-side="${s}">${s === 'O' ? 'OFFENSE' : 'DEFENSE'}</button>`).join('')}</div>
 <div class="et-seg">${QS.map((n) => `<button type="button" class="${n === q ? 'on' : ''}" data-q="${n}">${qn(n)}</button>`).join('')}</div></div>
 <h3>1 · ${side === 'O' ? 'How we attacked' : 'How they attacked'} <button type="button" class="btn ghost small" data-editcats="1">${editCats ? '✓ Done' : '✎ Edit types'}</button></h3>
-<div class="et-cats">${(() => { const G = side === 'O' ? GO : GD, inG = new Set(G.flatMap((g) => g[1])), btn = (c) => { const i = st[side].indexOf(c); return `<button type="button" class="et-cat${cats.includes(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}${editCats ? ` <span class="et-rm" data-rmcat="${i}">✕</span>` : ''}</button>`; }; const more = st[side].filter((c) => !inG.has(c)); return [...G.map(([gl, L]) => [gl, L.filter((c) => st[side].includes(c))]), ['More', more]].filter(([, L]) => L.length).map(([gl, L]) => `<div class="et-grp"><span class="et-gl">${esc(gl)}</span>${L.map(btn).join('')}</div>`).join(''); })()}${editCats ? `<form class="et-add" data-addcat="1"><input name="c" placeholder="New type" maxlength="40"><button class="btn small">Add</button></form>` : ''}</div>
+<div class="et-cats">${(() => {
+  // groups: the built-in ones, then the staff's own; a type can be moved to any group; what has no group sits in "More"
+  const G = side === 'O' ? GO : GD, my = st.grp[side], names = [...G.map((g) => g[0]), ...st.gnames[side].filter((n) => !G.some((g) => g[0] === n))];
+  const home = (c) => (my[c] && names.includes(my[c]) ? my[c] : (G.find((g) => g[1].includes(c)) || [])[0] || 'More');
+  const btn = (c) => { const i = st[side].indexOf(c); if (!editCats) return `<button type="button" class="et-cat${cats.includes(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`;
+    return `<span class="et-cat et-ed">${esc(c)} <select data-mvcat="${esc(c)}" title="Move to group">${[...names, 'More'].map((n) => `<option${n === home(c) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><span class="et-rm" data-rmcat="${i}" title="Remove">✕</span></span>`; };
+  return [...names, 'More'].map((gl) => { const L = st[side].filter((c) => home(c) === gl); const own = st.gnames[side].includes(gl);
+    if (!L.length && !editCats) return '';
+    return `<div class="et-grp"><span class="et-gl">${esc(gl)}${editCats && own && !L.length ? ` <span class="et-rm" data-rmgrp="${esc(gl)}" title="Remove group">✕</span>` : ''}</span>${L.map(btn).join('')}${editCats ? `<form class="et-add et-addg" data-addcat="1" data-grp="${esc(gl)}"><input name="c" placeholder="+ add to ${esc(gl)}" maxlength="40"><button class="btn small">Add</button></form>` : ''}</div>`; }).join('')
+    + (editCats ? `<div class="et-grp"><form class="et-add" data-addgrp="1"><input name="g" placeholder="New group (e.g. Horns sets)" maxlength="30"><button class="btn small">Add group</button></form><span class="muted small" style="flex-basis:100%">Add types inside any group, move a type with its menu, ✕ removes it. Tags already made keep their type.</span></div>` : ''); })()}</div>
 ${cats.some((c) => finOn(c, side)) ? `<h3>Finish <span class="muted small">(P&R${side === 'D' ? ' / drags' : ''})</span></h3><div class="et-cats">${FIN.map((f) => `<button type="button" class="et-cat et-fin${f === fin ? ' on' : ''}" data-fin="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : ''}${side === 'O' ? `<h3>Our set <span class="muted small">(optional — counted in the set too)</span></h3><div class="et-cats et-plays">${st.plays.map((p, i) => `<button type="button" class="et-cat${p === play ? ' on' : ''}" data-play="${esc(p)}">${esc(p)}${editCats ? ` <span class="et-rm" data-rmplay="${i}">✕</span>` : ''}</button>`).join('')}<form class="et-add" data-addplay="1"><input name="p" placeholder="Add a play (e.g. Horns Flare)" maxlength="40"><button class="btn small">Add</button></form></div>` : ''}
 </div><div class="et-right">
 <h3>2 · Result</h3><div class="et-res">${RES.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div><h3>Or: action only <span class="muted small">(not a possession — no shot or TOV)</span></h3><div class="et-res et-ex">${EXR.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div>
@@ -273,8 +282,9 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
   }
   app.addEventListener('click', (e) => {
     const so = e.target.closest('[data-sort]'); if (so) { const k = so.dataset.sort; SORT = SORT.k !== k ? { k, d: -1 } : SORT.d < 0 ? { k, d: 1 } : { k: '', d: -1 }; put('hta-et-sort', SORT); return paint(); }
-    const b = e.target.closest('[data-rep],[data-res],[data-cat],[data-fin],[data-play],[data-side],[data-q],[data-del],[data-sync],[data-view],[data-editcats],[data-rmcat],[data-rmplay],[data-newgame],[data-csv],[data-fside],[data-open]'); if (!b) return;
+    const b = e.target.closest('[data-rep],[data-res],[data-cat],[data-fin],[data-play],[data-side],[data-q],[data-del],[data-sync],[data-view],[data-editcats],[data-rmgrp],[data-rmcat],[data-rmplay],[data-newgame],[data-csv],[data-fside],[data-open]'); if (!b) return;
     const d = b.dataset;
+    if (d.rmgrp != null) { e.stopPropagation(); const s = settings(); s.gnames[side] = s.gnames[side].filter((x) => x !== d.rmgrp); saveSettings(s); return paint(); }
     if (d.rmcat != null) { e.stopPropagation(); const s = settings(); s[side] = s[side].filter((_, i) => i !== +d.rmcat); saveSettings(s); return paint(); }
     if (d.rmplay != null) { e.stopPropagation(); const s = settings(); s.plays = s.plays.filter((_, i) => i !== +d.rmplay); saveSettings(s); return paint(); }
     if (d.res) { const r = [...RES, ...EXR].find((x) => x[0] === d.res); return addTag(r); }
@@ -296,11 +306,13 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.game != null) { gk = t.value; put('hta-et-game', gk); cat = ''; cats = []; fin = ''; play = ''; msg = ''; paint(); }
+    if (t.dataset.mvcat != null) { const s = settings(); s.grp[side][t.dataset.mvcat] = t.value; saveSettings(s); return paint(); }
     if (t.dataset.fcomp != null) { F.comp = t.value; paint(); }
   });
   app.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target, s = settings();
-    if (f.dataset.addcat != null) { const v = f.c.value.trim(); if (v && !s[side].includes(v)) { s[side] = [...s[side], v]; saveSettings(s); } }
+    if (f.dataset.addcat != null) { const v = f.c.value.trim(), gr = f.dataset.grp; if (v) { if (!s[side].includes(v)) s[side] = [...s[side], v]; if (gr) s.grp[side][v] = gr; saveSettings(s); } }
+    if (f.dataset.addgrp != null) { const v = f.g.value.trim(); if (v && v !== 'More' && !s.gnames[side].includes(v)) { s.gnames[side] = [...s.gnames[side], v]; saveSettings(s); } }
     if (f.dataset.addplay != null) { const v = f.p.value.trim(); if (v && !s.plays.includes(v)) { s.plays = [...s.plays, v]; saveSettings(s); play = v; } }
     paint();
   });
