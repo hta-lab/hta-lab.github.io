@@ -3373,3 +3373,4 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 #rt-app .rt-pl .rt-plr{display:flex;min-width:0;margin-bottom:0;gap:0;grid-template-columns:none;align-items:stretch}#rt-app .rt-pl .rt-plr>.ce{flex:1;min-width:0}#rt-app .rt-pl .rt-plr>.rt-ck{flex:none;width:32px}
 #rt-app .rt-pl .rt-pla{justify-content:flex-start;gap:6px;padding:2px 4px}
 #rt-app .rt-bps>.rt-add .rt-plus{color:#fff;background:rgba(0,0,0,.25);border-radius:5px}
+.et-repbar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-right:8px}.et-repbar select{padding:6px 8px;border-radius:6px;border:1px solid #ccc;font-weight:600}

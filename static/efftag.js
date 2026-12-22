@@ -181,13 +181,17 @@
     return `<div class="er-col ${sd === 'O' ? 'o' : 'd'}"><h2>${title}</h2><div class="er-k">${k(f2(a.ppp), 'PPP')}${k(`${a.pts}/${a.n}`, 'Pts / poss')}${k(a.a2 ? Math.round(100 * a.m2 / a.a2) + '%' : '–', `2PT ${a.m2}/${a.a2}`)}${k(a.a3 ? Math.round(100 * a.m3 / a.a3) + '%' : '–', `3PT ${a.m3}/${a.a3}`)}${k(a.to, 'TOV')}</div>
 <h3>By type</h3>${repTable(types, 'Type')}${fins.length ? `<h3>${sd === 'O' ? 'P&R' : 'P&R / drags'} — by finish</h3>${repTable(order(fins), 'Type · finish')}` : ''}${sets.length ? `<h3>Our sets</h3>${repTable(sets, 'Set')}` : ''}</div>`;
   }
+  // which part of the game: [label on the page, label in the file name, quarters]
+  const PER = { full: ['Full game', 'full game', [1, 2, 3, 4, 5]], half: ['Halftime · Q1–Q2', 'halftime', [1, 2]], h2: ['2nd half · Q3–Q4', '2nd half', [3, 4, 5]], t3: ['After 3 quarters · Q1–Q3', 'after Q3', [1, 2, 3]],
+    q1: ['Q1', 'Q1', [1]], q2: ['Q2', 'Q2', [2]], q3: ['Q3', 'Q3', [3]], q4: ['Q4', 'Q4', [4]], ot: ['Overtime', 'OT', [5]], last: ['Last quarter played', 'last quarter', null] };
+  let repPer = get('hta-et-rep', 'half');
   async function report(kind, btn) {
     if (!gk) return;
-    const g = gameOf(gk), all = merged(gk), T = kind === 'half' ? all.filter((t) => t.q <= 2) : all;
-    if (!T.length) { msg = kind === 'half' ? 'Nothing tagged in Q1–Q2 yet.' : 'Nothing tagged yet.'; return paint(); }
+    const g = gameOf(gk), all = merged(gk), P = PER[kind] || PER.full, lastQ = Math.max(0, ...all.map((t) => t.q)), QQ = P[2] || [lastQ], T = all.filter((t) => QQ.includes(t.q));
+    if (!T.length) { msg = `Nothing tagged in this part of the game yet (${P[0]}).`; return paint(); }
     const label = btn?.textContent; if (btn) { btn.disabled = true; btn.textContent = 'Preparing the PDF…'; }
     const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-20000px;top:0';
-    const lbl = kind === 'half' ? 'Halftime · Q1–Q2' : 'Full game';
+    const lbl = P[2] ? P[0] : (lastQ === 5 ? 'Overtime' : 'Q' + lastQ);
     const name = gname(g);
     try {
       host.innerHTML = `<style>${RCSS}</style><div class="er"><div class="er-top"><div><h1>Efficiency report</h1><p>${esc(name)}</p></div><div class="er-tag">${lbl}</div></div><div class="er-body">${repSide(T.filter((t) => t.side === 'O'), 'O')}${repSide(T.filter((t) => t.side === 'D'), 'D')}</div><div class="er-ft"><span>Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</span><span>PPP = points per possession · ✓ / ✗ = actions without a possession</span></div></div>`;
@@ -209,7 +213,7 @@
       await new Promise((r) => setTimeout(r, 60)); cx.drawImage(img, 0, 0, cv.width, cv.height);
       const b = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
       const pdf = pdfBytes([{ jpg: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height }], 841.89, 595.28);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = `${name.replace(/ · /g, ' - ').replace(/[^\w .@+-]/g, '')} - Efficiency ${kind === 'half' ? 'halftime' : 'full game'}.pdf`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = `${name.replace(/ · /g, ' - ').replace(/[^\w .@+-]/g, '')} - Efficiency ${P[2] ? P[1] : (lastQ === 5 ? 'OT' : 'Q' + lastQ)}.pdf`;
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     } catch (e) { console.warn('report failed', e); msg = 'Could not build the PDF on this device — try again or use Print.'; paint(); }
     finally { host.remove(); if (btn) { btn.disabled = false; btn.textContent = label; } }
@@ -248,7 +252,7 @@ ${msg ? `<p class="im-msg">${esc(msg)}</p>` : ''}
 <div class="et-sync"><button type="button" class="btn small" data-sync="1"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : '💾 Save to the database'}</button> <span class="muted small">${pend ? `${pend} game(s) with changes not in the database yet — kept on this device` : 'All saved'}${lastSync ? ' · last save ' + lastSync : ''}. Saves by itself a minute after the last tag when this device is connected.</span></div>
 ${log ? `<h3>Last tags</h3><ul class="et-log">${log}</ul>` : ''}</div></div></section>
 <section class="card"><h2>${esc(gname(g))}</h2>${catTable(O, st.O, 'Offense — how we scored')}${finTable(O, 'O')}${playTable(O)}${catTable(Dd, st.D, 'Defense — how they scored on us')}${finTable(Dd, 'D')}
-<p class="no-print"><button type="button" class="btn small" data-rep="half">⬇ Halftime report (PDF)</button> <button type="button" class="btn small" data-rep="full">⬇ Full game report (PDF)</button> <button type="button" class="btn ghost small" data-csv="game">⬇ Download this game (CSV)</button> <button type="button" class="btn ghost small" onclick="window.print()">🖨 Print</button></p></section>`;
+<p class="no-print"><span class="et-repbar"><strong>Report for the coach:</strong> <select data-repper="1">${Object.entries(PER).map(([k, v]) => `<option value="${k}"${k === repPer ? ' selected' : ''}>${esc(v[0])}</option>`).join('')}</select> <button type="button" class="btn small" data-rep="sel">⬇ Download (PDF)</button></span> <button type="button" class="btn ghost small" data-csv="game">⬇ Download this game (CSV)</button> <button type="button" class="btn ghost small" onclick="window.print()">🖨 Print</button></p></section>`;
   }
   function dbView() {
     const st = settings(), rows = [];
@@ -298,7 +302,7 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
     if (d.view) { view = d.view; put('hta-et-view', view); return paint(); }
     if (d.editcats) { editCats = !editCats; return paint(); }
     if (d.fside) { F.side = d.fside; return paint(); }
-    if (d.rep) return report(d.rep, b);
+    if (d.rep) return report(d.rep === 'sel' ? repPer : d.rep, b);
     if (d.csv) return csv(d.csv);
     if (d.open) { e.preventDefault(); gk = d.open; put('hta-et-game', gk); view = 'tag'; put('hta-et-view', view); return paint(); }
     if (d.newgame) { const opp = (prompt('Opponent?') || '').trim(); if (!opp) return; const date = (prompt('Date (YYYY-MM-DD)?', new Date().toISOString().slice(0, 10)) || '').trim(); const comp = (prompt('Competition?', 'Friendly') || '').trim(); const k = 'X:' + uid(); const c = get('hta-et-custom', {}); c[k] = { k, comp, date, opp, home: true, res: '' }; put('hta-et-custom', c); gk = k; put('hta-et-game', gk); return paint(); }
@@ -306,6 +310,7 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
   app.addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.game != null) { gk = t.value; put('hta-et-game', gk); cat = ''; cats = []; fin = ''; play = ''; msg = ''; paint(); }
+    if (t.dataset.repper != null) { repPer = t.value; put('hta-et-rep', repPer); return; }
     if (t.dataset.mvcat != null) { const s = settings(); s.grp[side][t.dataset.mvcat] = t.value; saveSettings(s); return paint(); }
     if (t.dataset.fcomp != null) { F.comp = t.value; paint(); }
   });
