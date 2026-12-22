@@ -24,7 +24,9 @@
   const RES = [['2', '2PT made', 2, '2', 1], ['3', '3PT made', 3, '3', 1], ['M2', '2PT miss', 0, '2', 0], ['M3', '3PT miss', 0, '3', 0], ['A2', 'And-1 · 2+1', 3, '2', 1], ['A3', 'And-1 · 3+1', 4, '3', 1],
     ['F2', 'FT 2/2', 2, '', 0], ['F1', 'FT 1/2', 1, '', 0], ['F0', 'FT 0/2', 0, '', 0], ['TO', 'Turnover', 0, '', 0]];
   const OLD = [['0', 'Miss'], ['1', '+1'], ['4', '+4']];
-  const rlabel = (c) => (RES.find((r) => r[0] === c) || OLD.find((r) => r[0] === c))?.[1] || c;
+  // actions that are not a possession: tagged good or bad, counted apart from PPP
+  const EXR = [['OK', '✓ Successful', 0, '', 0], ['NO', '✗ Unsuccessful', 0, '', 0]];
+  const rlabel = (c) => (EXR.find((r) => r[0] === c) || RES.find((r) => r[0] === c) || OLD.find((r) => r[0] === c))?.[1] || c;
   const QS = [1, 2, 3, 4, 5], qn = (q) => (q <= 4 ? 'Q' + q : 'OT');
   const SIDE = { O: 'Offense (our ball)', D: 'Defense (their ball)' };
 
@@ -89,30 +91,31 @@
   }
 
   // ---- numbers ----
-  const agg = (tags) => { const n = tags.length, pts = tags.reduce((a, t) => a + (t.p || 0), 0), sc = tags.filter((t) => t.p > 0).length, to = tags.filter((t) => t.r === 'TO').length, fd = tags.filter((t) => /^(F[012]|A[23])$/.test(t.r)).length; const c = (sh, mm) => tags.filter((t) => t.s === sh && (mm == null || t.m === mm)).length;
-    return { n, pts, sc, to, fd, ppp: n ? pts / n : null, sp: n ? 100 * sc / n : null, m2: c('2', 1), a2: c('2'), m3: c('3', 1), a3: c('3') }; };
+  const agg = (all) => { const tags = all.filter((t) => t.r !== 'OK' && t.r !== 'NO'), ok = all.filter((t) => t.r === 'OK').length, no = all.filter((t) => t.r === 'NO').length; const n = tags.length, pts = tags.reduce((a, t) => a + (t.p || 0), 0), sc = tags.filter((t) => t.p > 0).length, to = tags.filter((t) => t.r === 'TO').length, fd = tags.filter((t) => /^(F[012]|A[23])$/.test(t.r)).length; const c = (sh, mm) => tags.filter((t) => t.s === sh && (mm == null || t.m === mm)).length;
+    return { n, pts, sc, to, fd, ok, no, ppp: n ? pts / n : null, sp: n ? 100 * sc / n : null, m2: c('2', 1), a2: c('2'), m3: c('3', 1), a3: c('3') }; };
+  const okc = (a) => (a.ok + a.no ? `<span class="pos">${a.ok}✓</span> <span class="neg">${a.no}✗</span> <span class="muted">${Math.round(100 * a.ok / (a.ok + a.no))}%</span>` : '<span class="muted">–</span>');
   const shot = (m, a) => (a ? `${m}/${a} <span class="muted">${Math.round(100 * m / a)}%</span>` : '<span class="muted">–</span>');
   const f2 = (v) => (v == null ? '–' : v.toFixed(2)), f0 = (v) => (v == null ? '–' : Math.round(v) + '%');
   const pppCls = (v) => (v == null ? '' : v >= 1.1 ? 'pos' : v < 0.9 ? 'neg' : '');
   function catTable(tags, cats, title) {
     const all = [...new Set([...cats, ...tags.flatMap(catsOf)])];
     const rows = all.map((c) => { const T = tags.filter((t) => catsOf(t).includes(c)); if (!T.length && !cats.includes(c)) return ''; const a = agg(T);
-      return `<tr><td><strong>${esc(c)}</strong></td><td class="num">${a.n ? `${a.pts}/${a.n}` : '–'}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td></tr>`; }).join('');
+      return `<tr><td><strong>${esc(c)}</strong></td><td class="num">${a.n ? `${a.pts}/${a.n}` : '–'}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td><td class="num">${okc(a)}</td></tr>`; }).join('');
     const t = agg(tags);
-    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th class="num">Pts/Poss</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">FD</th><th class="num">TOV</th></tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td><td class="num">${t.pts}/${t.n}</td><td class="num"><strong class="${pppCls(t.ppp)}">${f2(t.ppp)}</strong></td><td class="num">${f0(t.sp)}</td><td class="num">${shot(t.m2, t.a2)}</td><td class="num">${shot(t.m3, t.a3)}</td><td class="num">${t.fd || '–'}</td><td class="num">${t.to || '–'}</td></tr></tbody></table></div><p class="muted small">PPP = points per possession. 2PT / 3PT = shots made / taken (and-ones count as made).${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
+    return `<h3>${esc(title)}</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th class="num">Pts/Poss</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">FD</th><th class="num">TOV</th><th class="num">✓ / ✗</th></tr></thead><tbody>${rows}<tr class="et-tot"><td><strong>Total</strong></td><td class="num">${t.pts}/${t.n}</td><td class="num"><strong class="${pppCls(t.ppp)}">${f2(t.ppp)}</strong></td><td class="num">${f0(t.sp)}</td><td class="num">${shot(t.m2, t.a2)}</td><td class="num">${shot(t.m3, t.a3)}</td><td class="num">${t.fd || '–'}</td><td class="num">${t.to || '–'}</td><td class="num">${okc(t)}</td></tr></tbody></table></div><p class="muted small">PPP = points per possession. 2PT / 3PT = shots made / taken (and-ones count as made).${tags.some((x) => x.q === 5) ? ' Overtime counts in the totals.' : ''}</p>`;
   }
   function finTable(tags, sd) {
     const rows = [];
     for (const c of [...new Set(tags.flatMap(catsOf))].filter((c) => finOn(c, sd))) for (const f of FIN) { const T = tags.filter((t) => catsOf(t).includes(c) && t.fin === f); if (T.length) rows.push([c, f, agg(T)]); }
     if (!rows.length) return '';
-    return `<h3>${sd === 'O' ? 'P&R' : 'P&R coverages and drags'} — by finish</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th>Finish</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">FD</th><th class="num">TOV</th></tr></thead><tbody>${rows.map(([c, f, a]) => `<tr><td><strong>${esc(c)}</strong></td><td>${esc(f)}</td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<h3>${sd === 'O' ? 'P&R' : 'P&R coverages and drags'} — by finish</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Type</th><th>Finish</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">FD</th><th class="num">TOV</th><th class="num">✓ / ✗</th></tr></thead><tbody>${rows.map(([c, f, a]) => `<tr><td><strong>${esc(c)}</strong></td><td>${esc(f)}</td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.fd || '–'}</td><td class="num">${a.to || '–'}</td><td class="num">${okc(a)}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function playTable(tags) {
     const P = [...new Set(tags.filter((t) => t.play).map((t) => t.play))]; if (!P.length) return '';
     const rows = P.map((p) => { const a = agg(tags.filter((t) => t.play === p)); return [p, a]; }).sort((x, y) => y[1].n - x[1].n);
     return `<h3>Our sets</h3><div class="scroll"><table class="rtab et-tab"><thead><tr><th>Play</th><th class="num">Poss</th><th class="num">Pts</th><th class="num">PPP</th><th class="num">Scored</th><th class="num">2PT</th><th class="num">3PT</th><th class="num">TO</th></tr></thead><tbody>${rows.map(([p, a]) => `<tr><td><strong>${esc(p)}</strong></td><td class="num">${a.n}</td><td class="num">${a.pts}</td><td class="num"><strong class="${pppCls(a.ppp)}">${f2(a.ppp)}</strong></td><td class="num">${f0(a.sp)}</td><td class="num">${shot(a.m2, a.a2)}</td><td class="num">${shot(a.m3, a.a3)}</td><td class="num">${a.to}</td></tr>`).join('')}</tbody></table></div>`;
   }
-  const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO</em><em>2PT ${a.a2 ? `${a.m2}/${a.a2} (${Math.round(100 * a.m2 / a.a2)}%)` : '–'} · 3PT ${a.a3 ? `${a.m3}/${a.a3} (${Math.round(100 * a.m3 / a.a3)}%)` : '–'}</em></div>`;
+  const box = (lbl, a) => `<div class="et-kpi"><span>${esc(lbl)}</span><b class="${pppCls(a.ppp)}">${f2(a.ppp)}</b><em>${a.pts} pts · ${a.n} poss · ${f0(a.sp)} scored · ${a.to} TO${a.ok + a.no ? ` · ${a.ok}✓ ${a.no}✗` : ''}</em><em>2PT ${a.a2 ? `${a.m2}/${a.a2} (${Math.round(100 * a.m2 / a.a2)}%)` : '–'} · 3PT ${a.a3 ? `${a.m3}/${a.a3} (${Math.round(100 * a.m3 / a.a3)}%)` : '–'}</em></div>`;
 
   // ---- views ----
   function tagView() {
@@ -130,7 +133,7 @@
 <div class="et-cats">${(() => { const G = side === 'O' ? GO : GD, inG = new Set(G.flatMap((g) => g[1])), btn = (c) => { const i = st[side].indexOf(c); return `<button type="button" class="et-cat${cats.includes(c) ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}${editCats ? ` <span class="et-rm" data-rmcat="${i}">✕</span>` : ''}</button>`; }; const more = st[side].filter((c) => !inG.has(c)); return [...G.map(([gl, L]) => [gl, L.filter((c) => st[side].includes(c))]), ['More', more]].filter(([, L]) => L.length).map(([gl, L]) => `<div class="et-grp"><span class="et-gl">${esc(gl)}</span>${L.map(btn).join('')}</div>`).join(''); })()}${editCats ? `<form class="et-add" data-addcat="1"><input name="c" placeholder="New type" maxlength="40"><button class="btn small">Add</button></form>` : ''}</div>
 ${cats.some((c) => finOn(c, side)) ? `<h3>Finish <span class="muted small">(P&R${side === 'D' ? ' / drags' : ''})</span></h3><div class="et-cats">${FIN.map((f) => `<button type="button" class="et-cat et-fin${f === fin ? ' on' : ''}" data-fin="${esc(f)}">${esc(f)}</button>`).join('')}</div>` : ''}${side === 'O' ? `<h3>Our set <span class="muted small">(optional — counted in the set too)</span></h3><div class="et-cats et-plays">${st.plays.map((p, i) => `<button type="button" class="et-cat${p === play ? ' on' : ''}" data-play="${esc(p)}">${esc(p)}${editCats ? ` <span class="et-rm" data-rmplay="${i}">✕</span>` : ''}</button>`).join('')}<form class="et-add" data-addplay="1"><input name="p" placeholder="Add a play (e.g. Horns Flare)" maxlength="40"><button class="btn small">Add</button></form></div>` : ''}
 </div><div class="et-right">
-<h3>2 · Result</h3><div class="et-res">${RES.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div>
+<h3>2 · Result</h3><div class="et-res">${RES.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div><h3>Or: action only <span class="muted small">(not a possession — no shot or TOV)</span></h3><div class="et-res et-ex">${EXR.map((r) => `<button type="button" class="et-r et-r${r[0]}" data-res="${r[0]}">${r[1]}</button>`).join('')}</div>
 <p class="muted small">One tap = one possession. FD = fouled: use the FT buttons. A possession counts in every type you picked and in the set. Selected: <strong>${esc(cats.join(' + ') || '— pick a type (you can pick more than one)')}</strong>${fin && cats.some((c) => finOn(c, side)) ? ' · ' + esc(fin) : ''}${play ? ' · set ' + esc(play) : ''} · ${qn(q)}</p>
 ${msg ? `<p class="im-msg">${esc(msg)}</p>` : ''}
 <div class="et-kpis">${box('Our offense — PPP', agg(O))}${box('Our defense — their PPP', agg(Dd))}</div>
@@ -174,7 +177,7 @@ ${catTable(T, st[F.side], F.side === 'O' ? 'Offense by type — all games' : 'De
     const d = b.dataset;
     if (d.rmcat != null) { e.stopPropagation(); const s = settings(); s[side] = s[side].filter((_, i) => i !== +d.rmcat); saveSettings(s); return paint(); }
     if (d.rmplay != null) { e.stopPropagation(); const s = settings(); s.plays = s.plays.filter((_, i) => i !== +d.rmplay); saveSettings(s); return paint(); }
-    if (d.res) { const r = RES.find((x) => x[0] === d.res); return addTag(r); }
+    if (d.res) { const r = [...RES, ...EXR].find((x) => x[0] === d.res); return addTag(r); }
     if (d.cat != null) { if (editCats) return; cats = cats.includes(d.cat) ? cats.filter((x) => x !== d.cat) : [...cats, d.cat]; cat = cats[0] || ''; return paint(); }
     if (d.fin != null) { fin = fin === d.fin ? '' : d.fin; return paint(); }
     if (d.play != null) { if (editCats) return; play = play === d.play ? '' : d.play; return paint(); }

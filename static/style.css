@@ -3351,3 +3351,5 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 /* efficiency tagging: groups */
 .et-grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;margin-bottom:4px}.et-gl{flex-basis:100%;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280)}
 .et-fin.on{background:#1C1D24!important;color:#fff!important}
+.et-ex{grid-template-columns:1fr 1fr!important}.et-ex .et-r{min-height:48px;font-size:16px}
+.et-rOK{background:#fff!important;color:#0f7a2e!important;border:3px solid #0f7a2e!important}.et-rNO{background:#fff!important;color:#C8102E!important;border:3px solid #C8102E!important}
