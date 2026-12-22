@@ -3354,3 +3354,10 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .et-ex{grid-template-columns:1fr 1fr!important}.et-ex .et-r{min-height:48px;font-size:16px}
 .et-rOK{background:#fff!important;color:#0f7a2e!important;border:3px solid #0f7a2e!important}.et-rNO{background:#fff!important;color:#C8102E!important;border:3px solid #C8102E!important}
 .et-tab th.et-sort{cursor:pointer;user-select:none;white-space:nowrap}.et-tab th.et-sort:hover{color:#C8102E}.et-tab th.et-sort i{font-style:normal;opacity:.45;font-size:.9em}.et-tab th.et-sort.on{color:#C8102E}.et-tab th.et-sort.on i{opacity:1}
+/* bench plan: rotation plan (read from the Rotations page) */
+.rt-rph,.rt-rp{display:grid;grid-template-columns:62px repeat(5,1fr);gap:3px;align-items:center}
+.rt-rph{margin:0 0 3px 48px}.rt-rph span{background:#1C1D24;color:#fff;font-weight:800;font-size:11px;text-align:center;border-radius:4px;padding:3px 0}
+.rt-rpq{display:grid;grid-template-columns:44px 1fr;gap:4px;background:#fff;border-radius:6px;padding:4px;margin-bottom:4px}.rt-rpq>div{display:flex;flex-direction:column;gap:3px}
+.rt-rp span{background:#f4f4f6;border-radius:4px;padding:3px 4px;font-size:12px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt-rp .rt-rpm{background:#fde8ea;color:#C8102E;font-weight:800}.rt-rp span.new{background:#FFF1C2;font-weight:800}
+.rt-rpe{background:#fff;border-radius:6px;padding:10px;font-size:13px;color:#555}
