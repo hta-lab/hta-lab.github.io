@@ -3347,3 +3347,7 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .rt-tch{all:unset;cursor:pointer;font-size:11px;font-weight:700;padding:2px 6px;border-radius:12px;border:1px solid #CFD1D8;background:#fff;display:inline-flex;gap:3px;align-items:center}
 .rt-tch.on{background:var(--tc,#D7102A);border-color:var(--tc,#D7102A);color:#fff}.rt-tch small{font-size:9px;opacity:.9}
 .rt-tsh .rt-lab{background:transparent!important;padding:0!important;color:#fff!important}.rt-tsctl .btn{padding:3px 10px;font-size:11px}
+
+/* efficiency tagging: groups */
+.et-grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;margin-bottom:4px}.et-gl{flex-basis:100%;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#6b7280)}
+.et-fin.on{background:#1C1D24!important;color:#fff!important}
