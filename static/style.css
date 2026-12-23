@@ -3384,3 +3384,7 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .isp-one .isp-tgt{font-size:6.3pt;padding:.3mm 1.5mm}
 .is-h{flex-wrap:wrap}
 .is-h input.is-name{flex:1 1 160px;min-width:150px}
+/* shooting cells: made/attempted on top, % below */
+.isp-st td.sh.va b{font-size:7.4pt;letter-spacing:-.02em;white-space:nowrap}.isp-st td.sh.va small{font-size:6.8pt}
+.isp-one .isp-st td.sh.va b{font-size:5.9pt}.isp-one .isp-st td.sh.va small{font-size:5.4pt}
+.isp-st thead th.w{width:9.6%}.isp-one .isp-st thead th.w{width:9.6%}

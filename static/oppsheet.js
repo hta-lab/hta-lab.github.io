@@ -128,7 +128,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
     const td = ([k, , sub]) => {
       if (sub.length === 1) return `<td class="${BOLD.has(k) ? 'k' : ''}">${esc(v[k] ?? '–')}</td>`;
       if (k === 'reb') return `<td class="sh"><b>${esc(v.tr ?? '–')}</b><small>${esc(v.or ?? '–')}+${esc(v.dr ?? '–')}</small></td>`;
-      const [m, a, pp] = sub; return `<td class="sh"><b>${esc(v[pp] ?? '–')}</b><small>${esc(v[m] ?? '–')}/${esc(v[a] ?? '–')}</small></td>`;
+      const [m, a, pp] = sub; return `<td class="sh va"><b>${esc(v[m] ?? '–')}/${esc(v[a] ?? '–')}</b><small>${esc(v[pp] ?? '–')}</small></td>`;
     };
     return `<tr class="${ln.i ? 'b' : 'a'}"><th class="l">${esc(nameOf(ln))}</th>${cols.map(td).join('')}</tr>`;
   }
@@ -140,7 +140,7 @@ ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" dat
     return `<div class="isp-card"><div class="isp-h"><span class="isp-no${pf(id, 'mark') ? ' mk-' + esc(pf(id, 'mark')) : ''}">${esc(no(p))}</span><span class="isp-nm">${esc(nm(p))}</span>${meta ? `<span class="isp-meta">${esc(meta)}</span>` : ''}<span class="isp-pos${pf(id, 'mark') ? ' mk-' + esc(pf(id, 'mark')) : ''}">${esc(pf(id, 'pos') ?? posLabel(p.pos))}</span>${pf(id, 'tgt') ? '<span class="isp-tgt">◎ DEFENSIVE TARGET</span>' : ''}${pf(id, 'hand') ? `<span class="isp-hand${pf(id, 'hand') === 'L' ? ' l' : ''}">${pf(id, 'hand') === 'L' ? 'LEFT HAND' : 'RIGHT HAND'}</span>` : ''}<span class="isp-thl">${esc(lab('threat'))}</span><span class="isp-th isp-th-${th.toLowerCase() || 'none'}">${esc(th || '–')}</span></div>
 <div class="isp-b"><div class="isp-ph" data-photo="${esc(id)}"></div>
 <div class="isp-keys${dense}"><div class="isp-kh">${esc(lab('keys'))}</div>${keys.length ? `<ul>${keys.map(bullet).join('')}</ul>` : '<div class="isp-empty">–</div>'}</div></div>
-<table class="isp-st"><thead><tr><th class="l">${esc(lab('stats'))}</th>${shownCols().map(([k]) => `<th>${esc(lab('c_' + k))}</th>`).join('')}</tr></thead><tbody>${activeLines().map((ln) => pRow(p, ln)).join('')}</tbody></table></div>`;
+<table class="isp-st"><thead><tr><th class="l">${esc(lab('stats'))}</th>${shownCols().map(([k, , sub]) => `<th${sub.length === 3 && k !== 'reb' ? ' class="w"' : ''}>${esc(lab('c_' + k))}</th>`).join('')}</tr></thead><tbody>${activeLines().map((ln) => pRow(p, ln)).join('')}</tbody></table></div>`;
   }
   function printView() {
     // one A4 landscape page: first unit on the left, second unit on the right, the rest of the rotation underneath
