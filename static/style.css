@@ -3374,3 +3374,13 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 #rt-app .rt-pl .rt-pla{justify-content:flex-start;gap:6px;padding:2px 4px}
 #rt-app .rt-bps>.rt-add .rt-plus{color:#fff;background:rgba(0,0,0,.25);border-radius:5px}
 .et-repbar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;margin-right:8px}.et-repbar select{padding:6px 8px;border-radius:6px;border:1px solid #ccc;font-weight:600}
+/* individual characteristics: position square takes the number colour; defensive target */
+.is-h input.is-pos{background:var(--is-r);color:#fff}.is-h input.is-pos::placeholder{color:#ffd6dc}
+.isp-pos{background:#D7102A!important;color:#fff!important}
+.is-h input.is-pos.mk-y,.isp-pos.mk-y{background:#FFC000!important;color:#1C1D24!important}
+.is-h input.is-pos.mk-ry,.isp-pos.mk-ry{background:linear-gradient(135deg,#D7102A 0 50%,#FFC000 50% 100%)!important;color:#fff!important;text-shadow:0 0 2px #000,0 0 1px #000}
+.is-tgt{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#1C1D24;background:#F1F1F4;border-radius:5px;padding:4px 8px;cursor:pointer;white-space:nowrap;user-select:none}.is-tgt input{margin:0}.is-tgt.on{background:#1C1D24;color:#FFC000}
+.isp-tgt{background:#1C1D24;color:#FFC000;font-weight:800;font-size:8pt;letter-spacing:.05em;padding:.7mm 2.2mm;border-radius:1mm;white-space:nowrap}
+.isp-one .isp-tgt{font-size:6.3pt;padding:.3mm 1.5mm}
+.is-h{flex-wrap:wrap}
+.is-h input.is-name{flex:1 1 160px;min-width:150px}
