@@ -44,7 +44,7 @@
   const covs = () => [...new Set([...COV0, ...(set().cov || [])])];
   const M = (m) => (Array.isArray(m) ? { us: m[0] ? [m[0]] : [], them: m[1] ? String(m[1]).split(/\s*[\/,]\s*/).filter(Boolean) : [], cov: [], note: '' } : m);
   const TCOL = [['red', 'Red', '#D0021B', '#FFFFFF'], ['blue', 'Blue', '#1747A6', '#FFFFFF'], ['black', 'Black', '#15171C', '#FFFFFF'], ['white', 'White', '#FFFFFF', '#15171C'], ['yellow', 'Yellow', '#F2C200', '#15171C'], ['green', 'Green', '#1A7F37', '#FFFFFF'], ['grey', 'Grey', '#8A8F98', '#FFFFFF']];
-  const tcOf = (b, k) => { const def = ['red', 'blue', 'black']; const c = (b.tc || [])[k] || def[k] || 'grey'; return TCOL.find((x) => x[0] === c) || TCOL[6]; };
+  const tcOf = (b, k) => { const def = ['red', 'white', 'black']; const c = (b.tc || [])[k] || def[k] || 'grey'; return TCOL.find((x) => x[0] === c) || TCOL[6]; };
   const tChip = (b, k, extra = '') => { const c = tcOf(b, k); return `<span class="pp-tchip" style="background:${c[2]};color:${c[3]}${c[0] === 'white' ? ';box-shadow:inset 0 0 0 1.5px #15171C' : ''}"${extra}>${c[1]}</span>`; };
   const hasTeams = (b) => teamsOf(b).some((t) => t.p.length || t.s.length);
   const mins = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }, hhmm = (x) => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
