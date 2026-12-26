@@ -3388,3 +3388,15 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .isp-st td.sh.va b{font-size:7.4pt;letter-spacing:-.02em;white-space:nowrap}.isp-st td.sh.va small{font-size:6.8pt}
 .isp-one .isp-st td.sh.va b{font-size:5.9pt}.isp-one .isp-st td.sh.va small{font-size:5.4pt}
 .isp-st thead th.w{width:9.6%}.isp-one .isp-st thead th.w{width:9.6%}
+
+/* practice plan: groups, practice teams, moving players */
+.pp-ptctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;font-size:12px}.pp-ptctl>span{font-weight:700;margin-right:2px}
+.pp-ptctl .pp-tcsel{border-radius:8px;border:1px solid #c9ccd3;padding:3px 6px;font-weight:700}
+.pp-groups{flex-direction:column;align-items:stretch}.pp-groups .pp-rgrp{padding:6px;border-radius:10px;border:1.5px dashed transparent;min-height:40px}
+.pp-groups .pp-rgrp.drop-on{border-color:#d7182a;background:rgba(215,24,42,.05)}
+.pp-plw{position:relative;display:inline-flex;cursor:grab}.pp-plw.dragging{opacity:.4}
+.pp-ptdot{all:unset;cursor:pointer;position:absolute;top:-6px;right:-6px;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:#fff;color:#5b6270;border:1.5px solid #c9ccd3;font-size:11px;font-weight:800}
+.pp-ptdot.on{border-color:#fff;box-shadow:0 0 0 1px #15171C}
+.pp-ord{display:inline-flex;gap:2px;margin-top:3px}.pp-ord .pp-mini{padding:1px 6px}
+.pp-ptline{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
