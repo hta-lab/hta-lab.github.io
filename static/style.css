@@ -105,8 +105,8 @@ tr:target td { background: var(--red-soft); }
 .standings tbody tr:nth-child(n+7):nth-child(-n+10) td:first-child { box-shadow: inset 4px 0 0 var(--red-line); }
 tr.me td { background: var(--red) !important; color: #fff; }
 tr.me td a { color: #fff; }
-td .best { display: inline-block; background: var(--red); color: #fff; border-radius: 6px; padding: 3px 8px; font-weight: 700; }
-tr.me td .best { background: #fff; color: var(--red); }
+table:not(.print-frame) td .best { display: inline-block; background: var(--red); color: #fff; border-radius: 6px; padding: 3px 8px; font-weight: 700; }
+table:not(.print-frame) tr.me td .best { background: #fff; color: var(--red); }
 
 /* ---------- Leaderboards ---------- */
 .board ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -2351,7 +2351,7 @@ html.dark body{color:#e8e9ec}
 html.dark nav a[aria-current="page"]{background:#17181c}
 html.dark tbody tr:hover td{background:#17181c}
 html.dark tbody th[scope="row"]{color:#e8e9ec}
-html.dark tr.me td .best{background:#17181c}
+html.dark table:not(.print-frame) tr.me td .best{background:#17181c}
 html.dark .chart svg{background:#17181c}
 html.dark select{border:1px solid #2c2e34;background:#17181c;color:#e8e9ec}
 html.dark .form.w{background:#17181c}
@@ -3485,4 +3485,11 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
   /* the pre-game routine pages have their own page margins: no extra print-frame space, so every page fits one sheet */
   body:has(#rt-app) .pf-sp{height:0!important}
   body:has(#rt-app) table.print-frame>tbody>tr>td.pf-c{padding:0!important}
+}
+
+@media print{
+  /* Matchups PDF: the whole printed page is the portrait "mupdf" page (no blank landscape first page, nothing cut on the right) */
+  body:has(#matchup-app) table.print-frame{page:mupdf}
+  body:has(#matchup-app) .pf-sp{height:0}
+  body:has(#matchup-app) table.print-frame>tbody>tr>td.pf-c{padding:0}
 }

@@ -107,7 +107,7 @@
         el('h3', {}, 'Key players'),
         el('table', {}, el('thead', {}, el('tr', {}, ['Player', 'MIN', 'PTS', 'REB', 'AST', 'PIR'].map((h, i) => el('th', { class: i ? 'num' : '' }, h)))),
           el('tbody', {}, T.players.map((p) => el('tr', {}, el('td', {}, el('a', { href: p.href }, p.name)), el('td', { class: 'num' }, f1(p.mpg)), el('td', { class: 'num' }, f1(p.ppg)), el('td', { class: 'num' }, f1(p.rpg)), el('td', { class: 'num' }, f1(p.apg)), el('td', { class: 'num' }, f1(p.pir)))))));
-      out.replaceChildren(
+      out.replaceChildren(...[ // sections that are not there (null) are left out, not printed as "null"
         el('section', { class: 'mu-hero' },
           el('a', { class: 'mu-side', href: A.href }, crest(A, 'mu-crest'), el('strong', {}, A.name), el('span', {}, `${A.w}–${A.l}`)),
           el('div', { class: 'mu-vs' }, 'VS'),
@@ -126,7 +126,7 @@
           edges.length ? el('ul', { class: 'notes' }, edges.map((t) => el('li', {}, t))) : el('p', { class: 'muted' }, 'No big mismatches: these teams are even on the main factors.')),
         battle.length ? el('section', { class: 'card mu-battles' }, el('h2', {}, 'Position battles'), el('p', { class: 'muted' }, 'The top players at each position by minutes. TS = true shooting, USG = usage, on/off = team net rating with him on the court minus off.'), battle) : null,
         el('div', { class: 'row' }, side(A), side(B)),
-        el('section', { class: 'card mu-players' }, el('h2', {}, 'Every player'), el('p', { class: 'muted' }, 'Per game. On/off = team net rating per 100 possessions with him on minus off; Impact = adjusted plus-minus; Clutch pts = season total in the last 5 minutes of close games.'), pTable(A), pTable(B)));
+        el('section', { class: 'card mu-players' }, el('h2', {}, 'Every player'), el('p', { class: 'muted' }, 'Per game. On/off = team net rating per 100 possessions with him on minus off; Impact = adjusted plus-minus; Clutch pts = season total in the last 5 minutes of close games.'), pTable(A), pTable(B))].filter(Boolean));
     }
     draw();
   }).catch(() => { root.textContent = 'Could not load the matchup data.'; });
