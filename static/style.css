@@ -3432,3 +3432,11 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
 .rt-rest{margin-top:6px}.rt-tsub{margin-top:4px}
 .rt-subl{align-self:center;font-size:9px;font-weight:900;letter-spacing:.06em;color:#6b7280;padding:0 4px 0 10px;border-left:2px solid #d5d8de;margin-left:4px}
 .rt-pc.tm .rt-pct:not(:empty){white-space:nowrap}
+
+/* individual characteristics: scouting keys as rich text (bold / red show while typing) */
+.is-ked{flex:1;min-height:110px;border:1px solid #DCDDE2;border-radius:4px;padding:6px 8px;font-size:13px;line-height:1.4;background:#fff;color:#1C1D24;outline:none;overflow-wrap:anywhere}
+.is-ked:focus{border-color:var(--is-r,#D7102A);box-shadow:0 0 0 2px rgba(215,16,42,.12)}
+.is-ked:empty::before{content:attr(data-ph);color:#9aa0aa}
+.is-kbar{display:flex;align-items:center;gap:4px;font-size:10px;color:#6b7280}
+.is-kb{all:unset;cursor:pointer;width:24px;height:22px;text-align:center;line-height:22px;border:1px solid #DCDDE2;border-radius:4px;background:#fff;color:#1C1D24;font-size:12px}
+.is-kb.red{color:#D7102A;font-weight:800}.is-kb:hover{border-color:#1C1D24}

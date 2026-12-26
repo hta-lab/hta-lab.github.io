@@ -114,13 +114,16 @@
 <div class="is-body"><div class="is-photo" data-photo="${esc(id)}"><span>PHOTO</span></div>
 <div class="is-info">${infoOf(p).map(([k, v]) => field(k, v, k === 'role' ? 'e.g. Starter, scorer' : '')).join('')}
 ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(id)}" hidden>📷 ${photoState[id] || 'Add photo'}</label>` : ''}</div>
-<div class="is-keys"><label>${esc(lab('keys'))}</label><textarea data-pf="${esc(id)}|keys" rows="5" placeholder="Strengths, weaknesses, how to guard him…">${esc(pf(id, 'keys') ?? '')}</textarea></div></div>
+<div class="is-keys"><label>${esc(lab('keys'))}</label><div class="is-ked" contenteditable="true" role="textbox" aria-multiline="true" data-pfce="${esc(id)}|keys" data-ph="Strengths, weaknesses, how to guard him…">${keysHtml(pf(id, 'keys'))}</div><div class="is-kbar no-print"><button type="button" class="is-kb" data-kfx="b" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" class="is-kb red" data-kfx="red" title="Red">A</button><button type="button" class="is-kb" data-kfx="x" title="Plain">⌫</button><span>Select words, then B (or Ctrl+B)</span></div></div></div>
 <div class="is-tw"><table class="is-st${ed ? ' is-ed' : ''}">${HEAD()}<tbody>${activeLines().map((ln) => statRow(p, ln, ed)).join('')}</tbody></table></div>
 <footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><label class="is-us">Section <select data-unit="${esc(id)}">${[...UNITS, [0, 'NOT ON THE SHEET']].map(([u, l]) => `<option value="${u}"${unitOf(p) === u ? ' selected' : ''}>${u ? esc(lab('u' + u)) : l}</option>`).join('')}</select></label></span></footer></article>`;
   }
 
   // ---------- printed / downloaded sheet: the website design, one unit (max 6 players) per A4 landscape page, built as a real PDF in the browser ----------
   const F = (x) => (window.HTAfmt ? HTAfmt.html(x) : esc(x));
+  // scouting keys are edited as rich text (bold / red show as they will print) and saved as text with **bold** marks
+  const keysHtml = (t) => !String(t ?? '').trim() ? '' : String(t ?? '').split('\n').map((l) => `<div>${F(l) || '<br>'}</div>`).join('');
+  const keysText = (el) => (window.HTAfmt ? HTAfmt.toText(el) : el.innerText).replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
   const bullet = (line) => { const t = line.replace(/^[-•·](?!\*)\s*|^\*(?!\*)\s*/, ''), m = t.match(/^([^*\[]{2,40}?)\s+[-–—:]\s+(.+)$/); return m ? `<li><b>${F(m[1])}</b> ${F(m[2])}</li>` : `<li>${F(t)}</li>`; };
   function pRow(p, ln) {
     const v = lineVals(p, ln), cols = shownCols();
@@ -297,6 +300,7 @@ ${printView()}`;
   const splitLast = (s) => { const i = s.lastIndexOf('|'); return [s.slice(0, i), s.slice(i + 1)]; };
   app.addEventListener('input', (e) => {
     const d = e.target.dataset, v = e.target.value;
+    const ke = e.target.closest?.('[data-pfce]'); if (ke) { const [id, k] = splitLast(ke.dataset.pfce); setP(id, k, keysText(ke)); markDirty(); return; }
     if (d.pf && e.target.tagName !== 'SELECT') { const [id, k] = splitLast(d.pf); setP(id, k, v); markDirty(); return; }
     if (d.ov) { const [id, ln, k] = d.ov.split('|'); setOv(id, Number(ln), k, v.trim()); markDirty(); return; }
     if (d.lname) { setLine(Number(d.lname), { n: v }); markDirty(); const i = Number(d.lname), L = { ...lines()[i], i }; app.querySelectorAll(`.is-st tr.${i ? 'is-all' : 'is-sel'} th`).forEach((th) => { th.textContent = nameOf(L); }); return; }
@@ -315,7 +319,15 @@ ${printView()}`;
     if (d.g) { const [i, c] = d.g.split('|').map(Number), h = new Set(codesOf(lines()[i])); if (e.target.checked) h.add(c); else h.delete(c); const L = allCodes().filter((x) => h.has(x)); setLine(i, { g: L.length === allCodes().length ? null : L, k: L.length === allCodes().length ? 'all' : 'pick' }); render(); return; }
     if (d.photofile) { const f = e.target.files?.[0]; if (f) uploadPhoto(d.photofile, f); }
   });
+  // B / red / plain on the selected words of a scouting-keys box; Ctrl+B and Ctrl+I-free typing work as usual
+  const kfx = (ed, k) => { if (!ed) return; ed.focus(); try { document.execCommand('styleWithCSS', false, false); } catch { /* old browsers */ }
+    if (k === 'b') document.execCommand('bold'); else if (k === 'red') document.execCommand('foreColor', false, '#D7102A'); else { document.execCommand('removeFormat'); if (document.queryCommandState('bold')) document.execCommand('bold'); }
+    ed.dispatchEvent(new Event('input', { bubbles: true })); };
+  app.addEventListener('mousedown', (e) => { if (e.target.closest('[data-kfx]')) e.preventDefault(); });
+  app.addEventListener('keydown', (e) => { const ed = e.target.closest?.('[data-pfce]'); if (!ed) return; if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); kfx(ed, 'b'); } });
+  app.addEventListener('paste', (e) => { const ed = e.target.closest?.('[data-pfce]'); if (!ed) return; e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
   app.addEventListener('click', (e) => {
+    const kb = e.target.closest('[data-kfx]'); if (kb) { kfx(kb.closest('.is-keys')?.querySelector('[data-pfce]'), kb.dataset.kfx); return; }
     const sm = e.target.closest('summary[data-cust]'); if (sm) { custOpen = !sm.parentElement.open; return; }
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if (d.lg) { if (d.lg !== LG) { if (dirty() && !confirm('Leave without saving your changes?')) return; LG = d.lg; boot(true); } return; }
