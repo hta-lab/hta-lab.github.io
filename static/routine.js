@@ -168,13 +168,13 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
   const PCATS = PLAYS.filter(([k]) => k !== 's40');
   // active / inactive players of this session, with their photos (photos.js adds the photo to [data-photo-name])
   // ---------- practice teams: 2 or 3 teams of 3, 4 or 5 players, subs, players by position ----------
-  const PPOS = { micic: 1, satoransky: 1, sato: 1, heidegger: 1, blatt: 1, ennis: 1, butler: 1, bryant: 2, blakeney: 2, carrington: 2, timor: 2, coffey: 3, toppin: 3, palatin: 3, fred: 3, leday: 4, wainright: 4, ginat: 4, blayzer: 4, oturu: 5, odiase: 5, caboclo: 5, segev: 5 };
+  const PPOS = { micic: 1, heidegger: 1, blatt: 1, ennis: 1, butler: 1, bryant: 2, blakeney: 2, carrington: 2, timor: 2, coffey: 3, toppin: 3, palatin: 3, fred: 3, leday: 4, wainright: 4, ginat: 4, blayzer: 4, oturu: 5, odiase: 5, caboclo: 5, segev: 5 };
   const pnorm = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const ppPos = (n, pos) => { const own = get(`pp.pos.${n}`); if (own) return +own; for (const w of pnorm(n).split(/\s+/)) if (PPOS[w]) return PPOS[w]; const v = String(pos || '').toUpperCase(); return { PG: 1, SG: 2, SF: 3, PF: 4, C: 5 }[v] || (v.startsWith('G') ? 2 : v.startsWith('F') ? 3 : v.startsWith('C') ? 5 : 0); };
   const pool = (s) => {
     const m = new Map(squad().map((p) => [p.n, p]));
-    for (const w of Object.keys(PPOS)) if (w !== 'sato' && ![...m.keys()].some((n) => pnorm(n).split(/\s+/).includes(w))) m.set(w[0].toUpperCase() + w.slice(1), { n: w[0].toUpperCase() + w.slice(1), no: '', pos: '' });
-    return [...m.values()].filter((p) => !get(`pp.${s.id}.out.${p.n}`)).map((p) => ({ ...p, k: ppPos(p.n, p.pos) }));
+    for (const w of Object.keys(PPOS)) if (!gone(w) && ![...m.keys()].some((n) => pnorm(n).split(/\s+/).includes(w))) m.set(w[0].toUpperCase() + w.slice(1), { n: w[0].toUpperCase() + w.slice(1), no: '', pos: '' });
+    return [...m.values()].filter((p) => !get(`pp.${s.id}.out.${p.n}`) && !gone(p.n)).map((p) => ({ ...p, k: ppPos(p.n, p.pos) }));
   };
   const short = (n) => String(n).split(' ').slice(-1)[0];
   const tsets = (s) => getL(`pp.${s.id}.tsets`) || [{ n: 2, sz: 5, t: [] }];
@@ -194,12 +194,23 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
 <div class="no-print rt-tpool">${rows}<p class="rt-hint">Tap a player: team 1 → team 2${x.n > 2 ? ' → team 3' : ''} → sub of team 1 → … → out. “Split by position” puts a ${SLOTS[x.sz].join('-')} in every team and the rest as subs. Only active players are listed.</p></div></div>`;
     }).join('')}<p class="no-print rt-add"><button type="button" class="btn ghost small" data-tsadd="${esc(s.id)}">+ Teams for another drill</button></p></div>`;
   }
+  // active / inactive: active players in Guards / Forwards / Centers, in the staff's order (drag, or ◀ ▶ ▲ ▼ in Move mode);
+  // the dot on each active player puts him in a team — those are the session's first TEAMS
+  const RGRP = [['G', 'GUARDS', [1, 2], 2], ['F', 'FORWARDS', [3, 4], 3], ['C', 'CENTERS', [5], 5], ['?', 'NO POSITION', [0], 0]];
+  const rgOf = (n, pos) => (RGRP.find((g) => g[2].includes(ppPos(n, pos))) || RGRP[3])[0];
+  const rOrd = (n) => { const o = getL('pp.order') || []; const i = o.indexOf(n); return i < 0 ? 1e4 + (ppPos(n) || 9) : i; };
+  let rtMove = false, rtDrag = null;
+  const tIn = (s, n) => { const x = tsets(s)[0]; for (let i = 0; i < x.n; i++) { const t = x.t[i] || { p: [], s: [] }; if (t.p.includes(n)) return [i, 0]; if (t.s.includes(n)) return [i, 1]; } return null; };
   function rosterBox(s) {
-    const R = squad(), off = (n) => !!get(`pp.${s.id}.out.${n}`);
-    const chip = (p) => `<button type="button" class="rt-pc${off(p.n) ? ' off' : ''}" data-pout="${esc(s.id)}" data-n="${esc(p.n)}" data-photo-name="${esc(p.n)}" title="${esc(p.n)} · tap: active ↔ inactive"><span class="rt-pcn">${esc(String(p.no || '').replace(/^0+(?=\d)/, ''))}</span><b>${esc(String(p.n).split(' ').slice(-1)[0])}</b>${p.pos ? `<small>${esc(/^(PG|SG|SF|PF|C)$/.test(p.pos) ? p.pos : String(p.pos).slice(0, 1).toUpperCase())}</small>` : ''}</button>`;
+    const R = squad(), off = (n) => !!get(`pp.${s.id}.out.${n}`), TC = ['#D7102A', '#1C1D24', '#E6A400'], x0 = tsets(s)[0];
+    const chip = (p, act) => { const w = act ? tIn(s, p.n) : null;
+      const mv = rtMove && act ? `<span class="no-print rt-pmv"><button type="button" data-rgmv="${esc(p.n)}|-1" title="To the group before">◀</button><button type="button" data-romv="${esc(p.n)}|-1" title="Up">▲</button><button type="button" data-romv="${esc(p.n)}|1" title="Down">▼</button><button type="button" data-rgmv="${esc(p.n)}|1" title="To the group after">▶</button></span>` : '';
+      return `<span class="rt-pcw"${act ? ` draggable="true" data-rdrag="${esc(p.n)}"` : ''}><button type="button" class="rt-pc${off(p.n) ? ' off' : ''}" data-pout="${esc(s.id)}" data-n="${esc(p.n)}" data-photo-name="${esc(p.n)}" title="${esc(p.n)} · tap: active ↔ inactive"><span class="rt-pcn">${esc(String(p.no || '').replace(/^0+(?=\d)/, ''))}</span><b>${esc(String(p.n).split(' ').slice(-1)[0])}</b>${p.pos ? `<small>${esc(/^(PG|SG|SF|PF|C)$/.test(p.pos) ? p.pos : String(p.pos).slice(0, 1).toUpperCase())}</small>` : ''}</button>${act ? `<button type="button" class="rt-tdot${w ? ' on' : ''}" data-rtt="${esc(s.id)}|${esc(p.n)}" style="${w ? `background:${TC[w[0]]}` : ''}" title="${w ? `Team ${w[0] + 1}${w[1] ? ' sub' : ''} — tap to change` : 'Tap to put him in a team'}">${w ? `T${w[0] + 1}${w[1] ? 's' : ''}` : '+'}</button>` : ''}${mv}</span>`; };
     const A = R.filter((p) => !off(p.n)), I = R.filter((p) => off(p.n));
-    return `<div>${head(`pp.${s.id}.l.ros`, 'ACTIVE / INACTIVE')}<div class="rt-ros"><div class="rt-rosl">ACTIVE (${A.length})</div><div class="rt-pcs">${A.map(chip).join('') || '<span class="rt-none">—</span>'}</div>
-<div class="rt-rosl out">INACTIVE (${I.length})</div><div class="rt-pcs">${I.map(chip).join('') || '<span class="rt-none">—</span>'}</div><p class="no-print rt-hint">Tap a player to move him between active and inactive. ${R.length} players.</p>
+    const grp = RGRP.map(([k, l]) => [k, l, A.filter((p) => rgOf(p.n, p.pos) === k).sort((a, b) => rOrd(a.n) - rOrd(b.n))]).filter(([k, , L]) => L.length || k !== '?');
+    return `<div>${head(`pp.${s.id}.l.ros`, 'ACTIVE / INACTIVE')}<div class="rt-ros"><div class="rt-rosl">ACTIVE (${A.length}) <span class="no-print rt-rosc">Teams ${[2, 3].map((v) => `<button type="button" class="rt-tb${x0.n === v ? ' on' : ''}" data-tsn="${esc(s.id)}|0|${v}">${v}</button>`).join('')}<button type="button" class="rt-tb${rtMove ? ' on' : ''}" data-rtmove="1">${rtMove ? 'Done ✓' : '⇅ Move'}</button></span></div>
+${grp.map(([k, l, L]) => `<div class="rt-rgrp" data-rdropg="${k}"><div class="rt-rgl">${l} <small>(${L.length})</small></div><div class="rt-pcs">${L.map((p) => chip(p, true)).join('') || '<span class="rt-none no-print">drag a player here</span>'}</div></div>`).join('')}
+<div class="rt-rosl out">INACTIVE (${I.length})</div><div class="rt-pcs">${I.map((p) => chip(p, false)).join('') || '<span class="rt-none">—</span>'}</div><p class="no-print rt-hint">Tap a player to move him between active and inactive. Tap the dot to put him in team 1 → team 2${x0.n > 2 ? ' → team 3' : ''} → subs → none (these are the TEAMS below). Drag a player to another group or before another player, or use ⇅ Move. ${R.length} players.</p>
 <div class="no-print rt-addpl"><input class="rt-in" data-addpl="1" placeholder="Missing a player? Write his name + Enter"><button type="button" class="btn ghost small" data-addplb="1">+ Add player</button></div></div>
 ${labRow('pp.l.out', 'OUT / LIMITED', `pp.${s.id}.out`)}</div>`;
   }
@@ -462,7 +473,20 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     try { ST = await S.save((pl) => { const x = pl.pplib?.[id]; if (x) { x.deleted = true; x.updatedAt = nowIso(); } }, 'Practice library: delete'); msg = '✓ Deleted from the practice library'; } catch (e) { msg = 'Not deleted: ' + e.message; }
     render();
   }
+  app.addEventListener('dragstart', (e) => { const w = e.target.closest?.('[data-rdrag]'); if (!w) return; rtDrag = w.dataset.rdrag; try { e.dataTransfer.setData('text/plain', rtDrag); e.dataTransfer.effectAllowed = 'move'; } catch { /* old browsers */ } w.classList.add('dragging'); });
+  app.addEventListener('dragend', () => { rtDrag = null; app.querySelectorAll('.dragging,.drop-on').forEach((x) => x.classList.remove('dragging', 'drop-on')); });
+  app.addEventListener('dragover', (e) => { if (!rtDrag) return; const g = e.target.closest?.('[data-rdropg]'); if (!g) return; e.preventDefault(); app.querySelectorAll('.drop-on').forEach((x) => x !== g && x.classList.remove('drop-on')); g.classList.add('drop-on'); });
+  app.addEventListener('drop', (e) => { if (!rtDrag) return; const g = e.target.closest?.('[data-rdropg]'); if (!g) return; e.preventDefault();
+    const n = rtDrag, to = RGRP.find((x) => x[0] === g.dataset.rdropg), before = e.target.closest?.('[data-rdrag]')?.dataset.rdrag; rtDrag = null;
+    const p = squad().find((q) => q.n === n); if (to && rgOf(n, p?.pos) !== to[0]) set(`pp.pos.${n}`, String(to[3]));
+    const L = squad().filter((q) => q.n !== n && rgOf(q.n, q.pos) === to[0]).map((q) => q.n).sort((a, b) => rOrd(a) - rOrd(b)), at = before && before !== n ? L.indexOf(before) : -1;
+    if (at >= 0) L.splice(at, 0, n); else L.push(n);
+    const rest = (getL('pp.order') || []).filter((m) => !L.includes(m)); setL('pp.order', [...L, ...rest]); markDirty(); render(); });
   app.addEventListener('click', (e) => {
+    const rt = e.target.closest('[data-rtt]'); if (rt) { const [sid, ...nn] = rt.dataset.rtt.split('|'), n = nn.join('|'); tsMut(sid, (L) => { const x = L[0]; x.t = Array.from({ length: x.n }, (_, i) => x.t[i] || { p: [], s: [] }); const seq = [...Array.from({ length: x.n }, (_, i) => [i, 0]), ...Array.from({ length: x.n }, (_, i) => [i, 1]), null]; let cur = -1; x.t.forEach((t, i) => { if (t.p.includes(n)) cur = i; else if (t.s.includes(n)) cur = x.n + i; }); x.t.forEach((t) => { t.p = t.p.filter((m) => m !== n); t.s = t.s.filter((m) => m !== n); }); const nx = seq[cur + 1]; if (nx) (nx[1] ? x.t[nx[0]].s : x.t[nx[0]].p).push(n); }); return; }
+    const rm = e.target.closest('[data-rtmove]'); if (rm) { rtMove = !rtMove; render(); return; }
+    const ro = e.target.closest('[data-romv]'); if (ro) { const [n, dir] = ro.dataset.romv.split('|'); const p = squad().find((q) => q.n === n), g = rgOf(n, p?.pos); const L = squad().filter((q) => rgOf(q.n, q.pos) === g).map((q) => q.n).sort((a, b) => rOrd(a) - rOrd(b)), i = L.indexOf(n), j = i + Number(dir); if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; const rest = (getL('pp.order') || []).filter((m) => !L.includes(m)); setL('pp.order', [...L, ...rest]); markDirty(); render(); return; }
+    const rg = e.target.closest('[data-rgmv]'); if (rg) { const [n, dir] = rg.dataset.rgmv.split('|'); const p = squad().find((q) => q.n === n), gi = RGRP.findIndex((g) => g[0] === rgOf(n, p?.pos)), to = RGRP[Math.min(2, Math.max(0, gi + Number(dir)))]; if (to[0] !== RGRP[gi]?.[0]) { set(`pp.pos.${n}`, String(to[3])); markDirty(); render(); } return; }
     const po = e.target.closest('[data-pout]'); if (po) { const k = `pp.${po.dataset.pout}.out.${po.dataset.n}`; set(k, !get(k)); render(); return; }
     const tg = e.target.closest('[data-tog]'); if (tg) { set(tg.dataset.tog, !get(tg.dataset.tog)); tg.classList.toggle('on'); markDirty(); return; }
     const mt = e.target.closest('[data-met]'); if (mt) { const [k, v] = mt.dataset.met.split('|'); set(`obj.${k}.met`, get(`obj.${k}.met`) === v ? '' : v); render(); return; }
@@ -472,7 +496,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     if (d.tssz) { const [sid, k, v] = d.tssz.split('|'); tsMut(sid, (L) => { L[+k].sz = +v; }); return; }
     if (d.tsclr) { const [sid, k] = d.tsclr.split('|'); tsMut(sid, (L) => { L[+k].t = []; }); return; }
     if (d.tsdel) { const [sid, k] = d.tsdel.split('|'); tsMut(sid, (L) => { L.splice(+k, 1); }); return; }
-    if (d.tsadd) { tsMut(d.tsadd, (L) => { L.push({ n: 2, sz: 5, t: [] }); }); return; }
+    if (d.tsadd) { tsMut(d.tsadd, (L) => { L.push(L[0] ? structuredClone(L[0]) : { n: 2, sz: 5, t: [] }); }); return; }
     if (d.tsauto) { const [sid, k] = d.tsauto.split('|'); const P = pool(sessOf(sid)); tsMut(sid, (L) => { const x = L[+k], left = P.filter((p) => p.k).sort((a, b) => a.k - b.k), T = Array.from({ length: x.n }, () => ({ p: [], s: [] }));
       for (const slot of SLOTS[x.sz]) for (let i = 0; i < x.n; i++) { for (const want of [slot, ...NEARP[slot]]) { const j = left.findIndex((p) => p.k === want); if (j >= 0) { T[i].p.push(left.splice(j, 1)[0].n); break; } } }
       let i = 0; for (const p of left) { T[i % x.n].s.push(p.n); i++; } x.t = T; }); return; }

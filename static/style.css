@@ -3400,3 +3400,13 @@ html.dark .cmdk-lg,html.dark .sr-lg{background:rgba(255,255,255,.12);color:#ff8a
 .pp-ord{display:inline-flex;gap:2px;margin-top:3px}.pp-ord .pp-mini{padding:1px 6px}
 .pp-ptline{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
+
+/* pre-game routine practice plan: active players by group, team dots, moving players */
+.rt-rosc{float:right;display:inline-flex;gap:4px;align-items:center;font-weight:600}
+.rt-rgrp{border:1.5px dashed transparent;border-radius:8px;padding:2px 4px;margin:2px 0}.rt-rgrp.drop-on{border-color:#d7102a;background:rgba(215,16,42,.05)}
+.rt-rgl{font-size:9px;font-weight:800;letter-spacing:.08em;color:#6b7280;margin:3px 0 2px}.rt-rgl small{font-weight:600}
+.rt-pcw{position:relative;display:inline-flex;flex-direction:column;align-items:center;cursor:grab}.rt-pcw.dragging{opacity:.4}
+.rt-tdot{all:unset;cursor:pointer;position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;padding:0 2px;line-height:16px;text-align:center;border-radius:8px;background:#fff;color:#5b6270;border:1.2px solid #c9ccd3;font-size:9px;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rt-tdot.on{color:#fff;border-color:#fff}
+.rt-pmv{display:inline-flex;gap:1px;margin-top:2px}.rt-pmv button{all:unset;cursor:pointer;font-size:10px;padding:0 3px;border:1px solid #c9ccd3;border-radius:4px;background:#fff}
+@media print{.rt-tdot:not(.on){display:none}.rt-rgrp{border:0}}
