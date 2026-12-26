@@ -3410,3 +3410,4 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
 .rt-tdot.on{color:#fff;border-color:#fff}
 .rt-pmv{display:inline-flex;gap:1px;margin-top:2px}.rt-pmv button{all:unset;cursor:pointer;font-size:10px;padding:0 3px;border:1px solid #c9ccd3;border-radius:4px;background:#fff}
 @media print{.rt-tdot:not(.on){display:none}.rt-rgrp{border:0}}
+.rt-rosc{margin-left:10px;font-size:10px}.rt-rosc .rt-tb{all:unset;cursor:pointer;background:#fff;color:#15171C;padding:1px 7px;border-radius:5px;font-size:10px;font-weight:800}.rt-rosc .rt-tb.on{background:#15171C;color:#fff}
