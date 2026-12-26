@@ -98,6 +98,39 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
     return `<div>${head(doc + '.l.plays', title)}${cats.map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.pc.${k}`, l, 'rt-lab')}<div class="rt-pll">${Array.from({ length: n }, (_, i) => `<div class="rt-plr"><span class="rt-ck${get(`${doc}.pk.${k}.${i}`) ? ' on' : ''}" data-tog="${doc}.pk.${k}.${i}">✓</span>${ce(`${doc}.p.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
   }
   const special = (doc) => `<div>${head(doc + '.l.sp', 'SPECIAL SITUATIONS')}${[['sob', 'SOB'], ['bob', 'BOB'], ['eob', 'EOB']].map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.sp.${k}`, l, 'rt-lab rt-red')}<div class="rt-pll">${[0, 1].map((i) => `<div class="rt-plr">${ce(`${doc}.sp.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
+
+  // HAPOEL OFFENSE playbook: the same table in the bench plan and in every practice plan. The staff can add, delete,
+  // move and change plays and categories (✎ Edit → Save: saved for the whole staff). ✓ marks plays for this game/practice.
+  const PB_DEF = [
+    ['TRANSITION', [['2 ↑', '(face)', 'Flow: Side/4; Step/5', 'Elijah – Vasa – Jared'], ['HEAD', '(shirt)', 'Double away: Mid/5', 'Vasa – Elijah – Jared – AB']]],
+    ['PICK AND ROLL', [['25', '(shirt; chase)', 'Zip-Mid/5; Pop + Side/5', 'Elijah – Vasa – Jared – AB'], ['NOSE', '', 'Side/4; Step/5', '✱'], ['NOSE 5', '', 'Side/5; Step/4', '✱'], ['HORNS SIDE', '(shirt)', 'Angle/5', '✱'], ['HORNS CIRCLE', '', 'Pop + DHO-Mid/5', '✱'], ['3 ↑', '(shirt)', 'Step/5', '✱'], ['24', '', 'Zip/4 (Pop/short roll)', 'Zach – Tomer – Ish'], ['12', '', 'Spanish (2 sets)', '✱'], ['14', '(X)', 'Spanish (4 sets)', '✱']]],
+    ['PINDOWNS', [['NOSE PUSH', '', 'Iverson + double exit', 'AB; Elijah'], ['HEAD PUSH', '', 'Double away + double exit', 'AB; Elijah']]],
+    ['POST-UP & SEAL', [['24/25 POST', '', 'Zip / Post-up 5/4', 'Dan – Tai – Zach – Tomer'], ['12 X', '', 'Spanish; Post-up 4 vs X', 'Dan – Tai – Zach – Tomer'], ['14 SEAL', '', 'Spanish; Seal 5', 'Dan – Tai']]],
+    ['QUICK PLAYS', [['THUMB UP', '', 'Mid/5', '✱'], ['THUMB 2', '', 'Angle 2-1/5', '✱'], ['THUMB DOWN', '', 'Iso 1/2', '✱'], ['THUMB 4', '', 'Knock off – P/pop/4', 'Zach – Tomer – Ish']]],
+    ['SOB', [['24-25', '(chase-post)', 'Zip/Mid or post-up w 5/4', '✱'], ['3 ↑', '(shirt)', 'Floppy + Step', '✱']]],
+    ['BOB', [['12', '', 'Stepper/4 + Spanish/5', '✱'], ['THUMB', '', 'Back pick/4 – DHO/5', '✱'], ['BIG 3', '', 'Short clock; Flare x2', '']]],
+    ['SPECIAL SITUATIONS', [['SPECIAL 5', '', 'Press breaker + quick', '✱'], ['SPECIAL 3', '', 'Full court actions', '✱'], ['JUMP BALL', '', 'Back pick/5', 'Dan – Tai']]],
+  ];
+  const pbDefault = () => ({ cats: PB_DEF.map(([n, R], ci) => ({ id: 'c' + ci, n, rows: R.map(([c, x, a, pl], ri) => ({ id: `p${ci}_${ri}`, c, x, a, pl })) })) });
+  const pbMaster = () => ppset().pb || pbDefault();
+  let pbEd = null; // the copy being edited (null = view)
+  function playbook(doc) {
+    const P = pbEd || pbMaster(), ed = !!pbEd;
+    const inp = (ci, ri, k, v, ph) => `<input class="rt-pbin" data-pbf="${ci}|${ri}|${k}" value="${esc(v || '')}" placeholder="${ph}">`;
+    const rows = P.cats.map((C, ci) => C.rows.map((r, ri) => `<tr>${ri === 0 ? `<th rowspan="${C.rows.length + (ed ? 1 : 0)}" class="rt-pbt">${ed ? `<input class="rt-pbin cat" data-pbc="${ci}" value="${esc(C.n)}"><span class="rt-pbct"><button type="button" data-pbop="cup|${ci}" title="Category up">▲</button><button type="button" data-pbop="cdown|${ci}" title="Category down">▼</button><button type="button" data-pbop="cdel|${ci}" title="Delete category">✕</button></span>` : esc(C.n)}</th>` : ''}
+<td class="rt-pbcall">${ed ? `${inp(ci, ri, 'c', r.c, 'CALL')}${inp(ci, ri, 'x', r.x, '(note)')}` : `${!ed ? `<span class="rt-ck${get(`${doc}.pbk.${r.id}`) ? ' on' : ''} rt-pbck" data-tog="${doc}.pbk.${r.id}">✓</span>` : ''}<b>${esc(r.c)}</b>${r.x ? ` ${esc(r.x)}` : ''}`}</td>
+<td class="rt-pba">${ed ? inp(ci, ri, 'a', r.a, 'Action') : esc(r.a)}</td><td class="rt-pbp${r.pl === '✱' ? ' all' : ''}">${ed ? `${inp(ci, ri, 'pl', r.pl, 'Players or ✱')}<span class="rt-pbct"><button type="button" data-pbop="up|${ci}|${ri}" title="Up">▲</button><button type="button" data-pbop="down|${ci}|${ri}" title="Down">▼</button><button type="button" data-pbop="del|${ci}|${ri}" title="Delete play">✕</button></span>` : esc(r.pl)}</td></tr>`).join('') + (ed ? `<tr class="rt-pbadd"><td colspan="3"><button type="button" class="rt-plus" data-pbop="add|${ci}">+ Play in ${esc(C.n)}</button></td></tr>` : '') + (!C.rows.length ? `<tr><th class="rt-pbt">${ed ? `<input class="rt-pbin cat" data-pbc="${ci}" value="${esc(C.n)}"><span class="rt-pbct"><button type="button" data-pbop="cdel|${ci}">✕</button></span>` : esc(C.n)}</th><td colspan="3">${ed ? `<button type="button" class="rt-plus" data-pbop="add|${ci}">+ Play</button>` : '—'}</td></tr>` : '') + `<tr class="rt-pbgap"><td colspan="4"></td></tr>`).join('');
+    const bar = ed ? `<span class="no-print rt-pbbar"><button type="button" class="rt-tb" data-pbop="addcat">+ Category</button><button type="button" class="rt-tb" data-pbop="reset">Original list</button><button type="button" class="rt-tb" data-pbop="cancel">Cancel</button><button type="button" class="rt-tb on" data-pbop="save">Save ✓</button></span>` : `<span class="no-print rt-pbbar"><button type="button" class="rt-tb" data-pbop="edit">✎ Edit plays</button></span>`;
+    return `<div class="rt-pb"><div class="rt-pbh"><img src="/hapoel-crest.png" alt="" onerror="this.remove()"><div><small>HAPOEL TEL AVIV</small><b>HAPOEL OFFENSE</b></div>${bar}</div>
+<table class="rt-pbtab"><thead><tr><th>PLAY TYPE</th><th>PLAY CALL</th><th>ACTION</th><th>PLAYERS</th></tr></thead><tbody>${rows}</tbody></table>${ed ? '<p class="no-print rt-hint">Players: names, or ✱ for everyone. Save keeps the list for every bench plan and practice plan, for the whole staff.</p>' : ''}</div>`;
+  }
+  async function pbSave() {
+    if (!ST) { msg = 'Unlock with the team password to save the plays'; render(); return; }
+    if (!S?.canSave?.()) { msg = 'Connect this device to save (Scouting page → Connect this device)'; render(); return; }
+    const v = structuredClone(pbEd); msg = 'Saving the plays…'; render();
+    try { ST = await S.save((pl) => { pl.ppset ||= {}; const x = pl.ppset.main || { id: 'main', nick: {}, extra: [], hide: [], calls: {} }; x.pb = v; x.updatedAt = nowIso(); pl.ppset.main = x; }, 'Hapoel offense plays'); pbEd = null; msg = '✓ Plays saved for every bench plan and practice plan'; } catch (e) { msg = 'Not saved: ' + e.message; }
+    render();
+  }
   // BENCH PLAN: every section, row, category and play can be edited, added, moved or deleted (layout in L 'bp.lay').
   // Built-in sections keep their old keys, so plans written before still show.
   const BP_DEF = [['mu', 'MATCHUPS'], ['pr', 'P&R COVERAGE'], ['alt', 'ALTERNATIVES'], ['ft', 'FREE THROWS']];
@@ -131,6 +164,7 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
       if (S.t === 'rows') inner = S.rows.map((r) => { const [lk, vk] = bpRowK(id, r); return `<div class="rt-lr rt-lrx">${ce(lk, bpRowDef(id, r), 'rt-lab')}${ce(vk, '', 'rt-val')}<button type="button" class="no-print rt-x" data-bp="delrow|${id}|${esc(r)}" title="Delete this row">✕</button></div>`; }).join('') + `<p class="no-print rt-add"><button type="button" class="rt-plus" data-bp="addrow|${id}">+ Row</button></p>`;
       else if (S.t === 'fouls') inner = fouls;
       else if (S.t === 'rot') inner = lineups.replace(/^<div>/, '<div>');
+      else if (S.t === 'plays') inner = playbook('bp');
       else inner = S.cats.map((k) => { const R = S.rows.filter((r) => r.k === k), chk = S.t !== 'sp'; return `<div class="rt-pl">${ce(bpCatK(id, k), bpCatDef(id, k), 'rt-lab' + (S.t === 'sp' ? ' rt-red' : ''))}<div class="rt-pll">${R.map((r) => { const [pk, ck] = bpPlayK(id, r.id); return `<div class="rt-plr">${chk ? `<span class="rt-ck${get(ck) ? ' on' : ''}" data-tog="${ck}">✓</span>` : ''}${ce(pk, '', 'rt-val1', 'Play')}<button type="button" class="no-print rt-x" data-bp="delplay|${id}|${esc(r.id)}" title="Delete this play">✕</button></div>`; }).join('')}
 <div class="rt-plr no-print rt-pla"><button type="button" class="rt-plus" data-bp="addplay|${id}|${esc(k)}">+ Play</button><button type="button" class="rt-plus" data-bp="delcat|${id}|${esc(k)}">✕ Category</button></div></div></div>`; }).join('') + `<p class="no-print rt-add"><button type="button" class="rt-plus" data-bp="addcat|${id}">+ Category</button></p>`;
       return `<div class="rt-bps">${hd}${inner}</div>`; };
@@ -278,7 +312,7 @@ ${L.map((m, j) => { const k = `pp.${s.id}.mu.${m.id}`, t = !!get(k + '.tgt'); re
 <div class="rt-pp"><div><div class="rt-sr rt-srh">${ce('pp.l.time', 'TIME', 'rt-lab')}${ce('pp.l.min', 'MIN', 'rt-lab')}${ce('pp.l.block', 'BLOCK', 'rt-lab')}${ce('pp.l.drills', 'DRILLS & TEACHING POINTS', 'rt-lab')}</div>${rows}
 <div class="rt-sr rt-tot"><span>${ce('pp.l.total', 'TOTAL', '')}</span><b>${total || ''}</b><span></span></div>
 <p class="no-print rt-add"><button type="button" class="btn ghost small" data-badd="${si}">+ Add a drill</button></p>${muBox(s)}</div>
-<div>${rosterBox(s)}${groups}${playsDyn(s)}${special(`pp.${s.id}`)}</div></div>
+<div>${rosterBox(s)}${groups}${playbook(`pp.${s.id}`)}${special(`pp.${s.id}`)}</div></div>
 <div class="no-print rt-sctl"><span class="muted small">Session ${si + 1} of ${n}</span><label class="rt-ckl"><input type="checkbox" data-skip="${s.id}"${skip ? '' : ' checked'}> In the download</label><button type="button" class="btn ghost small" data-smv="${si}|-1">▲ Move up</button><button type="button" class="btn ghost small" data-smv="${si}|1">▼ Move down</button><button type="button" class="btn ghost small" data-sdup="${si}">Copy this session</button><button type="button" class="btn ghost small" data-libsave="${si}">☆ Save to practice library</button><button type="button" class="btn ghost small" data-sdel="${si}">Remove this session</button></div>`;
     return page('pp', 'PRACTICE PLAN', body, 'p', `<div class="rt-tag">${ce(`pp.${s.id}.tag`, s.tag, 'rt-tagt')}</div>`, 'pp').replace('<section class="rt-page', `<section${skip ? ' data-skip="1"' : ''} class="rt-page`);
   }
@@ -440,6 +474,8 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
   // ---------- events ----------
   const calcDocs = /^(rot\.|obj\.|pp\..*\.(min|t)$)/;
   app.addEventListener('input', (e) => {
+    if (pbEd && e.target.dataset.pbf) { const [ci, ri, k] = e.target.dataset.pbf.split('|'); pbEd.cats[+ci].rows[+ri][k] = e.target.value; return; }
+    if (pbEd && e.target.dataset.pbc != null) { pbEd.cats[+e.target.dataset.pbc].n = e.target.value; return; }
     const t = e.target, k = t.dataset?.k; if (!k) return;
     set(k, t.isContentEditable ? (window.HTAfmt ? HTAfmt.toText(t) : t.innerText).replace(/\n$/, '') : t.value); markDirty();
   });
@@ -518,6 +554,18 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     const br = e.target.closest('[data-brush]'); if (br) { const v = br.dataset.brush; rtBrush = v === 'off' ? null : (v === 'x' || v === 's') ? (rtBrush === v ? null : v) : (rtBrush === +v ? null : +v); const ss = sessOf(br.closest('[data-rbox]')?.dataset.rbox); if (ss) redrawRoster(ss); else render(); return; }
     const pc = rtBrush != null && e.target.closest('[data-pout]'); if (pc && !pc.classList.contains('off')) { assignTeam(pc.dataset.pout, pc.dataset.n); return; }
     const rt = e.target.closest('[data-rtt]'); if (rt) { const [sid, ...nn] = rt.dataset.rtt.split('|'), n = nn.join('|'); tsMut(sid, (L) => { const x = L[0]; x.t = Array.from({ length: x.n }, (_, i) => x.t[i] || { p: [], s: [] }); const seq = [...Array.from({ length: x.n }, (_, i) => [i, 0]), ...Array.from({ length: x.n }, (_, i) => [i, 1]), null]; let cur = -1; x.t.forEach((t, i) => { if (t.p.includes(n)) cur = i; else if (t.s.includes(n)) cur = x.n + i; }); x.t.forEach((t) => { t.p = t.p.filter((m) => m !== n); t.s = t.s.filter((m) => m !== n); }); const nx = seq[cur + 1]; if (nx) (nx[1] ? x.t[nx[0]].s : x.t[nx[0]].p).push(n); }); return; }
+    const pbo = e.target.closest('[data-pbop]'); if (pbo) { const [op, a, b] = pbo.dataset.pbop.split('|'), ci = Number(a), ri = Number(b);
+      if (op === 'edit') pbEd = structuredClone(pbMaster());
+      else if (op === 'cancel') pbEd = null;
+      else if (op === 'save') { pbSave(); return; }
+      else if (op === 'reset') { if (confirm('Go back to the original list of plays? (Nothing is saved until you tap Save.)')) pbEd = pbDefault(); }
+      else if (op === 'addcat') pbEd.cats.push({ id: 'c' + uid(), n: 'NEW CATEGORY', rows: [{ id: 'p' + uid(), c: '', x: '', a: '', pl: '✱' }] });
+      else if (op === 'cdel') { if (confirm(`Delete ${pbEd.cats[ci].n} and its plays?`)) pbEd.cats.splice(ci, 1); }
+      else if (op === 'cup' || op === 'cdown') { const j = ci + (op === 'cup' ? -1 : 1); if (j >= 0 && j < pbEd.cats.length) [pbEd.cats[ci], pbEd.cats[j]] = [pbEd.cats[j], pbEd.cats[ci]]; }
+      else if (op === 'add') pbEd.cats[ci].rows.push({ id: 'p' + uid(), c: '', x: '', a: '', pl: '✱' });
+      else if (op === 'del') pbEd.cats[ci].rows.splice(ri, 1);
+      else if (op === 'up' || op === 'down') { const R = pbEd.cats[ci].rows, j = ri + (op === 'up' ? -1 : 1); if (j >= 0 && j < R.length) [R[ri], R[j]] = [R[j], R[ri]]; }
+      render(); return; }
     const rd = e.target.closest('[data-rdel]'); if (rd) { hidePlayer(rd.dataset.rdel, false); return; }
     const rb = e.target.closest('[data-rback]'); if (rb) { hidePlayer(rb.dataset.rback, true); return; }
     const rm = e.target.closest('[data-rtmove]'); if (rm) { rtMove = !rtMove; render(); return; }

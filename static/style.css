@@ -3440,3 +3440,29 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
 .is-kbar{display:flex;align-items:center;gap:4px;font-size:10px;color:#6b7280}
 .is-kb{all:unset;cursor:pointer;width:24px;height:22px;text-align:center;line-height:22px;border:1px solid #DCDDE2;border-radius:4px;background:#fff;color:#1C1D24;font-size:12px}
 .is-kb.red{color:#D7102A;font-weight:800}.is-kb:hover{border-color:#1C1D24}
+
+/* HAPOEL OFFENSE playbook (bench plan + practice plans): HAPOEL 2 look */
+.rt-pb{background:radial-gradient(ellipse at 50% 0%,#C70A22 0%,#A80018 55%,#7A0012 100%);color:#fff;border-radius:6px;padding:8px 8px 6px;margin:4px 0 8px;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:'Fira Sans',system-ui,sans-serif}
+.rt-pbh{display:flex;align-items:center;gap:8px;margin:0 0 6px}.rt-pbh img{width:34px;height:34px;border-radius:50%;background:#fff;padding:2px;object-fit:contain}
+.rt-pbh small{display:block;font-family:'Archivo Black',sans-serif;font-size:7px;letter-spacing:.25em}.rt-pbh b{display:block;font-family:'Archivo Black','Anton',sans-serif;font-size:18px;line-height:1;letter-spacing:.01em}
+.rt-pbbar{margin-left:auto;display:inline-flex;gap:4px;flex-wrap:wrap}.rt-pbbar .rt-tb{all:unset;cursor:pointer;background:#fff;color:#A80018;border-radius:5px;padding:3px 7px;font-size:10px;font-weight:800}.rt-pbbar .rt-tb.on{background:#15171C;color:#fff}
+.rt-pbtab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5px;line-height:1.2}
+.rt-pbtab thead th{font-family:'Archivo Black',sans-serif;font-size:7.5px;letter-spacing:.14em;text-align:left;padding:2px 5px 4px;color:#fff;background:none}
+.rt-pbtab thead th:nth-child(1){width:21%}.rt-pbtab thead th:nth-child(2){width:24%}.rt-pbtab thead th:nth-child(3){width:30%}
+.rt-pbtab tbody td,.rt-pbtab tbody th{padding:3px 5px;border-bottom:1px solid rgba(255,255,255,.18);vertical-align:middle}
+.rt-pbtab tbody th.rt-pbt{background:#4F000C;font-family:'Archivo Black',sans-serif;font-size:9px;text-align:left;letter-spacing:.02em;border-bottom:0}
+.rt-pbtab td.rt-pbcall{background:#FFF5F5;color:#1C1D24;border-bottom:1px solid #F0D5D8}.rt-pbcall b{font-family:'Archivo Black',sans-serif;color:#C1001B;font-weight:400}
+.rt-pbtab td.rt-pba,.rt-pbtab td.rt-pbp{background:#5E000F;color:#fff;font-weight:600}.rt-pbtab td.rt-pbp{color:#FFE3E6}.rt-pbtab td.rt-pbp.all{text-align:center;font-size:12px}
+.rt-pbtab tr.rt-pbgap td{height:5px;padding:0;background:none;border:0}
+.rt-pbck{margin-right:4px;transform:scale(.85)}
+.rt-pbin{width:100%;box-sizing:border-box;border:1px solid #d5d8de;border-radius:3px;padding:2px 3px;font:inherit;font-size:10px;color:#1C1D24;background:#fff;margin:1px 0}.rt-pbin.cat{font-weight:800}
+.rt-pbct{display:inline-flex;gap:2px;margin-top:2px}.rt-pbct button{all:unset;cursor:pointer;font-size:9px;background:#fff;color:#A80018;border-radius:3px;padding:0 4px}
+.rt-pbadd td{background:none!important;border:0!important}.rt-pbadd .rt-plus{background:#fff;color:#A80018}
+@media print{.rt-pbck:not(.on){display:none}}
+.rt-pbtab tbody th.rt-pbt{color:#fff!important;white-space:normal;word-break:normal;overflow-wrap:break-word;font-size:10px;line-height:1.15}
+.rt-pbtab td{white-space:normal!important;overflow-wrap:anywhere}
+.rt-pbtab td.rt-pbcall{white-space:normal}
+.rt-pbtab thead th:nth-child(1){width:18%}.rt-pbtab thead th:nth-child(2){width:28%}.rt-pbtab thead th:nth-child(3){width:30%}
+.rt-pbcall b{white-space:nowrap}.rt-pbck{width:12px!important;height:12px!important;font-size:8px!important;line-height:12px!important;margin-right:3px;transform:none}
+.rt-pbtab thead th:nth-child(1){width:20%}.rt-pbtab thead th:nth-child(2){width:27%}.rt-pbtab thead th:nth-child(3){width:29%}
+.rt-pbtab tbody th.rt-pbt{font-size:9px;overflow-wrap:normal;word-break:keep-all}
