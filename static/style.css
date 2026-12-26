@@ -3412,3 +3412,13 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
 @media print{.rt-tdot:not(.on){display:none}.rt-rgrp{border:0}}
 .rt-rosc{margin-left:10px;font-size:10px}.rt-rosc .rt-tb{all:unset;cursor:pointer;background:#fff;color:#15171C;padding:1px 7px;border-radius:5px;font-size:10px;font-weight:800}.rt-rosc .rt-tb.on{background:#15171C;color:#fff}
 .rt-pmv .rt-pdel{color:#d7102a;border-color:#d7102a}
+
+/* routine practice plan: pick teams with a "brush" — tap a team, then the players */
+.rt-brush{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 8px;padding:8px;border:1px solid #e3e4e8;border-radius:10px;background:#fafafb;font-size:11px}
+.rt-brush>span:first-child{font-weight:800}.rt-brush p{flex-basis:100%;margin:0;color:#6b7280;font-size:11px}
+.rt-br{all:unset;cursor:pointer;padding:7px 12px;border-radius:8px;font-weight:800;font-size:12px;color:#fff;background:var(--tc,#5b6270);opacity:.55}
+.rt-br.on{opacity:1;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--tc,#5b6270)}.rt-br small{opacity:.8;margin-left:3px}
+.rt-br.x{--tc:#8a8f98}.rt-br.done{--tc:#1f8a4c;opacity:1;margin-left:auto}
+.rt-brs{display:inline-flex;gap:4px;margin-left:6px}.rt-brs .rt-tb{all:unset;cursor:pointer;padding:5px 8px;border:1px solid #c9ccd3;border-radius:6px;background:#fff;color:#15171C;font-weight:700;font-size:11px}.rt-brs .rt-tb.on{background:#15171C;color:#fff;border-color:#15171C}
+.rt-pc.tm{border-color:var(--tc);box-shadow:inset 0 0 0 2px var(--tc)}
+.rt-pct{font-style:normal;font-size:8.5px;font-weight:800;color:#fff;background:var(--tc);border-radius:4px;padding:0 4px;min-height:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rt-pct:empty{display:none}

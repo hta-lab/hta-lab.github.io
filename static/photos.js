@@ -56,7 +56,8 @@
       else { const wrap = document.querySelector('.cover .wrap') || document.querySelector('.cover'); if (wrap) wrap.prepend(i); }
     });
     decorate(document);
-    let t = null; new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => decorate(document), 150); }).observe(document.body, { childList: true, subtree: true });
+    // right away (not after a delay): a page that redraws gets its photos back before the screen is painted, so nothing jumps
+    new MutationObserver(() => decorate(document)).observe(document.body, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
