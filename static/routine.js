@@ -41,14 +41,18 @@
   const nextDate = () => (D?.next?.utc ? new Date(D.next.utc).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: tz }) : '');
   const nextTime = () => (D?.next?.utc ? new Date(D.next.utc).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz }) : '');
   const venue = () => D?.next?.venue || '';
-  const hapNames = () => (D?.hap?.roster || []).map((p) => p.n);
+  // players who left the club (config.json → hapoelRoster.gone, sent in plan-seed.json): never in any squad list
+  const nk = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '); // word order free: "German, Eugene" = "Eugene German"
+  let GONE = new Set();
+  const gone = (n) => GONE.has(nk(n));
+  const hapNames = () => (D?.hap?.roster || []).map((p) => p.n).filter((n) => !gone(n));
   // the whole squad: players with games (this opponent's file), + everyone on the club roster in both leagues
   // (new signings, injured, young players: plan-seed.json), + players the staff added on the Practice plan page;
   // players the staff removed there stay hidden. Positions set by the staff win.
   let SEEDR = null;
   async function loadSeed() {
     if (SEEDR) return; const m = new Map();
-    for (const u of ['plan-seed.json', 'il/plan-seed.json']) { try { const j = await (await fetch(u, { cache: 'no-store' })).json(); for (const r of j.roster || []) if (r?.[0] && !m.has(r[0])) m.set(r[0], r[3] || ''); } catch { /* none */ } }
+    for (const u of ['plan-seed.json', 'il/plan-seed.json']) { try { const j = await (await fetch(u, { cache: 'no-store' })).json(); for (const g of j.gone || []) GONE.add(nk(g)); for (const r of j.roster || []) if (r?.[0] && !m.has(r[0])) m.set(r[0], r[3] || ''); } catch { /* none */ } }
     SEEDR = m;
   }
   const ppset = () => ST?.ppset?.main || {};
@@ -58,7 +62,7 @@
     for (const [n, pos] of SEEDR || []) if (!m.has(n)) m.set(n, { n, no: '', pos });
     for (const n of ppset().extra || []) if (!m.has(n)) m.set(n, { n, no: '', pos: '' });
     const hide = ppset().hide || [];
-    return [...m.values()].filter((p) => !hide.includes(p.n)).map((p) => ({ ...p, pos: ppset().pos?.[p.n] || p.pos }));
+    return [...m.values()].filter((p) => !hide.includes(p.n) && !gone(p.n)).map((p) => ({ ...p, pos: ppset().pos?.[p.n] || p.pos }));
   }
   const oppNames = () => (D?.players || []).map((p) => p.n);
   const lists = () => `<datalist id="rt-hap">${squad().map((p) => p.n).map((n) => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="rt-opp">${(D?.players || []).map((p) => `<option value="${esc(p.n)}">#${esc(p.no || '')}</option>`).join('')}</datalist>`;
@@ -164,7 +168,7 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
   const PCATS = PLAYS.filter(([k]) => k !== 's40');
   // active / inactive players of this session, with their photos (photos.js adds the photo to [data-photo-name])
   // ---------- practice teams: 2 or 3 teams of 3, 4 or 5 players, subs, players by position ----------
-  const PPOS = { micic: 1, satoransky: 1, sato: 1, heidegger: 1, blatt: 1, ennis: 1, bryant: 2, blakeney: 2, carrington: 2, timor: 2, coffey: 3, toppin: 3, palatin: 3, fred: 3, leday: 4, wainright: 4, ginat: 4, blayzer: 4, oturu: 5, odiase: 5, caboclo: 5, segev: 5 };
+  const PPOS = { micic: 1, satoransky: 1, sato: 1, heidegger: 1, blatt: 1, ennis: 1, butler: 1, bryant: 2, blakeney: 2, carrington: 2, timor: 2, coffey: 3, toppin: 3, palatin: 3, fred: 3, leday: 4, wainright: 4, ginat: 4, blayzer: 4, oturu: 5, odiase: 5, caboclo: 5, segev: 5 };
   const pnorm = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const ppPos = (n, pos) => { const own = get(`pp.pos.${n}`); if (own) return +own; for (const w of pnorm(n).split(/\s+/)) if (PPOS[w]) return PPOS[w]; const v = String(pos || '').toUpperCase(); return { PG: 1, SG: 2, SF: 3, PF: 4, C: 5 }[v] || (v.startsWith('G') ? 2 : v.startsWith('F') ? 3 : v.startsWith('C') ? 5 : 0); };
   const pool = (s) => {
@@ -265,7 +269,7 @@ ${names.map((n, i) => { const p = hp.find((x) => x.n === n); const m = Q.map((q)
   // ---------- rotation planner (screen only): positions, target minutes, starters -> the whole 40-minute grid; drag to change ----------
   // every minute has five places: PG, SG, SF, PF, C. A player plays his own position unless you put him somewhere else.
   const QS = ['1Q', '2Q', '3Q', '4Q'], SLOT = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const OURPOS = { micic: 'PG', satoransky: 'PG', heidegger: 'PG', blatt: 'PG', ennis: 'PG', bryant: 'SG', blakeney: 'SG', carrington: 'SG', timor: 'SG', coffey: 'SF', toppin: 'SF', palatin: 'SF', fred: 'SF', leday: 'PF', wainright: 'PF', ginat: 'PF', blayzer: 'PF', oturu: 'C', odiase: 'C', caboclo: 'C', segev: 'C' };
+  const OURPOS = { micic: 'PG', satoransky: 'PG', heidegger: 'PG', blatt: 'PG', ennis: 'PG', butler: 'PG', bryant: 'SG', blakeney: 'SG', carrington: 'SG', timor: 'SG', coffey: 'SF', toppin: 'SF', palatin: 'SF', fred: 'SF', leday: 'PF', wainright: 'PF', ginat: 'PF', blayzer: 'PF', oturu: 'C', odiase: 'C', caboclo: 'C', segev: 'C' };
   const slots = (qi, m) => [0, 1, 2, 3, 4].map((s) => get(`rot.g.${QS[qi]}.${m}.${s}`) || '');
   const lineup = (qi, m) => slots(qi, m).filter(Boolean);
   const putSlots = (qi, m, A) => { for (let s = 0; s < 5; s++) set(`rot.g.${QS[qi]}.${m}.${s}`, A[s] || ''); };

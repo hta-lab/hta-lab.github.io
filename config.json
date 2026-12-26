@@ -2,6 +2,22 @@
   "seasonCode": "E2026",
   "seasonLabel": "EuroLeague 2026–27",
   "siteName": "HTA LAB",
+  "hapoelRoster": {
+    "gone": [
+      "Eugene German",
+      "Tomas Satoransky"
+    ],
+    "add": [
+      [
+        "Jared Butler",
+        "G"
+      ],
+      [
+        "Tyler Ennis",
+        "G"
+      ]
+    ]
+  },
   "minMinutesForLeaders": 10,
   "minGamesShare": 0.4,
   "internal": {

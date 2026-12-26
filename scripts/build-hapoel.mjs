@@ -667,6 +667,14 @@ try {
   const key = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
   const M = {};
   for (const r of pool) { if (r[3] !== 'HTA' || !['EL', 'IL'].includes(r[0])) continue; const k = key(r[2]); M[k] ||= { n: r[2], ids: [], pages: [] }; M[k].ids.push(`${r[0]}_${r[1]}`.replace(/[^A-Za-z0-9_-]/g, '_')); M[k].pages.push((r[0] === 'IL' ? 'il/' : '') + `player-${String(r[1]).replace(/[^A-Za-z0-9]/g, '')}.html`); }
+  // squad changes (config.json → hapoelRoster): new signings get their photo from any scouting record of theirs
+  // (official players from other leagues included), players who left lose theirs
+  const wk = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+  for (const g of base.hapoelRoster?.gone || []) for (const k of Object.keys(M)) if (wk(M[k].n) === wk(g)) delete M[k];
+  for (const [n] of base.hapoelRoster?.add || []) {
+    const k = key(n); M[k] ||= { n, ids: [], pages: [] };
+    for (const r of pool) if (wk(r[2]) === wk(n)) { const id = `${r[0]}_${r[1]}`.replace(/[^A-Za-z0-9_-]/g, '_'); if (!M[k].ids.includes(id)) M[k].ids.push(id); }
+  }
   writeFileSync(join(OUT, 'hap-photos.json'), JSON.stringify(M));
   copyFileSync('static/photos.js', join(OUT, 'photos.js'));
   console.log(`✓ Player photos map: ${Object.keys(M).length} Hapoel players`);

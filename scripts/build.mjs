@@ -29,6 +29,12 @@ const args = process.argv.slice(2);
 const LEAGUE = args.includes('--league') ? args[args.indexOf('--league') + 1] : 'el';
 const baseCfg = JSON.parse(readFileSync(new URL('../config.json', import.meta.url)));
 const cfg = LEAGUE === 'el' ? { ...baseCfg, LEAGUE: 'el', root: '' } : { ...baseCfg, ...(baseCfg.leagues?.[LEAGUE] || {}), LEAGUE };
+// Hapoel squad changes set by the staff (config.json → hapoelRoster): players who left are dropped from every
+// squad list (plan seed, pre-game roster), new signings are added even before their first game.
+const nkey = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '); // word order free: "German, Eugene" = "Eugene German"
+const HAP_GONE = new Set((baseCfg.hapoelRoster?.gone || []).map(nkey));
+const HAP_ADD = baseCfg.hapoelRoster?.add || [];
+const hapGone = (n) => HAP_GONE.has(nkey(n));
 setQuarterMinutes(cfg.quarterMinutes || 10); // 12 for the NBA G League
 setOvertimeUntimed(!!cfg.untimedOvertime);
 // The site's home page (root index.html) is Hapoel Tel Aviv; the EuroLeague's own home is euroleague.html.
@@ -1340,7 +1346,7 @@ if ((IS_EL || LEAGUE === 'il') && HAP_GAME_CODE) {
     pl: me.players.filter((x) => x.min > 0 || x.starter).sort((a, b) => b.pts - a.pts || b.min - a.min).map((x) => [x.number || '', x.name, r1(x.min), x.pts, x.fgm2, x.fga2, x.fgm3, x.fga3, x.ftm, x.fta, x.ast, x.tov, x.oreb, x.reb, x.stl, x.blk, x.pf, x.pm, x.starter ? 1 : 0, x.id, x.pir ?? null, x.dreb ?? null]),
     tot: [me.totals.pts, me.totals.fgm2, me.totals.fga2, me.totals.fgm3, me.totals.fga3, me.totals.ftm, me.totals.fta, me.totals.ast, me.totals.tov, me.totals.oreb, me.totals.reb, me.totals.stl, me.totals.blk, me.totals.pf],
     otot: [op.totals.pts, op.totals.fgm2, op.totals.fga2, op.totals.fgm3, op.totals.fga3, op.totals.ftm, op.totals.fta, op.totals.ast, op.totals.tov, op.totals.oreb, op.totals.reb, op.totals.stl, op.totals.blk, op.totals.pf] }; };
-  const hapSplit = splitOf(HAP_GAME_CODE), hapRoster = players.filter((q) => q.team === HAP_GAME_CODE).sort((a, b) => b.totalMin - a.totalMin).map(lineOf);
+  const hapSplit = splitOf(HAP_GAME_CODE), hapRoster = players.filter((q) => q.team === HAP_GAME_CODE && !hapGone(q.name)).sort((a, b) => b.totalMin - a.totalMin).map(lineOf);
   const hapGames = games.filter((g) => g.home.code === HAP_GAME_CODE || g.away.code === HAP_GAME_CODE).sort((a, b) => b.date.localeCompare(a.date)).map((g) => boxOf(g, HAP_GAME_CODE));
   mkdirSync(join(OUT, 'pregame'), { recursive: true });
   const index = [];
@@ -4377,7 +4383,9 @@ ${HP.slice().sort((a, b) => b.totalMin - a.totalMin).map(pPage).join('')}`, HOME
     // + players on Hapoel's roster who have not played yet (new signings, injured)
     try { const ppl = JSON.parse(readFileSync(join(dataDir, '_people.json'), 'utf8')); const have = new Set(roster.map((r) => r[0].toLowerCase()));
       for (const p of Array.isArray(ppl) ? ppl : Object.values(ppl)) if (p.club === HC && p.active !== false && p.engName && !have.has(p.engName.toLowerCase())) roster.push([p.engName, null, null, String(p.position || p.pos || '')]); } catch { /* no roster file */ }
-    writeFileSync(join(OUT, 'plan-seed.json'), JSON.stringify({ league: LEAGUE, comp: lgName, games: up, roster }));
+    for (const [n, pos] of HAP_ADD) if (!roster.some((r) => nkey(r[0]) === nkey(n))) roster.push([n, null, null, String(pos || '')]);
+    const rosterNow = roster.filter((r) => !hapGone(r[0]));
+    writeFileSync(join(OUT, 'plan-seed.json'), JSON.stringify({ league: LEAGUE, comp: lgName, games: up, roster: rosterNow, gone: baseCfg.hapoelRoster?.gone || [] }));
     if (IS_EL) writePage('staff-room.html', 'Staff room', `<div id="sr-app"><p class="muted">Loading…</p></div>`, HOME,
       cover({ kicker: 'Staff only', title: 'Staff room', lede: 'Game plans for the next opponents, scouting assignments, practice shooting and the staff calendar — encrypted with the team password and shared with the whole staff.' }),
       { head: '<meta name="robots" content="noindex, nofollow">', scripts: STAFF_TAG + `<script src="staffroom.js?v=${assetVersion()}" defer></script>` });

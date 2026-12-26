@@ -10,7 +10,9 @@
   const CATS = ['Set plays', 'Vs X / zone', 'Attack the 4 man', 'Vs switches', 'Spanish', 'Transition', 'BOB (baseline out)', 'SOB (sideline out)', 'Defense rules', 'Other'];
   const TEMPL = [['Warm-up', 10], ['Transition', 15], ['Defense: rules', 15], ['Offense vs coverages', 15], ['5 on 5', 20], ['Their systems', 15], ['BOB / SOB', 10], ['Shooting', 10], ['Free throws', 5], ['Video', 15]];
   let S = null, ST = null, SEED = { el: null, il: null }, P = null, msg = '', dirty = false, view = 'edit', rEdit = false;
-  const allNames = () => { const m = new Map(); for (const r of [...(SEED.el?.roster || []), ...(SEED.il?.roster || [])]) m.set(r[0], r); for (const x of set().extra || []) m.set(x, [x]); return [...m.keys()]; };
+  const nk = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '); // word order free: "German, Eugene" = "Eugene German"
+  const GONE = () => new Set([...(SEED.el?.gone || []), ...(SEED.il?.gone || [])].map(nk));
+  const allNames = () => { const m = new Map(), G = GONE(); for (const r of [...(SEED.el?.roster || []), ...(SEED.il?.roster || [])]) if (!G.has(nk(r[0]))) m.set(r[0], r); for (const x of set().extra || []) m.set(x, [x]); return [...m.keys()]; };
   // players the staff removed from the list (left the club, not with the team) stay hidden for every plan until brought back
   const removed = () => allNames().filter((n) => (set().hide || []).includes(n));
   const roster = () => allNames().filter((n) => !(set().hide || []).includes(n));
