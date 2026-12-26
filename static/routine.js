@@ -99,6 +99,13 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
   }
   const special = (doc) => `<div>${head(doc + '.l.sp', 'SPECIAL SITUATIONS')}${[['sob', 'SOB'], ['bob', 'BOB'], ['eob', 'EOB']].map(([k, l]) => `<div class="rt-pl">${ce(`${doc}.l.sp.${k}`, l, 'rt-lab rt-red')}<div class="rt-pll">${[0, 1].map((i) => `<div class="rt-plr">${ce(`${doc}.sp.${k}.${i}`, '', 'rt-val1', 'Play')}</div>`).join('')}</div></div>`).join('')}</div>`;
 
+  // one page per practice plan: lay each page out at its print width, and if it is taller than the sheet, zoom it down
+  function fitPages() {
+    app.classList.add('rt-fitm');
+    app.querySelectorAll('.rt-page.rt-p').forEach((pg) => { pg.style.removeProperty('--z'); const h = pg.scrollHeight + 40, base = pg.classList.contains('rt-rotp') ? 0.603 : 0.705, maxH = (pg.classList.contains('rt-rotp') ? 1785 : 1525) - 25; if (h > maxH) pg.style.setProperty('--z', String(+(base * maxH / h).toFixed(4))); });
+    app.classList.remove('rt-fitm');
+  }
+  window.addEventListener('beforeprint', () => { try { fitPages(); } catch { /* print anyway */ } });
   // HAPOEL OFFENSE playbook: the same table in the bench plan and in every practice plan. The staff can add, delete,
   // move and change plays and categories (✎ Edit → Save: saved for the whole staff). ✓ marks plays for this game/practice.
   const PB_DEF = [
@@ -216,7 +223,7 @@ ${labRow('gp.l.adj', 'IN-GAME ADJUSTMENTS', 'gp.adj')}`;
   const SLOTS = { 5: [1, 2, 3, 4, 5], 4: [1, 2, 4, 5], 3: [1, 3, 5] }, NEARP = { 1: [2], 2: [1, 3], 3: [2, 4], 4: [3, 5], 5: [4] };
   function teamsBox(s) {
     const P = pool(s), T = tsets(s), tc = TCOL3.map((c) => c[1]), tt = TCOL3.map((c) => c[2]);
-    return `<div class="rt-tsw" data-tsw="${esc(s.id)}">${T.map((x, k) => {
+    return `<div class="rt-tsw${T.length < 2 ? ' one' : ''}" data-tsw="${esc(s.id)}">${T.map((x, k) => {
       const team = (i) => x.t[i] || { p: [], s: [] }, where = (n) => { for (let i = 0; i < x.n; i++) { if (team(i).p.includes(n)) return [i, 0]; if (team(i).s.includes(n)) return [i, 1]; } return (x.sub || []).includes(n) ? [0, 1] : null; };
       const byP = (L) => [...L].sort((a, b) => (ppPos(a) || 9) - (ppPos(b) || 9));
       const cols = Array.from({ length: x.n }, (_, i) => { const t = team(i); return `<div class="rt-tsc"><div class="rt-tsh${i === 1 ? ' wh' : ''}" style="background:${tc[i]};color:${tt[i]}">${ce(`pp.l.tm${i + 1}`, TCOL3[i][0], 'rt-lab')}<small>${t.p.length}/${x.sz}</small></div>${byP(t.p).map((n) => `<div class="rt-tsp"><i>${ppPos(n) || '–'}</i>${esc(short(n))}</div>`).join('') || '<div class="rt-tsp rt-none">—</div>'}${t.s.length ? `<div class="rt-tss"><b>SUBS</b> ${byP(t.s).map((n) => `${esc(short(n))} <i>${ppPos(n) || ''}</i>`).join(', ')}</div>` : ''}</div>`; }).join('');
@@ -311,7 +318,7 @@ ${L.map((m, j) => { const k = `pp.${s.id}.mu.${m.id}`, t = !!get(k + '.tgt'); re
     const body = `<div class="rt-info">${[['date', 'DATE'], ['day', 'DAY'], ['session', 'SESSION'], ['start', 'START TIME']].map(([k, l]) => `<div>${ce(`pp.l.${k}`, l, 'rt-il')}${ce(`pp.${s.id}.${k}`, '', 'rt-iv')}</div>`).join('')}</div>
 <div class="rt-pp"><div><div class="rt-sr rt-srh">${ce('pp.l.time', 'TIME', 'rt-lab')}${ce('pp.l.min', 'MIN', 'rt-lab')}${ce('pp.l.block', 'BLOCK', 'rt-lab')}${ce('pp.l.drills', 'DRILLS & TEACHING POINTS', 'rt-lab')}</div>${rows}
 <div class="rt-sr rt-tot"><span>${ce('pp.l.total', 'TOTAL', '')}</span><b>${total || ''}</b><span></span></div>
-<p class="no-print rt-add"><button type="button" class="btn ghost small" data-badd="${si}">+ Add a drill</button></p>${muBox(s)}</div>
+<p class="no-print rt-add"><button type="button" class="btn ghost small" data-badd="${si}">+ Add a drill</button></p></div>
 <div>${rosterBox(s)}${groups}${playbook(`pp.${s.id}`)}${special(`pp.${s.id}`)}</div></div>
 <div class="no-print rt-sctl"><span class="muted small">Session ${si + 1} of ${n}</span><label class="rt-ckl"><input type="checkbox" data-skip="${s.id}"${skip ? '' : ' checked'}> In the download</label><button type="button" class="btn ghost small" data-smv="${si}|-1">▲ Move up</button><button type="button" class="btn ghost small" data-smv="${si}|1">▼ Move down</button><button type="button" class="btn ghost small" data-sdup="${si}">Copy this session</button><button type="button" class="btn ghost small" data-libsave="${si}">☆ Save to practice library</button><button type="button" class="btn ghost small" data-sdel="${si}">Remove this session</button></div>`;
     return page('pp', 'PRACTICE PLAN', body, 'p', `<div class="rt-tag">${ce(`pp.${s.id}.tag`, s.tag, 'rt-tagt')}</div>`, 'pp').replace('<section class="rt-page', `<section${skip ? ' data-skip="1"' : ''} class="rt-page`);
@@ -594,7 +601,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; dropDraft(); msg = ''; render(); } return; }
     if (d.word) { document.activeElement?.blur?.(); const go = () => { const P = [...app.querySelectorAll('.rt-page')].filter((el) => !el.closest('.rt-all') && el.offsetParent !== null); if (!P.length) return; const dn = DOCS.find((x) => x[0] === tab)[1]; const tn = (IDX?.teams?.find((t) => t[0] === code) || [])[1] || code; window.HTAdocx.download(P.map((el) => ({ el, landscape: el.classList.contains('rt-l') })), `${tn} - ${dn}`); };
       if (window.HTAdocx) go(); else { const sc = document.createElement('script'); sc.src = new URL('docx.js', document.baseURI).href; sc.onload = go; sc.onerror = () => { msg = 'Could not prepare the Word file. Try again.'; render(); }; document.head.appendChild(sc); } return; }
-    if (d.print) { document.activeElement?.blur?.(); render(); app.classList.toggle('rt-print-all', d.print === 'all'); setTimeout(() => { window.print(); }, 80); return; }
+    if (d.print) { document.activeElement?.blur?.(); render(); app.classList.toggle('rt-print-all', d.print === 'all'); setTimeout(() => { fitPages(); window.print(); }, 80); return; }
     if (d.clear) { if (!confirm('Clear everything written in this document (titles and labels go back to the standard text)?')) return; const pre = d.clear + '.'; const all = { ...(saved().v || {}), ...(draft?.v || {}) }; for (const k of Object.keys(all)) if (k.startsWith(pre)) set(k, null); render(); return; }
     if (d.bp) { bpAct(d.bp); return; }
     if (d.badd) sMut((L) => { L[Number(d.badd)].blocks.push({ id: 'b' + uid(), n: 'NEW BLOCK' }); });

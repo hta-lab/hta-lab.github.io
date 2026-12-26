@@ -3466,3 +3466,23 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
 .rt-pbcall b{white-space:nowrap}.rt-pbck{width:12px!important;height:12px!important;font-size:8px!important;line-height:12px!important;margin-right:3px;transform:none}
 .rt-pbtab thead th:nth-child(1){width:20%}.rt-pbtab thead th:nth-child(2){width:27%}.rt-pbtab thead th:nth-child(3){width:29%}
 .rt-pbtab tbody th.rt-pbt{font-size:9px;overflow-wrap:normal;word-break:keep-all}
+
+/* practice plans: one printed page — smaller photos and players, measured at print width */
+#rt-app.rt-fitm .rt-page.rt-p{width:1060px;min-height:0!important}
+#rt-app.rt-fitm .rt-page.rt-p .no-print,#rt-app.rt-fitm .rt-page.rt-p .rt-tsw.one{display:none!important}
+#rt-app.rt-fitm .rt-page.rt-p .rt-pc{width:54px;padding:12px 2px 3px}#rt-app.rt-fitm .rt-page.rt-p .rt-pc .ph-av{width:30px;height:30px}
+@media print{
+  #rt-app .rt-p{zoom:var(--z,.705);min-height:calc(1500px * .705 / var(--z,.705))}
+  #rt-app .rt-p.rt-rotp{zoom:var(--z,.603);min-height:calc(1760px * .603 / var(--z,.603))}
+  #rt-app .rt-p .rt-tsw.one{display:none}
+  #rt-app .rt-p .rt-pc{width:54px;padding:12px 2px 3px}#rt-app .rt-p .rt-pc .ph-av{width:30px;height:30px}
+  #rt-app .rt-p .rt-pc b{font-size:11px}#rt-app .rt-p .rt-rgl{margin:1px 0}#rt-app .rt-p .rt-trow{padding:2px 0;margin:2px 0}
+  #rt-app .rt-p .rt-rgrp:has(.rt-none){display:none}
+}
+#rt-app.rt-fitm .rt-p .rt-sr .rt-val{min-height:80px}#rt-app.rt-fitm .rt-p .rt-lr{min-height:36px}#rt-app.rt-fitm .rt-h{font-size:15px;padding:4px 8px}
+#rt-app.rt-fitm .rt-p .rt-rgrp:has(.rt-none){display:none}
+@media print{
+  /* the pre-game routine pages have their own page margins: no extra print-frame space, so every page fits one sheet */
+  body:has(#rt-app) .pf-sp{height:0!important}
+  body:has(#rt-app) table.print-frame>tbody>tr>td.pf-c{padding:0!important}
+}
