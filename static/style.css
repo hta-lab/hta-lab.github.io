@@ -3422,3 +3422,11 @@ html.dark .pp-ptdot{background:#202126;color:#c9ccd3;border-color:#3a3d45}
 .rt-brs{display:inline-flex;gap:4px;margin-left:6px}.rt-brs .rt-tb{all:unset;cursor:pointer;padding:5px 8px;border:1px solid #c9ccd3;border-radius:6px;background:#fff;color:#15171C;font-weight:700;font-size:11px}.rt-brs .rt-tb.on{background:#15171C;color:#fff;border-color:#15171C}
 .rt-pc.tm{border-color:var(--tc);box-shadow:inset 0 0 0 2px var(--tc)}
 .rt-pct{font-style:normal;font-size:8.5px;font-weight:800;color:#fff;background:var(--tc);border-radius:4px;padding:0 4px;min-height:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rt-pct:empty{display:none}
+
+/* routine practice plan: rows RED / WHITE / BLACK / SUBS */
+.rt-trow{display:flex;align-items:flex-start;gap:8px;margin:4px 0;padding:4px 0;border-bottom:1px dashed #e3e4e8}
+.rt-trl{flex:0 0 64px;text-align:center;font-size:11px;font-weight:900;letter-spacing:.04em;padding:6px 4px;border-radius:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rt-trl small{font-weight:700;opacity:.8}
+.rt-trl.wh,.rt-br.wh,.rt-tsh.wh{box-shadow:inset 0 0 0 1.5px #15171C}
+.rt-br{color:var(--tt,#fff)}.rt-br.sb{--tc:#8A8F98}
+.rt-pct{color:var(--tt,#fff)}.rt-pc.tm.wh{border-color:#15171C;box-shadow:inset 0 0 0 1px #15171C}.rt-pc.tm.wh .rt-pct{box-shadow:inset 0 0 0 1px #15171C}
+.rt-rest{margin-top:6px}.rt-tsub{margin-top:4px}
