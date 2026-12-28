@@ -27,7 +27,7 @@
   const shownCols = () => COLS.filter((c) => colOn(c[0]));
 
   // ---------- the saved record + unsaved changes ----------
-  const TOPK = ['lines', 'order', 'lab', 'hideCols'];
+  const TOPK = ['lines', 'order', 'lab', 'hideCols', 'extra'];
   const saved = () => {
     const s = ST?.isheet?.[RK()] && !ST.isheet[RK()].deleted ? ST.isheet[RK()] : {};
     if (!s.lines && (s.games || s.gk || s.l1 || s.l2 || s.noSeason)) return { ...s, lines: [{ n: s.l1 || '', g: s.games || null, k: s.gk || null }, { n: s.l2 || '', g: null, k: 'all', off: !!s.noSeason }] };
@@ -116,7 +116,7 @@
 ${ST ? `<label class="is-phbtn no-print"><input type="file" accept="image/*" data-photofile="${esc(id)}" hidden>📷 ${photoState[id] || 'Add photo'}</label>` : ''}</div>
 <div class="is-keys"><label>${esc(lab('keys'))}</label><div class="is-ked" contenteditable="true" role="textbox" aria-multiline="true" data-pfce="${esc(id)}|keys" data-ph="Strengths, weaknesses, how to guard him…">${keysHtml(pf(id, 'keys'))}</div><div class="is-kbar no-print"><button type="button" class="is-kb" data-kfx="b" title="Bold (Ctrl+B)"><b>B</b></button><button type="button" class="is-kb red" data-kfx="red" title="Red">A</button><button type="button" class="is-kb" data-kfx="x" title="Plain">⌫</button><span>Select words, then B (or Ctrl+B)</span></div></div></div>
 <div class="is-tw"><table class="is-st${ed ? ' is-ed' : ''}">${HEAD()}<tbody>${activeLines().map((ln) => statRow(p, ln, ed)).join('')}</tbody></table></div>
-<footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><label class="is-us">Section <select data-unit="${esc(id)}">${[...UNITS, [0, 'NOT ON THE SHEET']].map(([u, l]) => `<option value="${u}"${unitOf(p) === u ? ' selected' : ''}>${u ? esc(lab('u' + u)) : l}</option>`).join('')}</select></label></span></footer></article>`;
+<footer class="is-foot no-print"><span class="muted small">${ed ? 'Type over any number. Leave a box empty to use the automatic number (shown in grey).' : `${statsOf(id, allCodes()).gp} games this season${hasOv ? ' · <b>some numbers typed by hand</b>' : ''}`}</span><span class="is-fb">${p.extra ? `<button type="button" class="btn ghost small" data-delx="${esc(id)}">Remove from the sheet</button>` : ''}${ed && hasOv ? `<button type="button" class="btn ghost small" data-clrov="${esc(id)}">Back to automatic numbers</button>` : ''}<button type="button" class="btn${ed ? '' : ' ghost'} small" data-ednum="${esc(id)}">${ed ? '✓ Done' : '✎ Edit numbers'}</button><label class="is-us">Section <select data-unit="${esc(id)}">${[...UNITS, [0, 'NOT ON THE SHEET']].map(([u, l]) => `<option value="${u}"${unitOf(p) === u ? ' selected' : ''}>${u ? esc(lab('u' + u)) : l}</option>`).join('')}</select></label></span></footer></article>`;
   }
 
   // ---------- printed / downloaded sheet: the website design, one unit (max 6 players) per A4 landscape page, built as a real PDF in the browser ----------
@@ -214,7 +214,17 @@ ${pickOpen === i + 1 ? `<div class="is-glist">${D.games.map(chip).join('')}</div
     setTop('order', L); msg = ''; render();
     app.querySelector(`.is-card[data-pid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
+  // players the staff add by hand (new signings with no EuroLeague games yet): stored in the sheet as extra
+  function withExtra() {
+    D.base ||= D.players.slice();
+    const ex = (cur().extra || []).filter((x) => x && x.id && !D.base.some((p) => p.id === x.id));
+    const key = ex.map((x) => x.id).join(',');
+    if (D._exKey !== key) { D._exKey = key; DEFU = null; }
+    D.players = [...D.base, ...ex.map((x) => ({ id: x.id, n: x.n, no: x.no || '', pos: x.pos || '', min: 0, extra: true }))];
+  }
+  const addBox = () => ST ? `<details class="card no-print is-addp"><summary><b>+ Add a player</b> <span class="muted small">— for a player with no EuroLeague games yet (new signing, back from injury)</span></summary><div class="is-addf"><label>Name <input data-addn placeholder="e.g. Ze'Rik Onyema"></label><label>Number <input data-addno size="4"></label><label>Position <input data-addpos size="6" placeholder="5"></label><button type="button" class="btn small" data-addgo="1">Add to the sheet</button></div></details>` : '';
   function render() {
+    withExtra();
     const hid = inUnit(0);
     const unitBlock = ([u, def]) => { const L = inUnit(u); return `<section class="is-unit" data-unit-sec="${u}"><div class="is-uh"><div class="ce-u" contenteditable="true" data-labu="u${u}">${esc(lab('u' + u))}</div><span>${L.length} player${L.length === 1 ? '' : 's'}</span></div>${L.length ? `<div class="is-grid">${L.map(card).join('')}</div>` : '<p class="is-uempty">No players here — choose a unit at the bottom of any player card.</p>'}</section>`; };
     const lgBtn = (k, l) => `<button type="button" class="btn small${LG === k ? '' : ' ghost'}" data-lg="${k}">${l}</button>`;
@@ -228,6 +238,7 @@ ${ST ? '' : `<div class="card no-print is-lock"></div>`}
 <section class="card is-games no-print"><div class="is-gtop"><div><strong>Stats lines</strong><span class="muted small"> — choose the games and the name of each line. The first line is on top of every card.</span></div><button type="button" class="btn ghost small" data-swap="1">⇅ Swap the two lines</button></div>
 ${lines().map(linePanel).join('')}</section>
 ${custPanel()}
+${addBox()}
 <div class="is-sheet"><header class="is-ph"><div class="is-phl">${D.hapCrest ? `<img src="${esc(D.hapCrest)}" alt="">` : ''}<div><span>${esc(lab('kicker'))}</span><h2>${esc(lab('title'))}</h2></div></div><div class="is-phr">${D.crest ? `<img src="${esc(D.crest)}" alt="">` : ''}<div><h3>${esc(D.name)}</h3><span>${esc(sub)}</span></div></div></header>
 ${UNITS.map(unitBlock).join('')}
 <p class="is-foottxt">Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.</p></div>
@@ -337,6 +348,8 @@ ${printView()}`;
     if (d.discard) { if (confirm('Discard your unsaved changes?')) { draft = null; dropDraft(); msg = ''; render(); } return; }
     if (d.mv) { const [id, dir] = splitLast(d.mv); moveTo(id, null, Number(dir)); return; }
     if (d.resetorder) { setTop('order', null); render(); return; }
+    if (d.addgo) { const n = app.querySelector('[data-addn]')?.value.trim(); if (!n) return; const id = 'X_' + n.toLowerCase().replace(/[^a-z0-9]+/g, ''); const ex = (cur().extra || []).filter((x) => x.id !== id); ex.push({ id, n, no: app.querySelector('[data-addno]')?.value.trim() || '', pos: app.querySelector('[data-addpos]')?.value.trim() || '' }); setTop('extra', ex); setP(id, 'unit', 2); markDirty(); render(); return; }
+    if (d.delx) { setTop('extra', (cur().extra || []).filter((x) => x.id !== d.delx)); markDirty(); render(); return; }
     if (d.swap) { const [a, c] = lines(); setTop('lines', [{ ...c, off: false }, { ...a, off: false }]); for (const p of D.players) { const ov = pf(p.id, 'ov'); if (ov && (Object.keys(ov[0] || {}).length || Object.keys(ov[1] || {}).length)) { touch(); draft.p[p.id] = { ...(draft.p[p.id] || {}), ov: { 0: ov[1] || {}, 1: ov[0] || {} } }; } } render(); return; }
     if (d.pick) { const i = Number(d.pick); pickOpen = pickOpen === i + 1 ? 0 : i + 1; render(); return; }
     if (d.quick) {
