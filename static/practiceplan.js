@@ -116,10 +116,11 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players <small class="mu
   }
   function paint() {
     if (!ST) return;
-    const y = window.scrollY;
+    const y = window.scrollY; app.style.minHeight = app.offsetHeight + 'px'; // hold the page height while it redraws, so nothing jumps
     app.innerHTML = `<div class="ppl-bar no-print"><button type="button" class="btn" id="pp-new">＋ New practice</button>${P ? `<button type="button" class="btn" id="pp-save">Save</button><button type="button" class="btn ghost" id="pp-printbtn">Print / PDF</button><button type="button" class="btn ghost" id="pp-sheet">Play sheet</button><button type="button" class="btn ghost" id="pp-cards">Player cards</button><button type="button" class="btn ghost" id="pp-copy">Copy as new</button><button type="button" class="btn ghost danger" id="pp-delplan">Delete</button>` : ''}<span class="pp-msg ${dirty ? 'warn' : ''}">${esc(msg)}</span></div>
 <div class="pp-layout"><aside class="no-print"><h3>Saved practices</h3>${list()}</aside><div>${P ? paper() : '<p class="muted">Start a new practice or open a saved one.</p>'}${libraryPanel()}</div></div>`;
-    window.scrollTo(0, y);
+    window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+    clearTimeout(paint.t); paint.t = setTimeout(() => { const h = window.scrollY; app.style.minHeight = ''; if (window.scrollY !== h) window.scrollTo({ top: h, behavior: 'instant' }); }, 800);
   }
   const B = (i) => P.blocks[+i];
   function addPlayer(v) { const n = String(v || '').trim().replace(/\s+/g, ' '); if (!n) return; const have = allNames().find((x) => x.toLowerCase() === n.toLowerCase()), name = have || n;
@@ -133,7 +134,7 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players <small class="mu
     else if (d.bf) { B(d.b)[d.bf] = d.bf === 'min' ? Math.max(0, +e.target.value || 0) : e.target.value; touch(); if (d.bf === 'min') paintSoon(); }
     else if (d.mnote != null) { M(P.match[+d.mnote]).note = e.target.value; touch(); }
     else if (d.sec != null) { P.sections[+d.sec][d.sf] = e.target.value; touch(); } });
-  let tm = null; const paintSoon = () => { clearTimeout(tm); tm = setTimeout(() => { const a = document.activeElement, sel = a?.dataset ? Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${v}"]`).join('') : ''; paint(); if (sel) app.querySelector(sel)?.focus(); }, 500); };
+  let tm = null; const paintSoon = () => { clearTimeout(tm); tm = setTimeout(() => { const a = document.activeElement, sel = a?.dataset ? Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}="${v}"]`).join('') : ''; paint(); if (sel) app.querySelector(sel)?.focus({ preventScroll: true }); }, 500); };
   // drag a player to another group (moves his position to that group) or onto another player (puts him before)
   let DRAG = null;
   app.addEventListener('dragstart', (e) => { const w = e.target.closest?.('[data-drag]'); if (!w) return; DRAG = w.dataset.drag; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', DRAG); } catch { /* old browsers */ } w.classList.add('dragging'); });
@@ -177,17 +178,17 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players <small class="mu
     if (d.tplan != null) { const x = B(d.tplan); x.tn = P.ptn || 2; x.tc = (P.ptc || []).slice(); x.tm = ptTeams().map((t) => ({ p: t.L.slice(), s: [] })); touch(); paint(); return; }
     if (d.mvpl) { const n = d.mvpl, g = grpOf(n), L = byGroup(roster()).find((x) => x[0] === g)[2], i = L.indexOf(n), j = i + (+d.dir); if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; saveOrder(L); return; }
     if (d.cycle) { const k = P.roster[d.cycle] || 'A', i = STATUS.findIndex((s) => s[0] === k); P.roster[d.cycle] = STATUS[(i + 1) % STATUS.length][0]; touch(); paint(); return; }
-    if (d.rosteredit) { rEdit = !rEdit; paint(); if (rEdit) app.querySelector('[data-addplin]')?.focus(); return; }
+    if (d.rosteredit) { rEdit = !rEdit; paint(); if (rEdit) app.querySelector('[data-addplin]')?.focus({ preventScroll: true }); return; }
     if (d.addplbtn) { addPlayer(app.querySelector('[data-addplin]')?.value); return; }
     if (d.rmpl) { removePlayer(d.rmpl); return; }
     if (d.restorepl) { const n = d.restorepl; P.roster[n] = 'A'; touch(); saveSet((x) => { x.hide = (x.hide || []).filter((y) => y !== n); }); return; }
-    if (d.addsec) { (P.sections ||= []).push({ id: uid('s'), h: '', t: '' }); touch(); paint(); app.querySelector(`[data-sec="${P.sections.length - 1}"][data-sf="h"]`)?.focus(); return; }
+    if (d.addsec) { (P.sections ||= []).push({ id: uid('s'), h: '', t: '' }); touch(); paint(); app.querySelector(`[data-sec="${P.sections.length - 1}"][data-sf="h"]`)?.focus({ preventScroll: true }); return; }
     if (d.secdel != null) { P.sections.splice(+d.secdel, 1); touch(); paint(); return; }
     if (d.secup != null && +d.secup > 0) { const i = +d.secup; [P.sections[i - 1], P.sections[i]] = [P.sections[i], P.sections[i - 1]]; touch(); paint(); return; }
     if (d.secdown != null && +d.secdown < P.sections.length - 1) { const i = +d.secdown; [P.sections[i + 1], P.sections[i]] = [P.sections[i], P.sections[i + 1]]; touch(); paint(); return; }
     if (d.mydrill != null) { const x = set().drills[+d.mydrill]; P.blocks.push({ id: uid('b'), title: x.title, min: x.min, notes: x.notes || '', calls: [...(x.calls || [])], tm: null }); touch(); paint(); return; }
     if (d.savedrill != null) { const x = B(d.savedrill); if (!x.title.trim()) { alert('Write the drill name first.'); return; } saveSet((st0) => { st0.drills = [...(st0.drills || []).filter((y) => y.title !== x.title), { title: x.title, min: x.min, notes: x.notes, calls: x.calls }]; }); return; }
-    if (d.tpl != null) { P.blocks.push({ id: uid('b'), title: d.tpl, min: +d.m, notes: '', calls: [], tm: null }); touch(); paint(); const k = P.blocks.length - 1; const el0 = app.querySelector(`[data-b="${k}"][data-bf="${d.tpl ? 'notes' : 'title'}"]`); el0?.focus(); el0?.scrollIntoView({ block: 'center' }); return; }
+    if (d.tpl != null) { P.blocks.push({ id: uid('b'), title: d.tpl, min: +d.m, notes: '', calls: [], tm: null }); touch(); paint(); const k = P.blocks.length - 1; const el0 = app.querySelector(`[data-b="${k}"][data-bf="${d.tpl ? 'notes' : 'title'}"]`); el0?.focus({ preventScroll: true }); el0?.scrollIntoView({ block: 'center' }); return; }
     if (d.up != null && +d.up > 0) { const i = +d.up; [P.blocks[i - 1], P.blocks[i]] = [P.blocks[i], P.blocks[i - 1]]; touch(); paint(); return; }
     if (d.down != null && +d.down < P.blocks.length - 1) { const i = +d.down; [P.blocks[i + 1], P.blocks[i]] = [P.blocks[i], P.blocks[i + 1]]; touch(); paint(); return; }
     if (d.dup != null) { const i = +d.dup; P.blocks.splice(i + 1, 0, { ...structuredClone(P.blocks[i]), id: uid('b') }); touch(); paint(); return; }
@@ -225,7 +226,7 @@ ${m.open ? `<div class="pp-mpick no-print"><div><h5>Our players <small class="mu
   function openPrint(title, body, css) {
     const w = window.open('', '_blank'); if (!w) { alert('Allow pop-ups for this site to print.'); return; }
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:12px/1.35 system-ui,Arial,sans-serif;color:#111;margin:0}h1{margin:0;font-size:22px;color:#c8102e}.hd{display:flex;align-items:center;gap:10px;border-bottom:3px solid #c8102e;padding-bottom:6px;margin-bottom:8px}.hd img{width:40px}.ft{color:#999;font-size:9px;margin-top:8px}${css}</style></head><body>${body}<div class="ft">HTA LAB · staff only</div></body></html>`);
-    w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 400);
+    w.document.close(); setTimeout(() => { w.focus({ preventScroll: true }); w.print(); }, 400);
   }
   function playSheet() {
     const g = games().find((x) => x.k === P.opp), use = Object.entries(P.use || {}).filter(([, L]) => L.length), lib = set().calls || {};
@@ -279,7 +280,7 @@ ${use ? `<div class="sec"><h2>Calls to Use:</h2>${use}</div>` : ''}
 ${match ? `<div class="sec"><h2>MatchUps${g ? ' vs ' + esc(g.opp.split(' ').slice(-1)[0]) : ''}:</h2>${match}</div>` : ''}
 ${P.notes ? `<div class="sec"><h2>Notes</h2><p>${nl(P.notes)}</p></div>` : ''}
 </div><div class="ft">HTA LAB · confidential</div></body></html>`);
-    w.document.close(); const go = () => { w.focus(); w.print(); }; const img = w.document.querySelector('img'); if (img && !img.complete) { img.onload = go; img.onerror = go; } else setTimeout(go, 300);
+    w.document.close(); const go = () => { w.focus({ preventScroll: true }); w.print(); }; const img = w.document.querySelector('img'); if (img && !img.complete) { img.onload = go; img.onerror = go; } else setTimeout(go, 300);
   }
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   async function boot() {
