@@ -160,26 +160,28 @@
 .er h3{font-size:.9em;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin:.7em 0 .2em;color:#1C1D24}
 .er table{width:100%;border-collapse:collapse}.er th{font-size:.72em;text-transform:uppercase;font-weight:800;text-align:right;padding:.25em .35em;background:#1C1D24;color:#fff}.er th:first-child,.er td:first-child{text-align:left}
 .er td{padding:.28em .35em;text-align:right;border-bottom:1px solid #ddd;font-weight:600;white-space:nowrap}.er td:first-child{font-weight:800;white-space:normal}.er tr:nth-child(even) td{background:#f5f5f5}
-.er .g{color:#0f7a2e;font-weight:800}.er .r{color:#C8102E;font-weight:800}.er .m{color:#888;font-weight:400}.er .ppp{font-weight:800}
+.er tr.sub td{font-weight:500;font-size:.94em;color:#333}.er tr.sub td:first-child{padding-left:1.6em;font-weight:700;color:#C8102E}.er .g{color:#0f7a2e;font-weight:800}.er .r{color:#C8102E;font-weight:800}.er .m{color:#888;font-weight:400}.er .ppp{font-weight:800}
 .er-ft{background:#1C1D24;color:#fff;font-size:11px;padding:6px 26px;display:flex;justify-content:space-between}`;
   function repTable(rows, first) {
     if (!rows.length) return '';
     const sh = (m, a) => (a ? `${m}/${a} <span class="m">${Math.round(100 * m / a)}%</span>` : '<span class="m">–</span>');
     const cls = (v) => (v == null ? '' : v >= 1.1 ? 'g' : v < 0.9 ? 'r' : '');
     const hasOk = rows.some((x) => x.a.ok + x.a.no), hasFd = rows.some((x) => x.a.fd), hasTo = rows.some((x) => x.a.to);
-    return `<table><thead><tr><th>${first}</th><th>Poss</th><th>Pts</th><th>PPP</th><th>2PT</th><th>3PT</th>${hasFd ? '<th>FD</th>' : ''}${hasTo ? '<th>TOV</th>' : ''}${hasOk ? '<th>✓ / ✗</th>' : ''}</tr></thead><tbody>${rows.map(({ l, a }) => `<tr><td>${l}</td><td>${a.n || '<span class="m">–</span>'}</td><td>${a.n ? a.pts : '<span class="m">–</span>'}</td><td class="ppp ${cls(a.ppp)}">${f2(a.ppp)}</td><td>${sh(a.m2, a.a2)}</td><td>${sh(a.m3, a.a3)}</td>${hasFd ? `<td>${a.fd || '<span class="m">–</span>'}</td>` : ''}${hasTo ? `<td>${a.to || '<span class="m">–</span>'}</td>` : ''}${hasOk ? `<td>${a.ok + a.no ? `<span class="g">${a.ok}✓</span> <span class="r">${a.no}✗</span>` : '<span class="m">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+    return `<table><thead><tr><th>${first}</th><th>Poss</th><th>Pts</th><th>PPP</th><th>2PT</th><th>3PT</th>${hasFd ? '<th>FD</th>' : ''}${hasTo ? '<th>TOV</th>' : ''}${hasOk ? '<th>✓ / ✗</th>' : ''}</tr></thead><tbody>${rows.map(({ l, a, sub }) => `<tr${sub ? ' class="sub"' : ''}><td>${l}</td><td>${a.n || '<span class="m">–</span>'}</td><td>${a.n ? a.pts : '<span class="m">–</span>'}</td><td class="ppp ${cls(a.ppp)}">${f2(a.ppp)}</td><td>${sh(a.m2, a.a2)}</td><td>${sh(a.m3, a.a3)}</td>${hasFd ? `<td>${a.fd || '<span class="m">–</span>'}</td>` : ''}${hasTo ? `<td>${a.to || '<span class="m">–</span>'}</td>` : ''}${hasOk ? `<td>${a.ok + a.no ? `<span class="g">${a.ok}✓</span> <span class="r">${a.no}✗</span>` : '<span class="m">–</span>'}</td>` : ''}</tr>`).join('')}</tbody></table>`;
   }
   function repSide(tags, sd) {
     const used = (a) => a.n || a.ok + a.no;
     const order = (rows) => rows.filter((x) => used(x.a)).sort((x, y) => y.a.n - x.a.n || (y.a.ok + y.a.no) - (x.a.ok + x.a.no));
-    const types = order([...new Set(tags.flatMap(catsOf))].map((c) => ({ l: esc(c), a: agg(tags.filter((t) => catsOf(t).includes(c))) })));
+    // every type, and under it the calls (our plays) it was run with: e.g. P&R vs Drop → FIST, HORNS
+    const types = order([...new Set(tags.flatMap(catsOf))].map((c) => ({ c, l: esc(c), a: agg(tags.filter((t) => catsOf(t).includes(c))) })))
+      .flatMap((r) => { const T = tags.filter((t) => catsOf(t).includes(r.c)); return [r, ...order([...new Set(T.filter((t) => t.play).map((t) => t.play))].map((p) => ({ sub: 1, l: `↳ ${esc(p)}`, a: agg(T.filter((t) => t.play === p)) })))]; });
     const fins = []; for (const c of [...new Set(tags.flatMap(catsOf))].filter((c) => finOn(c, sd))) for (const f of FIN) { const T = tags.filter((t) => catsOf(t).includes(c) && t.fin === f); if (T.length) fins.push({ l: `${esc(c)} · <span class="m">${esc(f)}</span>`, a: agg(T) }); }
     const sets = order([...new Set(tags.filter((t) => t.play).map((t) => t.play))].map((p) => ({ l: esc(p), a: agg(tags.filter((t) => t.play === p)) })));
     const a = agg(tags), k = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
     const title = sd === 'O' ? 'Our offense' : 'Our defense — their offense';
     if (!tags.length) return `<div class="er-col ${sd === 'O' ? 'o' : 'd'}"><h2>${title}</h2><p class="m">Nothing tagged.</p></div>`;
     return `<div class="er-col ${sd === 'O' ? 'o' : 'd'}"><h2>${title}</h2><div class="er-k">${k(f2(a.ppp), 'PPP')}${k(`${a.pts}/${a.n}`, 'Pts / poss')}${k(a.a2 ? Math.round(100 * a.m2 / a.a2) + '%' : '–', `2PT ${a.m2}/${a.a2}`)}${k(a.a3 ? Math.round(100 * a.m3 / a.a3) + '%' : '–', `3PT ${a.m3}/${a.a3}`)}${k(a.to, 'TOV')}</div>
-<h3>By type</h3>${repTable(types, 'Type')}${fins.length ? `<h3>${sd === 'O' ? 'P&R' : 'P&R / drags'} — by finish</h3>${repTable(order(fins), 'Type · finish')}` : ''}${sets.length ? `<h3>Our sets</h3>${repTable(sets, 'Set')}` : ''}</div>`;
+<h3>By type — and the call under it</h3>${repTable(types, 'Type / call')}${fins.length ? `<h3>${sd === 'O' ? 'P&R' : 'P&R / drags'} — by finish</h3>${repTable(order(fins), 'Type · finish')}` : ''}${sets.length ? `<h3>Our sets</h3>${repTable(sets, 'Set')}` : ''}</div>`;
   }
   // which part of the game: [label on the page, label in the file name, quarters]
   const PER = { full: ['Full game', 'full game', [1, 2, 3, 4, 5]], half: ['Halftime · Q1–Q2', 'halftime', [1, 2]], h2: ['2nd half · Q3–Q4', '2nd half', [3, 4, 5]], t3: ['After 3 quarters · Q1–Q3', 'after Q3', [1, 2, 3]],
