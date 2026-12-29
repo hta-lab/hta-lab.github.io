@@ -412,13 +412,73 @@ ${names.map((n, i) => { const p = hp.find((x) => x.n === n); const m = Q.map((q)
     const cell = (x, t) => { const A = slots(Math.floor(t / 10), t % 10), s = A.indexOf(x.n), off = s >= 0 && x.pos && SLOT[s] !== x.pos; const c = s >= 0 ? (run.get(x.n) || 0) + 1 : 0; if (s >= 0) run.set(x.n, c);
       return `<span class="rt-tl${s >= 0 ? ' on' : ''}${off ? ' off' : ''}${t % 10 === 0 ? ' qs' : ''}" data-tl="${x.i}|${t}" title="${esc(x.n)} · ${QS[Math.floor(t / 10)]} ${10 - (t % 10)}'${s >= 0 ? ` · minute ${c} for him · plays ${SLOT[s]}` : ''}">${s >= 0 ? c : ''}</span>`; };
     const order = [...R].sort((a, b) => (SLOT.indexOf(a.pos) + 9 * !a.pos) - (SLOT.indexOf(b.pos) + 9 * !b.pos) || b.target - a.target);
-    return `<section class="rt-plan no-print"><h3>Rotation planner</h3>
+    return `<section class="rt-plan no-print"><h3 style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">Rotation planner <button type="button" class="btn small" data-rpic="1">⬇ Download as picture</button></h3>
 <p class="muted small">Every minute has five places — <b>PG, SG, SF, PF, C</b> — and each player plays his own position. 1) Check each player’s position and tick the starters (minutes start from his season average). 2) <strong>Build the rotation</strong>: each position’s 40 minutes are shared by its players by their season averages; starters open the 1st and 3rd quarters, the players with the most minutes close the game, changes come every 2–4 minutes. 3) <strong>Drag</strong> along a row: putting a player on puts him in his position if it is free, otherwise in any free place — anyone can play anywhere; taking him off frees his place and you choose who comes in. The number in each box counts his minutes so far. Add or remove players with ＋ Add player and ×.</p>
 <div class="rt-plt"><div class="rt-plh"><span>PLAYER</span><span>POS</span><span>START</span><span>HAS</span><span class="rt-tlh">${QS.map((q) => `<b>${q}</b>`).join('')}</span></div>
 ${order.map((x) => { const h = mins.get(x.n), ps = posSum[x.pos] || 0, want = ps ? x.target * 40 / ps : x.target, d = h - want; return `<div class="rt-plr p-${(x.pos || 'x').toLowerCase()}"><span class="rt-pln"><button type="button" class="rt-pdel" data-rtdel="${x.i}" title="Remove ${esc(x.n)} from the rotation">×</button>${esc(x.n)}</span><span><select class="rt-psel" data-k="rot.pos.${x.i}">${['', ...SLOT].map((v) => `<option value="${v}"${x.pos === v ? ' selected' : ''}>${v || '–'}</option>`).join('')}</select></span><span class="c"><input type="checkbox" data-rst="${x.i}"${x.st ? ' checked' : ''}></span><span class="c ${!h ? '' : Math.abs(d) <= 1.5 ? 'ok' : 'bad'}" title="Minutes in the grid now">${h}</span><span class="rt-tlr">${Array.from({ length: 40 }, (_, t) => cell(x, t)).join('')}</span></div>`; }).join('')}
 <div class="rt-plr rt-plc"><span class="rt-pln">ON COURT</span><span></span><span class="c">${R.filter((x) => x.st).length}/5</span><span class="c">${[...mins.values()].reduce((a, b) => a + b, 0)}</span><span class="rt-tlr">${cnt.map((c, t) => `<span class="rt-tlc${c === 5 ? '' : ' bad'}${t % 10 === 0 ? ' qs' : ''}">${c}</span>`).join('')}</span></div></div>
 <div class="rt-plb rt-padd"><input type="text" list="rt-hap" data-raddn="1" placeholder="Player's name"><button type="button" class="btn small" data-radd="1">＋ Add player</button>${rotDel().length ? `<span class="muted small">Removed: ${rotDel().map((n) => `<button type="button" class="btn ghost small" data-rtback="${esc(n)}">↩ ${esc(n)}</button>`).join(' ')}</span>` : ''}</div>
-<div class="rt-plb"><button type="button" class="btn small" data-rauto="1">⚡ Build the rotation</button><button type="button" class="btn ghost small" data-ravg="1">Minutes = season averages</button><button type="button" class="btn ghost small" data-rclear="1">Clear the grid</button>${rotMsg ? `<span class="bad small">${esc(rotMsg)}</span>` : ''}<span class="small">Minutes wanted per position (40 each = exact): ${SLOT.map((p) => `<b class="${posSum[p] === 40 ? 'ok' : 'bad'}">${p} ${posSum[p]}</b>`).join(' · ')}</span><span class="muted small">Orange box = playing out of his position.</span></div></section>`;
+<div class="rt-plb"><button type="button" class="btn small" data-rauto="1">⚡ Build the rotation</button><button type="button" class="btn small" data-rpic="1">⬇ Download as picture</button><button type="button" class="btn ghost small" data-ravg="1">Minutes = season averages</button><button type="button" class="btn ghost small" data-rclear="1">Clear the grid</button>${rotMsg ? `<span class="bad small">${esc(rotMsg)}</span>` : ''}<span class="small">Minutes wanted per position (40 each = exact): ${SLOT.map((p) => `<b class="${posSum[p] === 40 ? 'ok' : 'bad'}">${p} ${posSum[p]}</b>`).join(' · ')}</span><span class="muted small">Orange box = playing out of his position.</span></div></section>`;
+  }
+  // ---------- "Download as picture": the rotation planner only (players, positions, minutes, the 40-minute grid) ----------
+  async function rotPicture(btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Making the picture…';
+    try {
+      try { await document.fonts?.ready; } catch { /* no font API */ }
+      const R = rotInfo(); if (!R.length) throw new Error('empty');
+      const mins = new Map(R.map((x) => [x.n, 0])), cnt = [];
+      for (let t = 0; t < 40; t++) { const A = slots(Math.floor(t / 10), t % 10); cnt.push(A.filter(Boolean).length); A.forEach((n) => { if (n && mins.has(n)) mins.set(n, mins.get(n) + 1); }); }
+      const order = [...R].sort((a, b) => (SLOT.indexOf(a.pos) + 9 * !a.pos) - (SLOT.indexOf(b.pos) + 9 * !b.pos) || b.target - a.target);
+      const F = getComputedStyle(document.body).fontFamily || 'Arial, sans-serif';
+      const hF = getComputedStyle(document.querySelector('h1') || document.body).fontFamily || F;
+      const PAD = 40, NW = 290, PW = 70, HW = 70, CW = 27, QG = 10, RH = 38, HEAD = 170, TH = 40, FOOT = 84;
+      const GW = CW * 40 + QG * 3, W = PAD * 2 + NW + PW + HW + GW, H = HEAD + TH + RH * (order.length + 1) + FOOT;
+      const k = 2, cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
+      const c = cv.getContext('2d'); c.scale(k, k);
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+      const g = c.createRadialGradient(W * 0.82, 0, 10, W * 0.82, 0, W * 0.9); g.addColorStop(0, '#F0243C'); g.addColorStop(0.45, '#D7102A'); g.addColorStop(1, '#6E0010');
+      c.fillStyle = g; c.fillRect(0, 0, W, HEAD - 24);
+      c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.font = `800 16px ${F}`; c.fillText('HAPOEL TEL AVIV · ROTATION PLAN', PAD, 48);
+      c.font = `400 58px ${hF}`; c.fillText(String(D?.name ? (D.next ? (D.next.home ? 'VS ' : '@ ') : 'VS ') + D.name : 'ROTATION').toUpperCase(), PAD, 110);
+      c.font = `600 19px ${F}`; c.fillText([nextDate(), nextTime(), D?.comp].filter(Boolean).join(' · '), PAD, 140);
+      const gx = PAD + NW + PW + HW, cx = (t) => gx + CW * t + QG * Math.floor(t / 10);
+      let y = HEAD;
+      c.fillStyle = '#15171C'; c.fillRect(PAD, y, W - PAD * 2, TH); c.fillStyle = '#ffffff'; c.font = `800 14px ${F}`;
+      c.fillText('PLAYER', PAD + 14, y + 26); c.textAlign = 'center'; c.fillText('POS', PAD + NW + PW / 2, y + 26); c.fillText('MIN', PAD + NW + PW + HW / 2, y + 26);
+      QS.forEach((q, i) => c.fillText(q, cx(i * 10) + CW * 5, y + 26));
+      y += TH;
+      const PC = { PG: '#D7102A', SG: '#F07A8A', SF: '#2B4CC8', PF: '#8FA8F0', C: '#15171C' };
+      const box = (x0, y0, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x0, y0, w, h, r) : c.rect(x0, y0, w, h); c.fill(); };
+      order.forEach((x, ri) => {
+        if (ri % 2) { c.fillStyle = '#F6F3F2'; c.fillRect(PAD, y, W - PAD * 2, RH); }
+        c.fillStyle = PC[x.pos] || '#B9BCC2'; c.fillRect(PAD, y + 4, 6, RH - 8);
+        c.textAlign = 'left'; c.fillStyle = '#15171C'; c.font = `700 18px ${F}`;
+        let nm = x.n; while (c.measureText(nm).width > NW - 30 && nm.length > 3) nm = nm.slice(0, -2) + '…';
+        c.fillText(nm + (x.st ? ' ★' : ''), PAD + 18, y + 25);
+        c.textAlign = 'center'; c.font = `700 16px ${F}`; c.fillText(x.pos || '–', PAD + NW + PW / 2, y + 25);
+        const h = mins.get(x.n) || 0; c.fillStyle = h ? '#D7102A' : '#5A5E66'; c.font = `800 19px ${F}`; c.fillText(String(h), PAD + NW + PW + HW / 2, y + 26);
+        let run = 0;
+        for (let t = 0; t < 40; t++) {
+          const A = slots(Math.floor(t / 10), t % 10), s = A.indexOf(x.n), off = s >= 0 && x.pos && SLOT[s] !== x.pos;
+          c.fillStyle = s >= 0 ? (off ? '#E08A2E' : '#C8102E') : '#EEEFF2'; box(cx(t) + 1.5, y + 5, CW - 3, RH - 10, 4);
+          if (s >= 0) { run++; c.fillStyle = '#ffffff'; c.font = `800 12px ${F}`; c.fillText(String(run), cx(t) + CW / 2, y + 24); }
+        }
+        y += RH;
+      });
+      c.fillStyle = '#15171C'; c.fillRect(PAD, y, W - PAD * 2, RH); c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.font = `800 16px ${F}`; c.fillText('ON COURT', PAD + 18, y + 25);
+      c.textAlign = 'center'; c.fillText(`${[...mins.values()].reduce((a, b) => a + b, 0)}`, PAD + NW + PW + HW / 2, y + 25);
+      cnt.forEach((n, t) => { c.fillStyle = n === 5 ? '#ffffff' : '#FF6B7A'; c.font = `800 13px ${F}`; c.fillText(String(n), cx(t) + CW / 2, y + 24); });
+      y += RH;
+      c.textAlign = 'left'; c.fillStyle = '#5A5E66'; c.font = `500 14px ${F}`;
+      c.fillText('★ starter · number in a box = his minutes so far · orange = out of his position', PAD, y + 24);
+      c.fillText('Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.', PAD, H - 18);
+      const name = `rotation-${String(D?.name || 'plan').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
+      const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); if (!blob) throw new Error('no image');
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file] }); return; } catch { /* fall back to download */ } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch (e) { btn.textContent = 'Could not make the picture'; await new Promise((r) => setTimeout(r, 2500)); }
+    finally { btn.disabled = false; btn.textContent = old; }
   }
   // drag on the timeline
   let drag = null;
@@ -607,6 +667,7 @@ ${tab === 'ic' ? `<iframe class="rt-ic" src="individual-characteristics.html?emb
     if (d.tsauto) { const [sid, k] = d.tsauto.split('|'); const P = pool(sessOf(sid)); tsMut(sid, (L) => { const x = L[+k], left = P.filter((p) => p.k).sort((a, b) => a.k - b.k), T = Array.from({ length: x.n }, () => ({ p: [], s: [] }));
       for (const slot of SLOTS[x.sz]) for (let i = 0; i < x.n; i++) { for (const want of [slot, ...NEARP[slot]]) { const j = left.findIndex((p) => p.k === want); if (j >= 0) { T[i].p.push(left.splice(j, 1)[0].n); break; } } }
       let i = 0; for (const p of left) { T[i % x.n].s.push(p.n); i++; } x.t = T; }); return; }
+    if (d.rpic) { rotPicture(b); return; }
     if (d.rtdel != null) { rotRemove(+d.rtdel); markDirty(); render(); return; }
     if (d.radd) { const f = app.querySelector('[data-raddn]'); rotAdd(f?.value); markDirty(); render(); return; }
     if (d.rtback) { rotAdd(d.rtback); markDirty(); render(); return; }
