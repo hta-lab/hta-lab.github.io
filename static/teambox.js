@@ -93,7 +93,8 @@
   filterPills = pill(FILTERS, S.filter, (k) => { S.filter = k; S.pick = null; fillPick(); }, 'Games');
   root.replaceChildren(el('div', { class: 'tb-controls' },
     filterPills,
-    pill([['total', 'Totals'], ['game', 'Per game']], S.mode, (k) => { S.mode = k; }, 'Per mode')), pickBox, body);
+    pill([['total', 'Totals'], ['game', 'Per game']], S.mode, (k) => { S.mode = k; }, 'Per mode'),
+    el('button', { type: 'button', class: 'btn small', onclick: (e) => picture(e.currentTarget) }, 'Download as picture')), pickBox, body);
   fillPick();
 
   function draw() {
@@ -110,6 +111,55 @@
         el('tfoot', {}, tr({ ...sum, gs: '–' }, el('strong', {}, `Team totals (${games} game${games === 1 ? '' : 's'})`), 'tb-total'))))
         : el('p', { class: 'muted' }, 'No games match this filter yet.'),
       el('p', { class: 'muted small' }, 'Team totals are the official team line from each box score (they include team rebounds, so they can be a little higher than the players’ sum). Click a column to sort from highest to lowest; click again to flip.'));
+  }
+  // ---------- "Download as picture": the whole table as it is set now (filter, totals/per game, sort), every column ----------
+  async function picture(btn) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = 'Making the picture…';
+    try {
+      try { await document.fonts?.ready; } catch { /* no font API */ }
+      const { rows, team, games } = aggregate();
+      const col = COLS.find((c) => c[0] === S.sort);
+      rows.sort((a, b) => S.dir * ((val(a, col) ?? -1) - (val(b, col) ?? -1)) || b.min - a.min);
+      const F = getComputedStyle(document.body).fontFamily || 'Arial, sans-serif';
+      const hF = getComputedStyle(document.querySelector('h1') || document.body).fontFamily || F;
+      const NW = 300, CW = 66, RH = 46, PAD = 40, HEAD = 190, TH = 46, FOOT = 64;
+      const W = PAD * 2 + NW + CW * COLS.length, H = HEAD + TH + RH * (rows.length + 1) + FOOT;
+      const k = 2, cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
+      const c = cv.getContext('2d'); c.scale(k, k);
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+      const g = c.createRadialGradient(W * 0.82, 0, 10, W * 0.82, 0, W * 0.9); g.addColorStop(0, '#F0243C'); g.addColorStop(0.45, '#D7102A'); g.addColorStop(1, '#6E0010');
+      c.fillStyle = g; c.fillRect(0, 0, W, HEAD - 24);
+      const title = (document.querySelector('h1')?.textContent || 'Team').trim();
+      const fl = S.pick ? 'Picked games' : FILTERS.find((x) => x[0] === S.filter)?.[1] || '';
+      c.fillStyle = '#ffffff'; c.font = `800 16px ${F}`; c.fillText('SEASON BOX SCORE', PAD, 50);
+      c.font = `400 64px ${hF}`; c.fillText(title.toUpperCase(), PAD, 118);
+      c.font = `600 20px ${F}`; c.fillText(`${fl} · ${S.mode === 'game' ? 'Per game' : 'Totals'} · ${games} game${games === 1 ? '' : 's'} · sorted by ${col?.[1] || 'MIN'}`, PAD, 150);
+      let y = HEAD;
+      c.fillStyle = '#15171C'; c.fillRect(PAD, y, W - PAD * 2, TH);
+      c.font = `800 15px ${F}`; c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.fillText('PLAYER', PAD + 14, y + 29);
+      c.textAlign = 'center'; COLS.forEach((cc, i) => { c.fillStyle = cc[0] === S.sort ? '#FF6B7A' : '#ffffff'; c.fillText(cc[1], PAD + NW + CW * i + CW / 2, y + 29); });
+      y += TH;
+      const line = (x, name, total, zebra) => {
+        if (total) { c.fillStyle = '#D7102A'; c.fillRect(PAD, y, W - PAD * 2, RH); } else if (zebra) { c.fillStyle = '#F6F3F2'; c.fillRect(PAD, y, W - PAD * 2, RH); }
+        const sx = COLS.findIndex((cc) => cc[0] === S.sort); if (sx >= 0 && !total) { c.fillStyle = 'rgba(215,16,42,.07)'; c.fillRect(PAD + NW + CW * sx, y, CW, RH); }
+        c.textAlign = 'left'; c.fillStyle = total ? '#ffffff' : '#15171C'; c.font = `${total ? 800 : 700} 18px ${F}`;
+        let nm = name; while (c.measureText(nm).width > NW - 24 && nm.length > 3) nm = nm.slice(0, -2) + '…';
+        c.fillText(nm, PAD + 14, y + 29);
+        c.textAlign = 'center'; COLS.forEach((cc, i) => { c.font = `${total || cc[0] === S.sort ? 800 : 500} 17px ${F}`; c.fillText(text(x, cc), PAD + NW + CW * i + CW / 2, y + 29); });
+        y += RH;
+      };
+      rows.forEach((x, i) => line(x, D.players[x.id]?.[0] || x.id, false, i % 2 === 1));
+      line({ ...team, gs: '–' }, `Team totals (${games} game${games === 1 ? '' : 's'})`, true, false);
+      c.textAlign = 'left'; c.fillStyle = '#5A5E66'; c.font = `500 15px ${F}`;
+      c.fillText('Prepared by Danny Danieli, Head of Scouting. Confidential: staff only.', PAD, H - 26);
+      const name = `season-box-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${S.pick ? 'picked' : S.filter}-${S.mode === 'game' ? 'per-game' : 'totals'}.png`;
+      const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+      if (!blob) throw new Error('no image');
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file] }); return; } catch { /* fall back to download */ } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch (e) { btn.textContent = 'Could not make the picture'; await new Promise((r) => setTimeout(r, 2500)); }
+    finally { btn.disabled = false; btn.textContent = old; }
   }
   draw();
 })();
