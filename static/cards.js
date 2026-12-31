@@ -42,9 +42,15 @@
       c.fillStyle = 'rgba(17,17,17,0.55)'; c.font = `700 34px ${F}`; c.fillText('PLAYER PHOTO', 340, 720);
     }
     // top-right banner
-    c.fillStyle = DARK; poly(c, [[W - 440 + 70, 0], [W, 0], [W, 220], [W - 440, 220]]); c.fill();
-    c.textAlign = 'right'; c.fillStyle = '#fff'; fitText(c, 'SCOUTING REPORT', `700 {s}px ${F}`, 46, 330); c.fillText('SCOUTING REPORT', W - 44, 82);
-    fitText(c, D.season, `800 {s}px ${F}`, 96, 340); c.fillText(D.season, W - 44, 168); c.fillStyle = '#E63946'; c.fillRect(W - 44 - 220, 182, 220, 6);
+    // its colour = the close-out call on him, chosen by the staff: red, yellow, or half red / half yellow
+    const co = mine(p.id).co, YEL = '#FFD100';
+    if (co === 'y' || co === 'ry') {
+      c.fillStyle = YEL; poly(c, [[W - 440 + 70, 0], [W, 0], [W, 220], [W - 440, 220]]); c.fill();
+      if (co === 'ry') { c.fillStyle = RED; poly(c, [[W - 440 + 70, 0], [W - 220 + 35, 0], [W - 220 - 35, 220], [W - 440, 220]]); c.fill(); }
+    } else { c.fillStyle = co === 'r' ? RED : DARK; poly(c, [[W - 440 + 70, 0], [W, 0], [W, 220], [W - 440, 220]]); c.fill(); }
+    const onY = co === 'y' || co === 'ry';
+    c.textAlign = 'right'; c.fillStyle = onY ? INK : '#fff'; fitText(c, 'SCOUTING REPORT', `700 {s}px ${F}`, 46, 330); c.fillText('SCOUTING REPORT', W - 44, 82);
+    fitText(c, D.season, `800 {s}px ${F}`, 96, 340); c.fillText(D.season, W - 44, 168); c.fillStyle = onY ? INK : '#E63946'; c.fillRect(W - 44 - 220, 182, 220, 6);
     // logos: opponent · VS · Hapoel
     const lg = logos.get(team.code);
     if (lg) contain(c, lg, 770, 66, 180, 180);
@@ -94,7 +100,7 @@
       const cap = document.createElement('figcaption');
       cap.innerHTML = `<span>#${p.num || '–'} ${p.first} ${p.last} <span class="muted small">· ${p.gp} games, ${p.min} min</span></span>`;
       const my = mine(p.id), ctl = document.createElement('span'); ctl.className = 'sc-ctl';
-      ctl.innerHTML = `<label>Position <select data-k="pos"><option value="">${p.pos} (league)</option>${POSO.map((v) => `<option${my.pos === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label> <label>Shoots <select data-k="hand"><option value="">–</option><option value="R"${my.hand === 'R' ? ' selected' : ''}>Right hand</option><option value="L"${my.hand === 'L' ? ' selected' : ''}>Left hand</option></select></label>`;
+      ctl.innerHTML = `<label>Close-out <select data-k="co"><option value="">–</option><option value="r"${my.co === 'r' ? ' selected' : ''}>Red</option><option value="y"${my.co === 'y' ? ' selected' : ''}>Yellow</option><option value="ry"${my.co === 'ry' ? ' selected' : ''}>Half red / half yellow</option></select></label> <label>Position <select data-k="pos"><option value="">${p.pos} (league)</option>${POSO.map((v) => `<option${my.pos === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label> <label>Shoots <select data-k="hand"><option value="">–</option><option value="R"${my.hand === 'R' ? ' selected' : ''}>Right hand</option><option value="L"${my.hand === 'L' ? ' selected' : ''}>Left hand</option></select></label>`;
       ctl.querySelectorAll('select').forEach((x) => { x.onchange = () => { setMine(p.id, x.dataset.k, x.value); draw(cv, p, t); }; });
       cap.appendChild(ctl);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'Download PNG'; b.onclick = () => save(cv, fname(p, t)); cap.appendChild(b);
